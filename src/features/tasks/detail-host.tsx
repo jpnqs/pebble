@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import { optimistic, useOptimisticTask } from "./lib/optimistic-store";
 import { usePageCtx } from "./lib/page-ctx";
 import { useMediaQuery } from "./lib/use-media-query";
 import { undoLast } from "./use-task-actions";
+import { TaskUrlOpener } from "./url-opener";
 import { taskDetail, useTaskDetail } from "./use-task-detail";
 
 /**
@@ -70,48 +71,53 @@ export function TaskDetailHost() {
   const missing = detail === null && !live;
 
   return (
-    <Sheet open={Boolean(id)} onOpenChange={(open) => !open && close()} modal={false}>
-      <SheetContent
-        side={desktop ? "right" : "bottom"}
-        data-task-detail=""
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-        onInteractOutside={(e) => {
-          // Clicking another task (or a toast) switches/keeps the panel instead of closing it.
-          const target = e.target as HTMLElement | null;
-          if (target?.closest("[data-task-row], [data-sonner-toaster], [data-radix-popper-content-wrapper]")) {
-            e.preventDefault();
-          }
-        }}
-        className={cn(
-          "gap-0 overflow-y-auto",
-          desktop ? "w-full sm:max-w-md" : "max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
-        )}
-      >
-        <SheetHeader className="px-5 pt-5 pb-2">
-          <SheetTitle className="sr-only">{t("detail.heading")}</SheetTitle>
-          <SheetDescription className="sr-only">{t("detail.description")}</SheetDescription>
-          {!desktop && <div className="mx-auto -mt-2 mb-1 h-1 w-10 rounded-full bg-muted-foreground/20" aria-hidden />}
-        </SheetHeader>
-        {task && ctx ? (
-          <TaskDetailBody
-            key={`${task.id}-${nonce}`}
-            task={task}
-            subtasks={isTempId(task.id) ? [] : subtasks}
-            ctx={ctx}
-            focus={focus}
-            onClose={close}
-          />
-        ) : missing ? (
-          <p className="px-5 pb-8 text-sm text-muted-foreground">{t("detail.notFound")}</p>
-        ) : (
-          <div className="space-y-4 px-5 pb-8">
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Suspense fallback={null}>
+        <TaskUrlOpener />
+      </Suspense>
+      <Sheet open={Boolean(id)} onOpenChange={(open) => !open && close()} modal={false}>
+        <SheetContent
+          side={desktop ? "right" : "bottom"}
+          data-task-detail=""
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => {
+            // Clicking another task (or a toast) switches/keeps the panel instead of closing it.
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("[data-task-row], [data-sonner-toaster], [data-radix-popper-content-wrapper]")) {
+              e.preventDefault();
+            }
+          }}
+          className={cn(
+            "gap-0 overflow-y-auto",
+            desktop ? "w-full sm:max-w-md" : "max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
+          )}
+        >
+          <SheetHeader className="px-5 pt-5 pb-2">
+            <SheetTitle className="sr-only">{t("detail.heading")}</SheetTitle>
+            <SheetDescription className="sr-only">{t("detail.description")}</SheetDescription>
+            {!desktop && <div className="mx-auto -mt-2 mb-1 h-1 w-10 rounded-full bg-muted-foreground/20" aria-hidden />}
+          </SheetHeader>
+          {task && ctx ? (
+            <TaskDetailBody
+              key={`${task.id}-${nonce}`}
+              task={task}
+              subtasks={isTempId(task.id) ? [] : subtasks}
+              ctx={ctx}
+              focus={focus}
+              onClose={close}
+            />
+          ) : missing ? (
+            <p className="px-5 pb-8 text-sm text-muted-foreground">{t("detail.notFound")}</p>
+          ) : (
+            <div className="space-y-4 px-5 pb-8">
+              <Skeleton className="h-7 w-3/4" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
