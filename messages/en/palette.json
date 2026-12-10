@@ -1,0 +1,12 @@
+{
+  "placeholder": "Type a command or search…",
+  "empty": "Nothing found.",
+  "groupCreate": "Create",
+  "groupActions": "Actions",
+  "groupRoutines": "Routines",
+  "groupNavigation": "Go to",
+  "groupPreferences": "Preferences",
+  "toggleTheme": "Toggle light / dark",
+  "showShortcuts": "Show keyboard shortcuts",
+  "quickAdd": "Add a task"
+}

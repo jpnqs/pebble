@@ -1,0 +1,18 @@
+// Each namespace lives in its own file so features can add strings without touching each other.
+import common from "./common.json";
+import auth from "./auth.json";
+import nav from "./nav.json";
+import shell from "./shell.json";
+import palette from "./palette.json";
+import shortcuts from "./shortcuts.json";
+import tasks from "./tasks.json";
+import quickAdd from "./quickAdd.json";
+import week from "./week.json";
+import projects from "./projects.json";
+import people from "./people.json";
+import meetings from "./meetings.json";
+import routines from "./routines.json";
+import settings from "./settings.json";
+
+const messages = { common, auth, nav, shell, palette, shortcuts, tasks, quickAdd, week, projects, people, meetings, routines, settings };
+export default messages;
