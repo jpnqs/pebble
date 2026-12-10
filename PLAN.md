@@ -74,7 +74,7 @@ Cross-cutting views: **Waiting on** (grouped by person, follow-up dates) and **P
 
 ## Phases
 
-1. **Foundation:** scaffold, Drizzle + Postgres (local Docker), Better Auth sign-up/login, app shell, theme, i18n setup, command palette skeleton
+1. ✅ **Foundation:** scaffold, Drizzle + Postgres (local Docker), Better Auth sign-up/login, app shell, theme, i18n setup, command palette skeleton
 2. **Core loop:** Inbox/Today, quick add with parser, keyboard navigation, complete/undo, detail panel
 3. **Planning:** Week view with drag and drop, optional times + Today timeline, daily plan ritual
 4. **Projects & people:** projects, notes, decisions log, people, waiting-on view
