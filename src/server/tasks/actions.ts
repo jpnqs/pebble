@@ -5,12 +5,18 @@
  * All actions are scoped to the signed-in user and revalidate the app layout,
  * so server components re-render with fresh data after the client's optimistic update.
  */
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { taskPeople, tasks, type Task } from "@/db/schema";
+import {
+  findExistingOccurrence,
+  isUntouchedOccurrence,
+  occurrenceCopy,
+  planNextOccurrence,
+} from "@/features/tasks/lib/occurrence";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import { getUserContext } from "@/server/context";
 import { resolvePersonId, resolveProjectId } from "./resolve";
@@ -194,17 +200,107 @@ export async function moveTasks(ids: string[], placement: Placement): Promise<Ac
   }
 }
 
-export async function setTaskStatus(id: string, status: "open" | "done" | "cancelled"): Promise<ActionResult<Task>> {
+/**
+ * What happened to a recurring task's series when its status changed: the next occurrence that was
+ * created on completion (or already existed), or the id of the untouched one deleted on reopen.
+ */
+export type OccurrenceChange = { created?: Task; existing?: Task; removedId?: string };
+export type TaskStatusResult = Task & { occurrence?: OccurrenceChange };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type OccurrenceCtx = { userId: string; today: string; weekStartsOn: number };
+
+/** Serialises occurrence changes per series, so double clicks or retries never create two. */
+async function lockSeries(tx: Tx, sourceId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`recurrence:${sourceId}`}))`);
+}
+
+function seriesOn(tx: Tx, userId: string, sourceId: string, date: string) {
+  return tx.query.tasks.findMany({
+    where: and(eq(tasks.userId, userId), eq(tasks.recurrenceSourceId, sourceId), eq(tasks.scheduledDate, date)),
+  });
+}
+
+/** Creates the next occurrence of a completed recurring task (idempotent per series and day). */
+async function createNextOccurrence(tx: Tx, ctx: OccurrenceCtx, task: Task): Promise<OccurrenceChange | undefined> {
+  const plan = planNextOccurrence(task, ctx.today);
+  if (!plan) return undefined;
+  await lockSeries(tx, plan.sourceId);
+  const existing = findExistingOccurrence(await seriesOn(tx, ctx.userId, plan.sourceId, plan.date), plan, task.id);
+  if (existing) return { existing };
+
+  // Rank just after the completed task (fractional keys compare by code point, hence "C").
+  const byteRank = sql`${tasks.rank} collate "C"`;
+  const [next] = await tx
+    .select({ rank: tasks.rank })
+    .from(tasks)
+    .where(and(eq(tasks.userId, ctx.userId), gt(byteRank, task.rank), ne(tasks.id, task.id)))
+    .orderBy(asc(byteRank))
+    .limit(1);
+  const copy = occurrenceCopy(task);
+  const [created] = await tx
+    .insert(tasks)
+    .values({
+      userId: ctx.userId,
+      ...copy,
+      ...placementPatch({ kind: "date", date: plan.date }, ctx),
+      scheduledTime: copy.scheduledTime,
+      recurrenceSourceId: plan.sourceId,
+      rank: generateKeyBetween(task.rank, next && next.rank > task.rank ? next.rank : null),
+    })
+    .returning();
+
+  const links = await tx.select().from(taskPeople).where(eq(taskPeople.taskId, task.id));
+  if (links.length) {
+    await tx
+      .insert(taskPeople)
+      .values(links.map((l) => ({ taskId: created!.id, personId: l.personId, role: l.role, followUpDate: null })))
+      .onConflictDoNothing();
+  }
+  return { created: created! };
+}
+
+/** On reopen (undo), deletes the generated next occurrence if nobody touched it yet. */
+async function removeNextOccurrence(tx: Tx, ctx: OccurrenceCtx, task: Task): Promise<OccurrenceChange | undefined> {
+  const plan = planNextOccurrence(task, ctx.today);
+  if (!plan) return undefined;
+  await lockSeries(tx, plan.sourceId);
+  const candidate = findExistingOccurrence(await seriesOn(tx, ctx.userId, plan.sourceId, plan.date), plan, task.id);
+  if (!candidate || !isUntouchedOccurrence(candidate, task, plan)) return undefined;
+  // Keep it when subtasks were added to it in the meantime.
+  const [child] = await tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.userId, ctx.userId), eq(tasks.parentId, candidate.id)))
+    .limit(1);
+  if (child) return undefined;
+  await tx.delete(tasks).where(eq(tasks.id, candidate.id));
+  return { removedId: candidate.id };
+}
+
+/**
+ * Complete / reopen / cancel. Completing a recurring task creates its next occurrence; reopening it
+ * (undo) removes that occurrence again while it is untouched. See `TaskStatusResult.occurrence`.
+ */
+export async function setTaskStatus(
+  id: string,
+  status: "open" | "done" | "cancelled",
+): Promise<ActionResult<TaskStatusResult>> {
   try {
     const ctx = await getUserContext();
-    await ownedTask(ctx.userId, id);
-    const [task] = await db
-      .update(tasks)
-      .set({ status, completedAt: status === "done" ? new Date() : null })
-      .where(eq(tasks.id, id))
-      .returning();
-    // TODO(recurring): when a recurring task is done, create its next occurrence here.
-    return done(task!);
+    const current = await ownedTask(ctx.userId, id);
+    const result = await db.transaction(async (tx): Promise<TaskStatusResult> => {
+      const [task] = await tx
+        .update(tasks)
+        .set({ status, completedAt: status === "done" ? (current.completedAt ?? new Date()) : null })
+        .where(eq(tasks.id, id))
+        .returning();
+      let occurrence: OccurrenceChange | undefined;
+      if (status === "done" && !task!.parentId) occurrence = await createNextOccurrence(tx, ctx, task!);
+      else if (status === "open" && current.status === "done") occurrence = await removeNextOccurrence(tx, ctx, current);
+      return occurrence ? { ...task!, occurrence } : task!;
+    });
+    return done(result);
   } catch (e) {
     return fail(e);
   }

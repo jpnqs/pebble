@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { formatDay } from "@/lib/dates";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import {
   createTask,
@@ -54,6 +55,8 @@ export function useTaskActions(ctx: TaskListCtx) {
 
   return useMemo(() => {
     const placeCtx = { today, weekStartsOn };
+    const dayLabel = (day: string) =>
+      formatDay(day, today, { today: t("day.today"), tomorrow: t("day.tomorrow"), yesterday: t("day.yesterday") });
 
     const failed = (res: ActionResult<unknown>) => {
       if (res.ok) return false;
@@ -110,10 +113,20 @@ export function useTaskActions(ctx: TaskListCtx) {
       const settle = optimistic.patch(task.id, { status, completedAt: status === "done" ? new Date() : null });
       const id = await optimistic.resolveId(task.id);
       const res = id ? await setTaskStatus(id, status) : ({ ok: false, error: "missing" } as const);
-      if (failed(res)) return settle(prev);
+      if (failed(res) || !res.ok) return settle(prev);
       settle();
+      // Reopening a recurring task removed its untouched next occurrence: hide it everywhere now.
+      const occurrence = res.data.occurrence;
+      if (occurrence?.removedId) optimistic.remove(occurrence.removedId)();
       if (withUndo) {
-        offerUndo(status === "done" ? t("toast.completed") : t("toast.reopened"), () =>
+        const next = occurrence?.created?.scheduledDate ?? occurrence?.existing?.scheduledDate;
+        const message =
+          status === "done"
+            ? next
+              ? t("toast.completedNext", { day: dayLabel(next) })
+              : t("toast.completed")
+            : t("toast.reopened");
+        offerUndo(message, () =>
           setStatus(task, prev.status === "done" ? "done" : "open", false),
         );
       }
@@ -237,6 +250,7 @@ export function useTaskActions(ctx: TaskListCtx) {
             priority: input.priority ?? 0,
             estimateMin: input.estimateMin ?? null,
             dueDate: input.dueDate ?? null,
+            recurrence: input.recurrence ?? null,
           },
           tempId,
           input.prepend ? "" : `~${String(tempCounter).padStart(6, "0")}`,

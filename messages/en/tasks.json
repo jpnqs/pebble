@@ -46,6 +46,7 @@
     "error": "That didn't work. Please try again.",
     "focusLimit": "Three focus tasks is plenty. Unstar one first.",
     "completed": "Done. Nice.",
+    "completedNext": "Done. Next one {day}.",
     "reopened": "Marked as not done",
     "moved": "Rescheduled",
     "movedInbox": "Moved to Inbox",
