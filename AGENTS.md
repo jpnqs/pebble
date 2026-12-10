@@ -47,9 +47,19 @@ npm run dev                 # http://localhost:3000
 | `db:up` | Start local Postgres (docker compose) |
 | `db:generate` | Create a migration from schema changes (`-- --name <what>`) |
 | `db:migrate` / `db:studio` | Apply migrations / browse data |
+| `db:migrate:deploy` | Apply migrations without drizzle-kit (production / Railway) |
 
 - Emails (verification, password reset) are **printed to the dev server console** until a provider is added (`src/lib/email.ts`).
 - A local test account is noted in `.env.example`.
+
+## Deploy (Railway)
+
+- Create a project with a **Postgres** service and this repo as a service. `railway.json` builds with `npm run build`,
+  runs migrations in the pre-deploy step (`npm run db:migrate:deploy`, runtime deps only) and starts with `npm run start`
+  (Next reads `PORT`). Healthcheck: `/api/health` (checks the DB).
+- Service variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` (long random), `BETTER_AUTH_URL`
+  (the public https URL of the service).
+- Before inviting others: configure an email provider in `src/lib/email.ts` (verification/reset links are only logged today).
 
 ## Stack
 
