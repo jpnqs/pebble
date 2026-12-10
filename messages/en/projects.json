@@ -90,6 +90,8 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "deleted": "Decision deleted",
+    "undo": "Undo",
+    "error": "That didn't work. Please try again.",
     "contextLabel": "Context",
     "decisionLabel": "Decision"
   },
