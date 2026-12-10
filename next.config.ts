@@ -5,6 +5,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Keep the dev badge away from the sidebar account menu and the mobile tab bar.
+  devIndicators: { position: "top-right" },
   partialPrefetching: true,
   turbopack: {
     rules: {
