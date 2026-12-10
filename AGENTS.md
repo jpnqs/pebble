@@ -29,6 +29,60 @@ We follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 - Before committing: `npm run lint` and `npm run typecheck`.
 - Update this file when you add a convention, script or important folder.
 
+## Setup & commands
+
+```bash
+cp .env.example .env        # then set BETTER_AUTH_SECRET
+npm install
+npm run db:up               # Postgres 17 in Docker on localhost:54329
+npm run db:migrate          # apply migrations
+npm run dev                 # http://localhost:3000
+```
+
+| Script | Purpose |
+|---|---|
+| `dev` / `build` / `start` | Next.js |
+| `lint` / `typecheck` | ESLint / `next typegen && tsc --noEmit` |
+| `db:up` | Start local Postgres (docker compose) |
+| `db:generate` | Create a migration from schema changes (`-- --name <what>`) |
+| `db:migrate` / `db:studio` | Apply migrations / browse data |
+
+- Emails (verification, password reset) are **printed to the dev server console** until a provider is added (`src/lib/email.ts`).
+- A local test account is noted in `.env.example`.
+
+## Stack
+
+Next.js 16 (App Router, `cacheComponents` on, `proxy.ts` instead of middleware) · TypeScript · Tailwind v4 + shadcn/ui (radix) · Drizzle ORM + `pg` · Better Auth · next-intl · next-themes · motion · cmdk.
+
+## Structure
+
+```
+messages/en.json            UI strings (typed; add de.json for German)
+drizzle/                    generated SQL migrations (commit them, never edit applied ones)
+src/
+  app/(auth)/               sign-in, sign-up, forgot/reset password (public)
+  app/(app)/                signed-in views; layout calls requireUser()
+  app/api/auth/[...all]/    Better Auth handler
+  components/ui/            shadcn components (generated; edit sparingly)
+  components/shell/         sidebar, mobile nav, palette, hotkeys, shortcuts
+  components/auth/          auth forms
+  db/schema/                Drizzle tables, re-exported from index.ts
+  i18n/                     next-intl request config + types
+  lib/                      auth, session, email, keyboard, utils
+  proxy.ts                  optimistic auth redirect (cookie presence only)
+  env.ts                    zod-validated server env
+```
+
+## Conventions
+
+- **Auth:** protect data in server code with `requireUser()` (`src/lib/session.ts`); `proxy.ts` is only an optimistic redirect. Every user-owned table gets a `user_id` and every query filters by it.
+- **Cache Components:** anything reading cookies/headers/session goes inside `<Suspense>`. Read `node_modules/next/dist/docs/` before using unfamiliar Next APIs.
+- **DB:** columns are camelCase in TS, snake_case in SQL (`casing: "snake_case"`). Table names are plural.
+- **i18n:** no hardcoded UI strings; add keys to `messages/en.json` and use `useTranslations` / `getTranslations`.
+- **Keyboard first:** every new action gets a command in `components/shell/command-palette.tsx`; global keys are defined in `components/shell/shortcuts.ts` (the help dialog renders from it) and bound in `global-hotkeys.tsx` via `useHotkeys`.
+- **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
+- **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
