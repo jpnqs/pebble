@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderView } from "@/components/placeholder-view";
+import { MeetingsPage } from "@/features/meetings/pages";
 
 export const metadata: Metadata = { title: "Meetings" };
 
 export default function Page() {
-  return <PlaceholderView view="meetings" />;
+  return <MeetingsPage />;
 }

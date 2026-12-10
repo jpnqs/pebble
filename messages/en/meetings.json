@@ -1,1 +1,78 @@
-{}
+{
+  "title": "Meetings",
+  "subtitle": "Notes that turn into next steps.",
+  "new": "New meeting",
+  "untitled": "Meeting",
+  "empty": "No meetings yet. Start one and jot down what was said; any line can become a task.",
+  "back": "All meetings",
+  "notFound": "This meeting doesn't exist (anymore).",
+  "groups": {
+    "today": "Today",
+    "upcoming": "Upcoming",
+    "thisWeek": "Earlier this week",
+    "lastWeek": "Last week",
+    "week": "Week of {day}"
+  },
+  "row": {
+    "actionItems": "{open} open, {done} done",
+    "noProject": "No project",
+    "more": "+{count}"
+  },
+  "header": {
+    "titlePlaceholder": "Meeting title",
+    "date": "Date",
+    "project": "Project",
+    "noProject": "No project",
+    "searchProjects": "Search projects…",
+    "noProjects": "No projects yet.",
+    "attendees": "Attendees",
+    "addAttendee": "Add people",
+    "searchPeople": "Search or add a person…",
+    "createPerson": "Add “{name}”",
+    "removeAttendee": "Remove {name}",
+    "noPeople": "Type a name to add someone.",
+    "more": "More actions",
+    "delete": "Delete meeting"
+  },
+  "notes": {
+    "label": "Notes",
+    "placeholder": "What was discussed? Start a line with - and press {shortcut} to turn it into a task.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob",
+    "edit": "Write",
+    "preview": "Preview",
+    "emptyPreview": "Nothing written yet.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsaved": "Not saved yet",
+    "saveError": "Couldn't save. Retrying when you type again.",
+    "toTask": "→ task",
+    "toTaskLong": "Turn line into task",
+    "toTaskHint": "{shortcut} turns the current line into a task",
+    "toTaskFooter": "turns the current line (or selected lines) into a task. Use @name to link people, @waiting:name for waiting on.",
+    "alreadyTask": "This line is already a task",
+    "nothingToConvert": "Put the cursor on a line with text first"
+  },
+  "actionItems": {
+    "title": "Action items",
+    "empty": "Lines you turn into tasks show up here.",
+    "done": "Done",
+    "add": "Add action item"
+  },
+  "toast": {
+    "taskCreated": "Task created: {title}",
+    "tasksCreated": "{count} tasks created",
+    "open": "Open",
+    "error": "Something went wrong. Please try again.",
+    "deleted": "Meeting deleted",
+    "undo": "Undo"
+  },
+  "slot": {
+    "title": "Meetings",
+    "upcoming": "Upcoming",
+    "recent": "Recent"
+  },
+  "commands": {
+    "new": "New meeting",
+    "today": "Open today's meetings",
+    "open": "Open meeting: {title}"
+  }
+}
