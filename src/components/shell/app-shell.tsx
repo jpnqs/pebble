@@ -1,7 +1,10 @@
 "use client";
 
+import { CommandPalette } from "./command-palette";
+import { GlobalHotkeys } from "./global-hotkeys";
 import { MobileTabBar, MobileTopBar } from "./mobile-nav";
 import { ShellProvider, type ShellUser } from "./shell-context";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 
 export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
@@ -17,6 +20,9 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
         </div>
       </div>
       <MobileTabBar />
+      <GlobalHotkeys />
+      <CommandPalette />
+      <ShortcutsDialog />
     </ShellProvider>
   );
 }
