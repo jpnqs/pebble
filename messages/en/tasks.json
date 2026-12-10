@@ -45,6 +45,12 @@
     "focus": "Add to today's focus",
     "unfocus": "Remove from focus"
   },
+  "swipe": {
+    "complete": "Done",
+    "reschedule": "Reschedule",
+    "sheetTitle": "Reschedule “{title}”",
+    "sheetDescription": "Pick a new home for this task."
+  },
   "add": {
     "label": "Add task",
     "placeholder": "What needs doing?",
