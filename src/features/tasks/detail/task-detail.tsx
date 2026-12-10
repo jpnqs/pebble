@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { CalendarDays, Flag, Star, Trash2, X } from "lucide-react";
+import { CalendarDays, Flag, Repeat, Star, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -16,7 +16,14 @@ import type { UpdateTaskInput } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
 import { currentQuickPlacement, PlacementPicker, QUICK_PLACEMENTS } from "../components/placement-picker";
 import { PRIORITY_COLOR, useDayLabel, useDuration } from "../components/task-meta";
+import { RECURRENCE_PRESETS } from "@/lib/tasks/recurrence";
 import { shortTime, type TaskListCtx, type TaskView } from "../lib/model";
+import {
+  describeRecurrence,
+  planNextOccurrence,
+  RECURRENCE_PRESET_KEYS,
+  recurrencePresetOf,
+} from "../lib/occurrence";
 import { useTaskActions } from "../use-task-actions";
 import type { DetailFocus } from "../use-task-detail";
 import { Subtasks, type Subtask } from "./subtasks";
@@ -104,6 +111,9 @@ export function TaskDetailBody({
   const focused = task.focusDate === ctx.today && task.status === "open";
   const current = currentQuickPlacement(task, ctx);
   const time = shortTime(task.scheduledTime);
+  const repeat = recurrencePresetOf(task.recurrence);
+  // Subtasks don't spawn occurrences (see setTaskStatus).
+  const nextPlan = task.parentId ? null : planNextOccurrence(task, ctx.today);
 
   return (
     <div className="space-y-6 px-5 pb-8">
@@ -278,6 +288,42 @@ export function TaskDetailBody({
             </Button>
           )}
         </div>
+      </Section>
+
+      {/* Repeat */}
+      <Section label={t("detail.repeat")}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("detail.repeat")}>
+          {(["none", ...RECURRENCE_PRESET_KEYS] as const).map((key) => (
+            <Button
+              key={key}
+              variant={repeat === key ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={repeat === key}
+              onClick={() => save({ recurrence: key === "none" ? null : RECURRENCE_PRESETS[key] })}
+              className={cn("font-normal", repeat === key && "bg-accent text-accent-foreground")}
+            >
+              {key !== "none" && repeat === key && <Repeat />}
+              {t(`repeat.${key}`)}
+            </Button>
+          ))}
+          {repeat === "custom" && task.recurrence && (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-pressed
+              title={t("detail.repeatCustom")}
+              className="bg-accent font-normal text-accent-foreground"
+            >
+              <Repeat />
+              {describeRecurrence(task.recurrence)}
+            </Button>
+          )}
+        </div>
+        {nextPlan && task.status === "open" && (
+          <p className="pt-0.5 text-xs text-muted-foreground">
+            {t("detail.repeatNext", { day: dayLabel(nextPlan.date) })}
+          </p>
+        )}
       </Section>
 
       {/* Project + people (owned by their features) */}

@@ -13,7 +13,16 @@
     "week": "Week of {day}",
     "due": "Due {day}",
     "waitingOn": "Waiting on {names}",
-    "subtasks": "{done}/{total}"
+    "subtasks": "{done}/{total}",
+    "repeats": "Repeats: {rule}"
+  },
+  "repeat": {
+    "none": "None",
+    "daily": "Daily",
+    "weekdays": "Weekdays",
+    "weekly": "Weekly",
+    "biweekly": "Every 2 weeks",
+    "monthly": "Monthly"
   },
   "priority": {
     "none": "None",
@@ -76,6 +85,9 @@
     "focusOff": "Add to focus",
     "priority": "Priority",
     "estimate": "Estimate",
+    "repeat": "Repeat",
+    "repeatCustom": "Custom rule",
+    "repeatNext": "When you complete it, the next one is planned for {day}.",
     "notes": "Notes",
     "notesPlaceholder": "Add notes… Markdown works.",
     "editNotes": "Edit notes",

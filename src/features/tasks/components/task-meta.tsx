@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarDays, Clock, Flag, Hourglass, ListChecks, Timer, User } from "lucide-react";
+import { CalendarDays, Clock, Flag, Hourglass, ListChecks, Repeat, Timer, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { shortTime, splitMinutes, type TaskListCtx, type TaskView } from "../lib/model";
+import { describeRecurrence, recurrencePresetOf } from "../lib/occurrence";
 import { projectColor } from "../lib/project-color";
 
 /** Localised relative day label ("Today", "Tomorrow", "Fri, 11 Dec"). */
@@ -33,8 +34,25 @@ export function useDuration() {
 
 export const PRIORITY_COLOR = ["", "text-chart-3", "text-chart-2", "text-destructive"] as const;
 
-function Chip({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn("inline-flex min-w-0 items-center gap-1", className)}>{children}</span>;
+function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
+  return (
+    <span title={title} className={cn("inline-flex min-w-0 items-center gap-1", className)}>
+      {children}
+    </span>
+  );
+}
+
+/** Localised label of a task's repeat rule ("Weekly", or the rule's summary for custom rules). */
+export function useRecurrenceLabel() {
+  const t = useTranslations("tasks.repeat");
+  return useCallback(
+    (rule: string | null | undefined) => {
+      const preset = recurrencePresetOf(rule);
+      if (preset === "none") return null;
+      return preset === "custom" ? describeRecurrence(rule!) : t(preset);
+    },
+    [t],
+  );
 }
 
 /** The quiet second line of a task row: project, date, time, estimate, people, subtasks, priority. */
@@ -54,6 +72,8 @@ export function TaskMeta({
   const t = useTranslations("tasks");
   const dayLabel = useDayLabel(ctx.today);
   const duration = useDuration();
+  const recurrenceLabel = useRecurrenceLabel();
+  const repeatLabel = recurrenceLabel(task.recurrence);
   const time = shortTime(task.scheduledTime);
   const showScheduled = showDate && task.scheduledDate && task.scheduledDate !== ctx.today;
   const overdue = task.scheduledDate && task.scheduledDate < ctx.today && task.status === "open";
@@ -84,6 +104,12 @@ export function TaskMeta({
       <Chip key="time">
         <Clock className="size-3" />
         {time}
+      </Chip>
+    ),
+    repeatLabel && (
+      <Chip key="repeat" title={t("meta.repeats", { rule: repeatLabel })}>
+        <Repeat className="size-3" aria-hidden />
+        <span className="sr-only">{t("meta.repeats", { rule: repeatLabel })}</span>
       </Chip>
     ),
     task.dueDate && (
