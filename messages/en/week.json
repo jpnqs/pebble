@@ -1,1 +1,63 @@
-{}
+{
+  "title": "This Week",
+  "otherWeek": "Week",
+  "nav": {
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "label": "Week navigation"
+  },
+  "summary": {
+    "open": "{count, plural, =0 {Nothing planned yet} one {# open task} other {# open tasks}}",
+    "planned": "{planned} of {capacity} planned",
+    "plannedNoEstimate": "No estimates yet",
+    "capacityHint": "Compared with five days of your daily capacity"
+  },
+  "day": {
+    "today": "Today",
+    "estimate": "{planned} of {capacity}",
+    "over": "Over your daily capacity",
+    "empty": "Free",
+    "add": "Add",
+    "addTo": "Add task to {day}"
+  },
+  "tray": {
+    "title": "This week, any day",
+    "titleOther": "That week, any day",
+    "hint": "Drag onto a day when you know when.",
+    "empty": "Drop tasks here to plan them for the week without a day."
+  },
+  "unplanned": {
+    "title": "Unplanned",
+    "subtitle": "From your Inbox",
+    "empty": "Inbox is clear.",
+    "show": "Show unplanned tasks",
+    "hide": "Hide unplanned tasks"
+  },
+  "drag": {
+    "handle": "Move {title}",
+    "instructions": "Press space to pick up a task. Use the arrow keys to move it between days and press space again to drop it, or escape to cancel.",
+    "picked": "Picked up {title}.",
+    "over": "Over {target}.",
+    "dropped": "Moved {title} to {target}.",
+    "cancelled": "Cancelled. {title} stays where it was.",
+    "nowhere": "Not over a drop area."
+  },
+  "move": "Move",
+  "timeline": {
+    "title": "Timeline",
+    "now": "Now",
+    "untilTime": "{start}–{end}",
+    "noEstimate": "No estimate"
+  },
+  "commands": {
+    "next": "Next week",
+    "previous": "Previous week",
+    "plan": "Plan this week"
+  },
+  "shortcuts": {
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "Back to this week"
+  }
+}

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderView } from "@/components/placeholder-view";
+import { WeekPage } from "@/features/week/views/week-page";
 
 export const metadata: Metadata = { title: "This Week" };
 
-export default function Page() {
-  return <PlaceholderView view="week" />;
+export default function Page({ searchParams }: PageProps<"/week">) {
+  return <WeekPage searchParams={searchParams} />;
 }
