@@ -81,13 +81,6 @@
     "title": "Keyboard shortcuts",
     "palette": "Open command palette",
     "quickAdd": "Quick add",
-    "goInbox": "Go to Inbox",
-    "goToday": "Go to Today",
-    "goWeek": "Go to This Week",
-    "goProjects": "Go to Projects",
-    "goWaiting": "Go to Waiting on",
-    "goMeetings": "Go to Meetings",
-    "help": "Show this help",
-    "then": "then"
+    "help": "Show this help"
   }
 }

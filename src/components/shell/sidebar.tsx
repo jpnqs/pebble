@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Search } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { Kbd } from "@/components/ui/kbd";
+import { Shortcut } from "@/components/shortcut";
 import { cn } from "@/lib/utils";
 import { isActive, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
+import { SHORTCUTS } from "./shortcuts";
 import { UserMenu } from "./user-menu";
 
 export function Sidebar() {
@@ -32,7 +33,7 @@ export function Sidebar() {
         >
           <Search className="size-4" />
           <span className="flex-1 text-left">{t("shell.searchShort")}</span>
-          <Kbd>Ctrl K</Kbd>
+          <Shortcut keys={SHORTCUTS.palette} />
         </button>
         <button
           type="button"
@@ -41,7 +42,7 @@ export function Sidebar() {
         >
           <Plus className="size-4" />
           <span className="flex-1 text-left">{t("shell.quickAdd")}</span>
-          <Kbd>Q</Kbd>
+          <Shortcut keys={SHORTCUTS.quickAdd} />
         </button>
       </div>
 
