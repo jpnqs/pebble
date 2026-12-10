@@ -53,8 +53,8 @@ export function MeetingHeader({ meeting, autoFocusTitle }: { meeting: MeetingDet
     return true;
   }
 
-  async function saveTitle() {
-    const next = title.trim();
+  async function saveTitle(raw: string) {
+    const next = raw.trim();
     if (!next) return setTitle(savedTitle.current);
     if (next === savedTitle.current) return;
     const prev = savedTitle.current;
@@ -121,7 +121,7 @@ export function MeetingHeader({ meeting, autoFocusTitle }: { meeting: MeetingDet
         ref={titleRef}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => void saveTitle()}
+        onBlur={(e) => void saveTitle(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
