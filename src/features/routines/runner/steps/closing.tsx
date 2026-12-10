@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { isBuiltinKey, landingFor } from "../../lib/steps";
-import { useRunner, useStepCommit, useStepKeys, useStepValue } from "../context";
+import { useRunner, useStepKeys, useStepValue } from "../context";
 import { KeyCap, StepHeading } from "../ui";
 
 const ICONS = { morning: Sunrise, evening: Moon, weekly: Sparkles, reset: CloudSun, inbox: Inbox } as const;
@@ -24,9 +24,7 @@ export function CheckStep({ stepId }: { stepId: string }) {
   const isChecked = checked.includes(stepId);
   const toggle = () => setChecked(isChecked ? checked.filter((x) => x !== stepId) : [...checked, stepId]);
 
-  useStepCommit(() => {
-    if (!isChecked) setChecked([...checked, stepId]);
-  });
+  // Next checks the item: the engine does that (see commitCurrent in runner.tsx).
   useStepKeys((e, typing) => {
     if (typing || e.key !== " ") return false;
     toggle();

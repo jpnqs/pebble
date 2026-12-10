@@ -1,6 +1,7 @@
 "use client";
 
 import type { StepId } from "../lib/steps";
+import { StepIdContext } from "./context";
 import { DoneStep, CheckStep } from "./steps/closing";
 import { InboxStep } from "./steps/common";
 import { BrainDumpStep, FinishedStep, ReflectionStep, StillOpenStep, TomorrowStep } from "./steps/evening";
@@ -9,6 +10,14 @@ import { BreatheStep, EverythingStep, PickStep, RestStep } from "./steps/reset";
 import { PlanStep, ProjectsStep, SomedayStep, WaitingStep, WeekIntentionStep, WinsStep } from "./steps/weekly";
 
 export function StepView({ step, returnTo }: { step: StepId; returnTo: string }) {
+  return (
+    <StepIdContext.Provider value={step}>
+      <StepBody step={step} returnTo={returnTo} />
+    </StepIdContext.Provider>
+  );
+}
+
+function StepBody({ step, returnTo }: { step: StepId; returnTo: string }) {
   if (step.startsWith("check:")) return <CheckStep stepId={step.slice("check:".length)} />;
   switch (step) {
     case "greeting":

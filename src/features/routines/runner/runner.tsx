@@ -13,7 +13,7 @@ import { beginRun, completeRun, saveRunProgress } from "../actions";
 import { snapshotOf } from "../lib/pool";
 import { buildSteps, resumeIndex, stepTo, type StepId } from "../lib/steps";
 import type { RunnerData } from "../queries";
-import { RunnerContext, type RunnerApi, type StepKeyHandler } from "./context";
+import { RunnerContext, type RunnerApi, type StepCommit, type StepKeyHandler } from "./context";
 import { StepView } from "./step-view";
 import { KeyCap } from "./ui";
 
@@ -91,30 +91,44 @@ export function RoutineRunner({ data, returnTo }: { data: RunnerData; returnTo: 
   }, []);
 
   // ── Navigation ─────────────────────────────────────────────────────────────
-  const commitRef = useRef<(() => unknown) | null>(null);
+  const commitRef = useRef<StepCommit | null>(null);
   const keysRef = useRef<StepKeyHandler | null>(null);
   const busy = useRef(false);
+
+  /** Runs the on-screen step's "save on Next" (never one of a view that is still animating out). */
+  const commitCurrent = useCallback(async () => {
+    const { steps: s, index: i, stepData: d } = latest.current;
+    const current = s[i]!;
+    if (commitRef.current?.step === current) await commitRef.current.run();
+    // Next on a checklist item checks it, even if its view hasn't finished mounting yet.
+    if (current.startsWith("check:")) {
+      const id = current.slice("check:".length);
+      const checked = Array.isArray(d.checked) ? (d.checked as string[]) : [];
+      if (!checked.includes(id)) setStepData({ checked: [...checked, id] });
+    }
+  }, [setStepData]);
 
   const go = useCallback(
     async (dir: 1 | -1, commit: boolean) => {
       if (busy.current) return;
       busy.current = true;
       try {
-        if (commit && commitRef.current) await commitRef.current();
+        if (commit) await commitCurrent();
         setDirection(dir);
         setIndex((i) => stepTo(latest.current.steps, i, dir));
       } finally {
         busy.current = false;
       }
     },
-    [],
+    [commitCurrent],
   );
   const next = useCallback(() => void go(1, true), [go]);
   const skip = useCallback(() => void go(1, false), [go]);
   const back = useCallback(() => void go(-1, false), [go]);
 
   const pause = useCallback(async () => {
-    if (commitRef.current) await commitRef.current();
+    const current = latest.current.steps[latest.current.index];
+    if (commitRef.current?.step === current) await commitRef.current.run();
     await save();
     toast(t("runner.paused"));
     router.push(returnTo);
@@ -208,11 +222,13 @@ export function RoutineRunner({ data, returnTo }: { data: RunnerData; returnTo: 
       <div className="flex min-h-dvh flex-col">
         <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-background/80 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur md:px-8 md:pt-6">
           <div className="flex min-w-0 items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => void pause()} className="h-10 gap-2 text-muted-foreground md:h-8">
-              <Pause className="size-3.5" />
-              <span className="hidden sm:inline">{t("runner.pause")}</span>
-              <KeyCap>Esc</KeyCap>
-            </Button>
+            {!isDone && (
+              <Button variant="ghost" size="sm" onClick={() => void pause()} className="h-10 gap-2 text-muted-foreground md:h-8">
+                <Pause className="size-3.5" />
+                <span className="hidden sm:inline">{t("runner.pause")}</span>
+                <KeyCap>Esc</KeyCap>
+              </Button>
+            )}
             <span className="hidden truncate text-sm text-muted-foreground lg:inline">{name}</span>
           </div>
           <ProgressDots count={dots.length} index={Math.min(index, dots.length)} done={isDone} label={t("runner.progress", { step: Math.min(index + 1, dots.length), total: dots.length })} />
@@ -292,7 +308,8 @@ function ActionBar({
         <div className="flex-1" />
         <Button variant="ghost" onClick={onSkip} className="h-12 gap-2 px-4 text-muted-foreground md:h-9">
           {t("skip")}
-          <KeyCap>S</KeyCap>
+          {/* In the inbox sorter, S means "Someday". */}
+          {step !== "inbox" && step !== "sort" && <KeyCap>S</KeyCap>}
         </Button>
         <Button onClick={onNext} className="h-12 min-w-32 gap-2 rounded-2xl px-6 text-base md:h-10 md:min-w-28 md:rounded-xl md:text-sm">
           {primary}
