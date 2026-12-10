@@ -10,9 +10,12 @@ const mono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "Taskify", template: "%s · Taskify" },
   description: "A calm planner for your days, weeks and projects.",
+  applicationName: "Taskify",
+  appleWebApp: { capable: true, title: "Taskify", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf8f5" },
     { media: "(prefers-color-scheme: dark)", color: "#1c1a18" },

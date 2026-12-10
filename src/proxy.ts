@@ -24,6 +24,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and static files.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico|webmanifest)$).*)"],
+  // Everything except API routes, Next internals, static files and the public PWA/icon routes
+  // (manifest.webmanifest, /icons/*.png, /apple-icon) that browsers fetch without a session.
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|apple-icon|icons/|.*\\.(?:svg|png|jpg|ico|webmanifest)$).*)",
+  ],
 };

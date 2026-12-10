@@ -41,6 +41,10 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh daily
   },
+  user: {
+    // Settings > Danger zone. The client sends the password, which Better Auth verifies.
+    deleteUser: { enabled: true },
+  },
   rateLimit: { enabled: true, window: 60, max: 30 },
   // nextCookies must stay last so cookies set in server actions reach the browser.
   plugins: [nextCookies()],
