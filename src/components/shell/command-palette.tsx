@@ -1,9 +1,10 @@
 "use client";
 
-import { Keyboard, LogOut, Monitor, Moon, Plus, Sun, SunMoon } from "lucide-react";
+import { Keyboard, LogOut, Monitor, Moon, Plus, Settings, Sun, SunMoon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
+import { Fragment } from "react";
 import { Shortcut } from "@/components/shortcut";
 import {
   Command,
@@ -15,90 +16,150 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { useMeetingsCommands } from "@/features/meetings/commands";
+import { usePeopleCommands } from "@/features/people/commands";
+import { useProjectsCommands } from "@/features/projects/commands";
+import { useQuickAddCommands } from "@/features/quick-add/commands";
+import { useRoutinesCommands } from "@/features/routines/commands";
+import { useSettingsCommands } from "@/features/settings/commands";
+import { useTasksCommands } from "@/features/tasks/commands";
+import { useWeekCommands } from "@/features/week/commands";
 import { signOut } from "@/lib/auth-client";
+import { COMMAND_GROUPS, type CommandGroup as Group, type PaletteCommand } from "./commands";
 import { ALL_NAV } from "./nav";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
 import { goToShortcut, SHORTCUTS } from "./shortcuts";
 
-/**
- * Ctrl/⌘ K palette. Every action in the app should eventually be reachable from here;
- * new features add their commands to a group below.
- */
-export function CommandPalette() {
+/** Built-in shell commands: quick add, navigation, theme, account. */
+function useShellCommands(): PaletteCommand[] {
   const t = useTranslations();
   const router = useRouter();
   const quickAdd = useQuickAdd();
   const { resolvedTheme, setTheme } = useTheme();
-  const { paletteOpen, setPaletteOpen, setHelpOpen } = useShell();
+  const { setHelpOpen } = useShell();
 
-  /** Close the palette first, then run the command. */
-  const run = (fn: () => void) => () => {
-    setPaletteOpen(false);
-    fn();
+  return [
+    { id: "quick-add", group: "create", label: t("palette.quickAdd"), icon: Plus, shortcut: SHORTCUTS.quickAdd, run: quickAdd },
+    {
+      id: "shortcuts",
+      group: "actions",
+      label: t("palette.showShortcuts"),
+      icon: Keyboard,
+      shortcut: SHORTCUTS.help,
+      run: () => setHelpOpen(true),
+    },
+    ...ALL_NAV.map(
+      (item): PaletteCommand => ({
+        id: `go-${item.key}`,
+        group: "navigation",
+        label: t(`nav.${item.key}`),
+        icon: item.icon,
+        keywords: ["go"],
+        shortcut: item.goKey ? goToShortcut(item.goKey) : undefined,
+        run: () => router.push(item.href),
+      }),
+    ),
+    {
+      id: "go-settings",
+      group: "navigation",
+      label: t("nav.settings"),
+      icon: Settings,
+      keywords: ["preferences"],
+      run: () => router.push("/settings"),
+    },
+    {
+      id: "theme-toggle",
+      group: "preferences",
+      label: t("palette.toggleTheme"),
+      icon: SunMoon,
+      run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+    },
+    { id: "theme-light", group: "preferences", label: `${t("shell.theme")}: ${t("shell.themeLight")}`, icon: Sun, run: () => setTheme("light") },
+    { id: "theme-dark", group: "preferences", label: `${t("shell.theme")}: ${t("shell.themeDark")}`, icon: Moon, run: () => setTheme("dark") },
+    {
+      id: "theme-system",
+      group: "preferences",
+      label: `${t("shell.theme")}: ${t("shell.themeSystem")}`,
+      icon: Monitor,
+      run: () => setTheme("system"),
+    },
+    {
+      id: "sign-out",
+      group: "preferences",
+      label: t("auth.signOut"),
+      icon: LogOut,
+      run: async () => {
+        await signOut();
+        router.replace("/sign-in");
+        router.refresh();
+      },
+    },
+  ];
+}
+
+/**
+ * Ctrl/⌘ K palette. Every action in the app should be reachable from here:
+ * features add commands in `src/features/<feature>/commands.ts`.
+ */
+export function CommandPalette() {
+  const t = useTranslations("palette");
+  const { paletteOpen, setPaletteOpen } = useShell();
+
+  const commands = [
+    ...useShellCommands(),
+    ...useQuickAddCommands(),
+    ...useTasksCommands(),
+    ...useWeekCommands(),
+    ...useProjectsCommands(),
+    ...usePeopleCommands(),
+    ...useMeetingsCommands(),
+    ...useRoutinesCommands(),
+    ...useSettingsCommands(),
+  ];
+
+  const headings: Record<Group, string> = {
+    create: t("groupCreate"),
+    actions: t("groupActions"),
+    routines: t("groupRoutines"),
+    navigation: t("groupNavigation"),
+    preferences: t("groupPreferences"),
   };
 
+  const groups = COMMAND_GROUPS.map((g) => ({ g, items: commands.filter((c) => c.group === g) })).filter(
+    (x) => x.items.length > 0,
+  );
+
   return (
-    <CommandDialog
-      open={paletteOpen}
-      onOpenChange={setPaletteOpen}
-      title={t("palette.placeholder")}
-      description={t("palette.placeholder")}
-    >
+    <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title={t("placeholder")} description={t("placeholder")}>
       <Command loop>
-      <CommandInput placeholder={t("palette.placeholder")} />
-      <CommandList>
-        <CommandEmpty>{t("palette.empty")}</CommandEmpty>
-
-        <CommandGroup heading={t("palette.groupActions")}>
-          <CommandItem onSelect={run(quickAdd)}>
-            <Plus /> {t("palette.quickAdd")}
-            <Shortcut keys={SHORTCUTS.quickAdd} className="ml-auto" />
-          </CommandItem>
-          <CommandItem onSelect={run(() => setHelpOpen(true))}>
-            <Keyboard /> {t("palette.showShortcuts")}
-            <Shortcut keys={SHORTCUTS.help} className="ml-auto" />
-          </CommandItem>
-        </CommandGroup>
-
-        <CommandSeparator />
-        <CommandGroup heading={t("palette.groupNavigation")}>
-          {ALL_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <CommandItem key={item.key} value={`go ${t(`nav.${item.key}`)}`} onSelect={run(() => router.push(item.href))}>
-                <Icon /> {t(`nav.${item.key}`)}
-                {item.goKey && <Shortcut keys={goToShortcut(item.goKey)} className="ml-auto" />}
-              </CommandItem>
-            );
-          })}
-        </CommandGroup>
-
-        <CommandSeparator />
-        <CommandGroup heading={t("palette.groupPreferences")}>
-          <CommandItem onSelect={run(() => setTheme(resolvedTheme === "dark" ? "light" : "dark"))}>
-            <SunMoon /> {t("palette.toggleTheme")}
-          </CommandItem>
-          <CommandItem onSelect={run(() => setTheme("light"))}>
-            <Sun /> {t("shell.theme")}: {t("shell.themeLight")}
-          </CommandItem>
-          <CommandItem onSelect={run(() => setTheme("dark"))}>
-            <Moon /> {t("shell.theme")}: {t("shell.themeDark")}
-          </CommandItem>
-          <CommandItem onSelect={run(() => setTheme("system"))}>
-            <Monitor /> {t("shell.theme")}: {t("shell.themeSystem")}
-          </CommandItem>
-          <CommandItem
-            onSelect={run(async () => {
-              await signOut();
-              router.replace("/sign-in");
-              router.refresh();
-            })}
-          >
-            <LogOut /> {t("auth.signOut")}
-          </CommandItem>
-        </CommandGroup>
-      </CommandList>
+        <CommandInput placeholder={t("placeholder")} />
+        <CommandList>
+          <CommandEmpty>{t("empty")}</CommandEmpty>
+          {groups.map(({ g, items }, i) => (
+            <Fragment key={g}>
+              {i > 0 && <CommandSeparator />}
+              <CommandGroup heading={headings[g]}>
+                {items.map((cmd) => {
+                  const Icon = cmd.icon;
+                  return (
+                    <CommandItem
+                      key={cmd.id}
+                      value={`${cmd.label} ${cmd.keywords?.join(" ") ?? ""} ${cmd.id}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        void cmd.run();
+                      }}
+                    >
+                      <Icon /> {cmd.label}
+                      {cmd.shortcut && <Shortcut keys={cmd.shortcut} className="ml-auto" />}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            </Fragment>
+          ))}
+        </CommandList>
       </Command>
     </CommandDialog>
   );
