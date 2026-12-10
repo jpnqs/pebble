@@ -1,1 +1,119 @@
-{}
+{
+  "title": "Projects",
+  "subtitle": "Longer-running work, one calm place each.",
+  "color": {
+    "label": "Color",
+    "sage": "Sage",
+    "moss": "Moss",
+    "teal": "Teal",
+    "sky": "Sky",
+    "slate": "Slate",
+    "lavender": "Lavender",
+    "rose": "Rose",
+    "clay": "Clay",
+    "sand": "Sand",
+    "amber": "Amber"
+  },
+  "status": {
+    "label": "Status",
+    "active": "Active",
+    "paused": "Paused",
+    "done": "Done"
+  },
+  "overview": {
+    "new": "New project",
+    "namePlaceholder": "Project name",
+    "create": "Create",
+    "cancel": "Cancel",
+    "createHint": "Enter to create · Esc to cancel",
+    "empty": "No projects yet. Start one for any piece of work that takes more than a few steps.",
+    "openCount": "{count, plural, =0 {No open tasks} one {# open} other {# open}}",
+    "next": "Next: {title}",
+    "noNext": "No next step yet",
+    "progress": "{done} of {total} done",
+    "paused": "Paused",
+    "done": "Done",
+    "dragHandle": "Drag to reorder",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "listLabel": "Active projects",
+    "keysHint": "J/K to move · Enter to open · N for a new project · Alt+↑/↓ to reorder"
+  },
+  "page": {
+    "back": "Projects",
+    "rename": "Project name",
+    "menu": "Project actions",
+    "delete": "Delete project",
+    "tabTasks": "Tasks",
+    "tabNotes": "Notes",
+    "tabDecisions": "Decisions",
+    "openTasks": "Open",
+    "done": "Done",
+    "nextStepHint": "What's the next step?",
+    "nextStepBody": "Add one small, concrete task so this project keeps moving.",
+    "addTask": "Add a task",
+    "tasksEmpty": "No open tasks.",
+    "notFound": "This project doesn't exist anymore.",
+    "backToProjects": "Back to projects"
+  },
+  "notes": {
+    "edit": "Edit",
+    "preview": "Preview",
+    "placeholder": "Goals, constraints, links, open questions… Markdown works.",
+    "empty": "No notes yet. Click Edit to add some.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "error": "Couldn't save"
+  },
+  "decisions": {
+    "title": "Decisions",
+    "add": "Record a decision",
+    "empty": "No decisions recorded yet. Capture the why behind important choices here.",
+    "status": {
+      "proposed": "Proposed",
+      "accepted": "Accepted",
+      "superseded": "Superseded"
+    },
+    "undated": "Not decided yet",
+    "dialogNew": "New decision",
+    "dialogEdit": "Edit decision",
+    "dialogDescription": "A lightweight record: what was the situation, and what did you decide?",
+    "fieldTitle": "Title",
+    "titlePlaceholder": "Use event sourcing for orders",
+    "fieldContext": "Context",
+    "contextPlaceholder": "What forces are at play? What options were considered?",
+    "fieldDecision": "Decision",
+    "decisionPlaceholder": "What we decided and the consequences.",
+    "fieldStatus": "Status",
+    "fieldDate": "Decided on",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleted": "Decision deleted",
+    "undo": "Undo",
+    "error": "That didn't work. Please try again.",
+    "contextLabel": "Context",
+    "decisionLabel": "Decision"
+  },
+  "field": {
+    "label": "Project",
+    "none": "No project",
+    "search": "Find or create a project…",
+    "clear": "Remove from project",
+    "create": "Create “{name}”",
+    "empty": "No matching project.",
+    "change": "Change project",
+    "open": "Open"
+  },
+  "toast": {
+    "created": "Project created",
+    "deleted": "Project deleted",
+    "undo": "Undo",
+    "error": "That didn't work. Please try again.",
+    "statusChanged": "Marked as {status}"
+  },
+  "commands": {
+    "new": "New project",
+    "open": "Open project: {name}"
+  }
+}
