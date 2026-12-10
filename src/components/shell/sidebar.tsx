@@ -20,7 +20,7 @@ export function Sidebar() {
   const quickAdd = useQuickAdd();
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground md:flex focus-mode:hidden">
       <div className="px-2">
         <Brand />
       </div>

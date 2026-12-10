@@ -18,7 +18,7 @@ export function MobileTopBar() {
   const t = useTranslations("shell");
   const { setPaletteOpen } = useShell();
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/60 bg-background/85 px-4 backdrop-blur md:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/60 bg-background/85 px-4 backdrop-blur md:hidden focus-mode:hidden">
       <Brand />
       <div className="flex items-center gap-1">
         <button
@@ -51,12 +51,12 @@ export function MobileTabBar() {
         type="button"
         onClick={quickAdd}
         aria-label={t("shell.quickAdd")}
-        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform active:scale-95 md:hidden"
+        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform active:scale-95 md:hidden focus-mode:hidden"
       >
         <Plus className="size-6" />
       </button>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden focus-mode:hidden">
         <ul className="grid grid-cols-5">
           {tabs.map((item) => {
             const active = isActive(pathname, item.href);

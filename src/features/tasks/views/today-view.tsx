@@ -5,6 +5,7 @@ import { ChevronRight, Cloud, Hourglass, Star, Sun, Sunrise } from "lucide-react
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
+import { useFocusMode } from "@/components/shell/focus-mode";
 import { Button } from "@/components/ui/button";
 import { TodayTimeline } from "@/features/week/today-timeline";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
   const actions = useTaskActions(ctx);
   const duration = useDuration();
   const [showDone, setShowDone] = useState(false);
+  const focusMode = useFocusMode();
+  const tShell = useTranslations("shell.focusMode");
   const day = ctx.today;
 
   const isToday = useCallback(
@@ -74,7 +77,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
         )}
       </header>
 
-      {routineCard}
+      <div className="empty:hidden focus-mode:hidden">{routineCard}</div>
 
       <AnimatePresence>
         {dayDone && (
@@ -112,6 +115,9 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
         </ListSection>
       )}
 
+      {focusMode && focusCount > 0 ? (
+        <p className="px-3 text-sm text-muted-foreground">{tShell("moreToday", { count: open.length - focusCount })}</p>
+      ) : (
       <ListSection title={t("rest")} icon={<Sun className="size-3.5" />}>
         <TaskList
           id="today:rest"
@@ -128,16 +134,19 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
           }
         />
         {overCapacity && (
-          <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+          <p className="flex items-start gap-2 focus-mode:hidden rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
             <Hourglass className="mt-0.5 size-4 shrink-0" />
             {t("capacity", { planned: duration(planned), capacity: duration(capacityMin) })}
           </p>
         )}
       </ListSection>
+      )}
 
-      <TodayTimeline tasks={open} />
+      <div className="empty:hidden focus-mode:hidden">
+        <TodayTimeline tasks={open} />
+      </div>
 
-      {left.length > 0 && (
+      {left.length > 0 && !focusMode && (
         <ListSection
           title={t("leftovers")}
           count={left.length}
@@ -160,7 +169,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
         </ListSection>
       )}
 
-      {finished.length > 0 && (
+      {finished.length > 0 && !focusMode && (
         <ListSection
           title={
             <button

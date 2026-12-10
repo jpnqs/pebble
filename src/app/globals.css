@@ -4,6 +4,7 @@
 @import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant focus-mode (&:where([data-focus-mode] *));
 
 @theme inline {
   --color-background: var(--background);

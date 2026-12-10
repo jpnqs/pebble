@@ -15,6 +15,8 @@ export function ShortcutsDialog() {
     { label: t("shortcuts.palette"), keys: SHORTCUTS.palette },
     { label: t("shortcuts.quickAdd"), keys: SHORTCUTS.quickAdd },
     { label: t("shortcuts.help"), keys: SHORTCUTS.help },
+    { label: t("shortcuts.focusMode"), keys: SHORTCUTS.focusMode },
+    { label: t("shortcuts.voiceAdd"), keys: SHORTCUTS.voiceAdd },
     ...NAV_SHORTCUTS.map((n) => ({ label: `${t("palette.groupNavigation")} ${t(`nav.${n.key}`)}`, keys: n.keys })),
   ];
 

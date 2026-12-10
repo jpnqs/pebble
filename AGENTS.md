@@ -116,6 +116,12 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Optimistic UI:** apply the change locally (`useOptimistic` / local state, using `placementPatch` for moves), call the action, show an undo toast; on error, toast and roll back.
 - **Keyboard first:** every new action gets a command in `components/shell/command-palette.tsx`; global keys are defined in `components/shell/shortcuts.ts` (the help dialog renders from it) and bound in `global-hotkeys.tsx` via `useHotkeys`.
 - **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
+- **Focus mode:** `components/shell/focus-mode.ts` sets `<html data-focus-mode>`; hide anything secondary with the
+  `focus-mode:hidden` Tailwind variant (or `useFocusMode()` for logic). Toggle: `Z`, palette, Esc to leave.
+- **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
+  unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
+- **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
+  add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
 
 <!-- BEGIN:nextjs-agent-rules -->

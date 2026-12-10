@@ -9,6 +9,8 @@ export const SHORTCUTS = {
   quickAdd: "q",
   quickAddAlt: "n",
   help: "?",
+  focusMode: "z",
+  voiceAdd: "v",
 } as const;
 
 export const goToShortcut = (goKey: string) => `g ${goKey}`;

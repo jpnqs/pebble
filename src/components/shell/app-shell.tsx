@@ -4,6 +4,8 @@ import { QuickAddHost } from "@/features/quick-add/host";
 import { SettingsHost } from "@/features/settings/host";
 import { TaskDetailHost } from "@/features/tasks/detail-host";
 import { CommandPalette } from "./command-palette";
+import { FocusModeAttribute } from "./focus-mode";
+import { FocusModeBar } from "./focus-mode-bar";
 import { GlobalHotkeys } from "./global-hotkeys";
 import { MobileTabBar, MobileTopBar } from "./mobile-nav";
 import { ShellProvider, type ShellUser } from "./shell-context";
@@ -17,12 +19,14 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <MobileTopBar />
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-10 md:pb-10">
+          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 transition-[padding] md:px-8 md:pt-10 md:pb-10 focus-mode:max-w-2xl focus-mode:pt-12 focus-mode:pb-32 md:focus-mode:pt-20">
             {children}
           </main>
         </div>
       </div>
       <MobileTabBar />
+      <FocusModeAttribute />
+      <FocusModeBar />
       <GlobalHotkeys />
       <CommandPalette />
       <ShortcutsDialog />

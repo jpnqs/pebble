@@ -2,5 +2,7 @@
   "title": "Keyboard shortcuts",
   "palette": "Open command palette",
   "quickAdd": "Quick add",
-  "help": "Show this help"
+  "help": "Show this help",
+  "focusMode": "Focus mode on / off",
+  "voiceAdd": "Add a task by voice"
 }

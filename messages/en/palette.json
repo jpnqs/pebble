@@ -8,5 +8,8 @@
   "groupPreferences": "Preferences",
   "toggleTheme": "Toggle light / dark",
   "showShortcuts": "Show keyboard shortcuts",
-  "quickAdd": "Add a task"
+  "quickAdd": "Add a task",
+  "focusModeOn": "Enter focus mode",
+  "focusModeOff": "Leave focus mode",
+  "voiceAdd": "Add a task by voice"
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, LogOut, Monitor, Moon, Plus, Settings, Sun, SunMoon } from "lucide-react";
+import { Focus, Keyboard, LogOut, Mic, Monitor, Moon, Plus, Settings, Sun, SunMoon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
@@ -23,9 +23,12 @@ import { useQuickAddCommands } from "@/features/quick-add/commands";
 import { useRoutinesCommands } from "@/features/routines/commands";
 import { useSettingsCommands } from "@/features/settings/commands";
 import { useTasksCommands } from "@/features/tasks/commands";
+import { openQuickAdd } from "@/features/quick-add/use-quick-add";
+import { useSpeechSupported } from "@/lib/speech/use-speech-to-text";
 import { useWeekCommands } from "@/features/week/commands";
 import { signOut } from "@/lib/auth-client";
 import { COMMAND_GROUPS, type CommandGroup as Group, type PaletteCommand } from "./commands";
+import { toggleFocusMode, useFocusMode } from "./focus-mode";
 import { ALL_NAV } from "./nav";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
@@ -38,9 +41,33 @@ function useShellCommands(): PaletteCommand[] {
   const quickAdd = useQuickAdd();
   const { resolvedTheme, setTheme } = useTheme();
   const { setHelpOpen } = useShell();
+  const focusMode = useFocusMode();
+  const voice = useSpeechSupported();
 
   return [
     { id: "quick-add", group: "create", label: t("palette.quickAdd"), icon: Plus, shortcut: SHORTCUTS.quickAdd, run: quickAdd },
+    ...(voice
+      ? [
+          {
+            id: "voice-add",
+            group: "create",
+            label: t("palette.voiceAdd"),
+            icon: Mic,
+            keywords: ["speech", "dictate", "talk", "microphone"],
+            shortcut: SHORTCUTS.voiceAdd,
+            run: () => openQuickAdd("", undefined, { voice: true }),
+          } satisfies PaletteCommand,
+        ]
+      : []),
+    {
+      id: "focus-mode",
+      group: "actions",
+      label: focusMode ? t("palette.focusModeOff") : t("palette.focusModeOn"),
+      icon: Focus,
+      keywords: ["zen", "distraction", "calm"],
+      shortcut: SHORTCUTS.focusMode,
+      run: toggleFocusMode,
+    },
     {
       id: "shortcuts",
       group: "actions",
