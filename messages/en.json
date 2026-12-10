@@ -1,0 +1,92 @@
+{
+  "common": {
+    "appName": "Taskify",
+    "tagline": "A calm planner for your days, weeks and projects.",
+    "comingSoon": "This view arrives in a later phase.",
+    "loading": "Loading…"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "name": "Name",
+    "newPassword": "New password",
+    "passwordHint": "At least 10 characters.",
+    "signIn": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to plan your day.",
+      "submit": "Sign in",
+      "forgot": "Forgot password?",
+      "noAccount": "No account yet?",
+      "signUpLink": "Create one",
+      "unverified": "Please confirm your email first. We just sent you a new link."
+    },
+    "signUp": {
+      "title": "Create your account",
+      "subtitle": "Calm planning starts here.",
+      "submit": "Create account",
+      "hasAccount": "Already have an account?",
+      "signInLink": "Sign in",
+      "checkEmailTitle": "Check your inbox",
+      "checkEmailBody": "We sent a confirmation link to {email}. Open it to start planning."
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "We'll email you a link to set a new one.",
+      "submit": "Send reset link",
+      "sent": "If an account exists for {email}, a reset link is on its way.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "submit": "Save password",
+      "invalid": "This reset link is invalid or has expired.",
+      "done": "Password updated. You can sign in now."
+    },
+    "signOut": "Sign out",
+    "genericError": "Something went wrong. Please try again."
+  },
+  "nav": {
+    "inbox": "Inbox",
+    "today": "Today",
+    "week": "This Week",
+    "projects": "Projects",
+    "someday": "Someday",
+    "waiting": "Waiting on",
+    "people": "People",
+    "meetings": "Meetings",
+    "settings": "Settings",
+    "more": "More"
+  },
+  "shell": {
+    "search": "Search or run a command…",
+    "quickAdd": "Quick add",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "account": "Account"
+  },
+  "palette": {
+    "placeholder": "Type a command or search…",
+    "empty": "Nothing found.",
+    "groupNavigation": "Go to",
+    "groupActions": "Actions",
+    "groupPreferences": "Preferences",
+    "toggleTheme": "Toggle light / dark",
+    "showShortcuts": "Show keyboard shortcuts",
+    "quickAdd": "Add a task"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "palette": "Open command palette",
+    "quickAdd": "Quick add",
+    "goInbox": "Go to Inbox",
+    "goToday": "Go to Today",
+    "goWeek": "Go to This Week",
+    "goProjects": "Go to Projects",
+    "goWaiting": "Go to Waiting on",
+    "goMeetings": "Go to Meetings",
+    "help": "Show this help",
+    "then": "then"
+  }
+}
