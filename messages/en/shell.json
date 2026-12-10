@@ -6,5 +6,23 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "themeSystem": "System",
-  "account": "Account"
+  "account": "Account",
+  "focusMode": {
+    "label": "Focus mode",
+    "line": "Just what matters now.",
+    "exit": "Leave focus mode",
+    "add": "Add a task",
+    "moreToday": "{count, plural, one {# more task today} other {# more tasks today}}"
+  },
+  "voice": {
+    "start": "Speak",
+    "stop": "Stop listening",
+    "listening": "Listening…",
+    "language": "Voice language: {lang}. Click to switch.",
+    "unsupported": "Voice input isn't supported in this browser. Try Chrome, Edge or Safari.",
+    "errorNotAllowed": "Microphone access is blocked. Allow it in your browser to talk to Taskify.",
+    "errorNoSpeech": "Didn't catch anything. Try again?",
+    "errorNetwork": "The speech service couldn't be reached.",
+    "errorOther": "Voice input stopped unexpectedly."
+  }
 }

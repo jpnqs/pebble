@@ -10,6 +10,7 @@ import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { taskDetail } from "@/features/tasks";
+import { MicButton } from "@/components/mic-button";
 import { cn } from "@/lib/utils";
 import { lineToTask, updateMeeting } from "../actions";
 import {
@@ -231,6 +232,16 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
     }
   }
 
+  /** Dictation: insert each spoken phrase at the caret (keeps the browser's own undo). */
+  function insertSpoken(phrase: string) {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    const before = el.value.slice(0, el.selectionStart ?? el.value.length);
+    const sep = before && !/\s$/.test(before) ? " " : "";
+    if (!document.execCommand("insertText", false, sep + phrase)) change(el.value + sep + phrase);
+  }
+
   const statusLabel = {
     saved: t("notes.saved"),
     dirty: t("notes.unsaved"),
@@ -256,6 +267,9 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
           {status === "error" && <CloudOff className="size-3" />}
           {statusLabel}
         </span>
+        {mode === "edit" && (
+          <MicButton onFinal={insertSpoken} continuous showLanguage size="sm" className="ml-auto" />
+        )}
         <ToggleGroup
           type="single"
           size="sm"
@@ -266,7 +280,7 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
             setMode(v as "edit" | "preview");
             if (v === "edit") requestAnimationFrame(() => ref.current?.focus());
           }}
-          className="ml-auto"
+          className={mode === "edit" ? undefined : "ml-auto"}
         >
           <ToggleGroupItem value="edit" className="rounded-lg px-2.5 text-xs">
             {t("notes.edit")}

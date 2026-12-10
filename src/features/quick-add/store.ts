@@ -20,6 +20,8 @@ export type QuickAddDefaults = {
 export type QuickAddOptions = {
   /** Enter keeps the dialog open for rapid capture (Shift+Enter always does). */
   keepOpen?: boolean;
+  /** Start listening for speech right away. */
+  voice?: boolean;
 };
 
 export type QuickAddState = {
@@ -28,11 +30,12 @@ export type QuickAddState = {
   /** Explicit defaults passed to openQuickAdd (win over view defaults). */
   defaults?: QuickAddDefaults;
   keepOpen: boolean;
+  voice: boolean;
   /** Increments on every open so the form remounts with fresh state. */
   session: number;
 };
 
-let state: QuickAddState = { open: false, prefill: "", keepOpen: false, session: 0 };
+let state: QuickAddState = { open: false, prefill: "", keepOpen: false, voice: false, session: 0 };
 const listeners = new Set<() => void>();
 
 function set(next: Partial<QuickAddState>) {
@@ -77,6 +80,7 @@ export function openQuickAdd(prefill = "", defaults?: QuickAddDefaults, options?
     prefill: typeof prefill === "string" ? prefill : "",
     defaults,
     keepOpen: options?.keepOpen ?? false,
+    voice: options?.voice ?? false,
     session: state.session + 1,
   });
 }

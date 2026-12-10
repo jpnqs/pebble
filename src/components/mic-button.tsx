@@ -1,0 +1,115 @@
+"use client";
+
+import { Mic } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useTranslations } from "next-intl";
+import { useEffect } from "react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import {
+  setVoiceLang,
+  useSpeechToText,
+  VOICE_LANGS,
+  type SpeechError,
+} from "@/lib/speech/use-speech-to-text";
+
+const ERROR_KEY = {
+  "not-allowed": "errorNotAllowed",
+  "no-speech": "errorNoSpeech",
+  network: "errorNetwork",
+  other: "errorOther",
+} as const satisfies Record<SpeechError, string>;
+
+/**
+ * Microphone toggle for dictation. Renders nothing where the browser has no speech recognition.
+ * `onFinal` gets each finished phrase; `onInterim` the live, unfinished words (for previews).
+ */
+export function MicButton({
+  onFinal,
+  onInterim,
+  onEnd,
+  continuous = false,
+  autoStart = false,
+  showLanguage = true,
+  size = "md",
+  className,
+}: {
+  onFinal: (text: string) => void;
+  onInterim?: (text: string) => void;
+  onEnd?: () => void;
+  continuous?: boolean;
+  /** Start listening as soon as it mounts (e.g. quick add opened by voice). */
+  autoStart?: boolean;
+  showLanguage?: boolean;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const t = useTranslations("shell.voice");
+  const speech = useSpeechToText({ onFinal, onEnd, continuous });
+  const { supported, listening, interim, error, start, toggle, lang } = speech;
+
+  useEffect(() => {
+    onInterim?.(interim);
+  }, [interim, onInterim]);
+
+  useEffect(() => {
+    if (autoStart && supported) start();
+    // Only on mount / once support is known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supported]);
+
+  useEffect(() => {
+    if (error && error !== "no-speech") toast.error(t(ERROR_KEY[error]));
+    else if (error === "no-speech") toast(t(ERROR_KEY[error]));
+  }, [error, t]);
+
+  if (!supported) return null;
+
+  const short = lang.slice(0, 2).toUpperCase();
+  const nextLang = VOICE_LANGS[(VOICE_LANGS.indexOf(lang) + 1) % VOICE_LANGS.length];
+
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-0.5", className)}>
+      {showLanguage && (
+        <button
+          type="button"
+          onClick={() => setVoiceLang(nextLang)}
+          disabled={listening}
+          title={t("language", { lang: short })}
+          aria-label={t("language", { lang: short })}
+          className="rounded-md px-1 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground hover:text-foreground disabled:opacity-50"
+        >
+          {short}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={listening}
+        aria-label={listening ? t("stop") : t("start")}
+        title={listening ? t("stop") : t("start")}
+        className={cn(
+          "relative grid place-items-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          size === "md" ? "size-9 md:size-8" : "size-8 md:size-7",
+          listening
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+        )}
+      >
+        <AnimatePresence>
+          {listening && (
+            <motion.span
+              aria-hidden
+              className="absolute inset-0 rounded-full bg-primary/40"
+              initial={{ scale: 1, opacity: 0.6 }}
+              animate={{ scale: 1.7, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.3, repeat: Infinity, ease: "easeOut" }}
+            />
+          )}
+        </AnimatePresence>
+        <Mic className="relative size-4" />
+      </button>
+    </span>
+  );
+}

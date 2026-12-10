@@ -3,7 +3,8 @@
 import { CalendarRange, Check, Cloud, Pin, Sunrise } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MicButton } from "@/components/mic-button";
 import { Input } from "@/components/ui/input";
 import { addDaysISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -69,12 +70,18 @@ export function BrainDumpStep() {
   const [value, setValue] = useState("");
   const [dumped, setDumped] = useStepValue<string[]>("dumped", []);
 
-  function capture() {
-    const title = value.trim();
+  const dumpedRef = useRef(dumped);
+  useEffect(() => {
+    dumpedRef.current = dumped;
+  });
+
+  function capture(text = value) {
+    const title = text.trim().replace(/[.。]+$/, "");
     if (!title) return false;
     void actions.create({ title, placement: { kind: "inbox" } }, "routine:brain-dump");
-    setDumped([title, ...dumped]);
-    setValue("");
+    dumpedRef.current = [title, ...dumpedRef.current];
+    setDumped(dumpedRef.current);
+    if (text === value) setValue("");
     return true;
   }
 
@@ -93,7 +100,14 @@ export function BrainDumpStep() {
               if (e.key === "Enter" && !e.shiftKey && capture()) e.preventDefault();
             }}
             placeholder={t("placeholder")}
-            className="h-14 rounded-2xl border-border/70 bg-card px-5 pr-14 text-lg md:h-14 md:text-lg"
+            className="h-14 rounded-2xl border-border/70 bg-card px-5 pr-24 text-lg md:h-14 md:text-lg"
+          />
+          {/* Talk it out: every spoken sentence becomes its own Inbox task. */}
+          <MicButton
+            onFinal={(phrase) => capture(phrase)}
+            continuous
+            showLanguage={false}
+            className="absolute top-1/2 right-11 -translate-y-1/2"
           />
           <KeyCap className="absolute top-1/2 right-4 -translate-y-1/2">↵</KeyCap>
         </div>

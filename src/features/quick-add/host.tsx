@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Shortcut } from "@/components/shortcut";
+import { MicButton } from "@/components/mic-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { todayIn } from "@/lib/dates";
@@ -22,6 +23,7 @@ import { parseQuickAdd } from "./parse";
 import { PreviewChips } from "./preview-chips";
 import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type QuickAddDefaults } from "./store";
 import { AddedToast, placeHref } from "./added-toast";
+import { spokenToQuickAdd } from "./voice";
 
 // Last known options, so reopening is instant; refreshed in the background on every open.
 let cachedOptions: QuickAddOptionsData | null = null;
@@ -71,6 +73,7 @@ export function QuickAddHost() {
             prefill={state.prefill}
             defaults={effectiveDefaults(state.defaults)}
             keepOpen={state.keepOpen}
+            voice={state.voice}
             options={options}
           />
         )}
@@ -85,11 +88,13 @@ function QuickAddForm({
   prefill,
   defaults,
   keepOpen,
+  voice,
   options,
 }: {
   prefill: string;
   defaults: QuickAddDefaults;
   keepOpen: boolean;
+  voice: boolean;
   options: QuickAddOptionsData | null;
 }) {
   const t = useTranslations("quickAdd");
@@ -101,6 +106,14 @@ function QuickAddForm({
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [added, setAdded] = useState(0);
+  const [interim, setInterim] = useState("");
+  // Opened by voice: add the task as soon as you stop talking (undo is in the toast).
+  const autoSubmitRef = useRef(voice);
+  const submitRef = useRef<(stayOpen: boolean) => Promise<void>>(async () => {});
+  const textRef = useRef(text);
+  useEffect(() => {
+    textRef.current = text;
+  });
 
   const [fallbackToday] = useState(() => todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
   const today = options?.today ?? fallbackToday;
@@ -201,6 +214,26 @@ function QuickAddForm({
     );
   }
 
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+
+  function appendSpoken(phrase: string) {
+    const next = `${textRef.current.trimEnd()} ${spokenToQuickAdd(phrase)}`.trim();
+    textRef.current = next;
+    setText(next);
+    setCaret(next.length);
+    setActive(0);
+    requestAnimationFrame(() => inputRef.current?.setSelectionRange(next.length, next.length));
+  }
+
+  function onSpeechEnd() {
+    if (!autoSubmitRef.current) return;
+    autoSubmitRef.current = false;
+    // Let the last phrase render (and parse) before adding.
+    if (textRef.current.trim()) setTimeout(() => void submitRef.current(keepOpen), 450);
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     if (showSuggestions) {
@@ -248,6 +281,7 @@ function QuickAddForm({
           role="combobox"
           enterKeyHint="done"
           onChange={(e) => {
+            autoSubmitRef.current = false;
             setText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setActive(0);
@@ -271,6 +305,7 @@ function QuickAddForm({
             </motion.span>
           )}
         </AnimatePresence>
+        <MicButton onFinal={appendSpoken} onInterim={setInterim} onEnd={onSpeechEnd} autoStart={voice} />
         <Button
           size="sm"
           className="shrink-0 rounded-lg sm:hidden"
@@ -280,6 +315,20 @@ function QuickAddForm({
           {t("add")}
         </Button>
       </div>
+
+      <AnimatePresence initial={false}>
+        {interim && (
+          <motion.p
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden px-4 pb-2 text-sm text-muted-foreground italic"
+            aria-live="polite"
+          >
+            {interim}…
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {showSuggestions && (
         <ul
