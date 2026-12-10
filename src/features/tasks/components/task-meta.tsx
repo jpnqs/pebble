@@ -1,0 +1,133 @@
+"use client";
+
+import { CalendarDays, Clock, Flag, Hourglass, ListChecks, Timer, User } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useCallback } from "react";
+import { formatDay } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { shortTime, splitMinutes, type TaskListCtx, type TaskView } from "../lib/model";
+import { projectColor } from "../lib/project-color";
+
+/** Localised relative day label ("Today", "Tomorrow", "Fri, 11 Dec"). */
+export function useDayLabel(today: string) {
+  const t = useTranslations("tasks.day");
+  return useCallback(
+    (day: string) => formatDay(day, today, { today: t("today"), tomorrow: t("tomorrow"), yesterday: t("yesterday") }),
+    [t, today],
+  );
+}
+
+/** "1h 30m" style duration. */
+export function useDuration() {
+  const t = useTranslations("tasks.duration");
+  return useCallback(
+    (min: number) => {
+      const { h, m } = splitMinutes(min);
+      if (h && m) return t("hm", { h, m });
+      if (h) return t("h", { h });
+      return t("m", { m });
+    },
+    [t],
+  );
+}
+
+export const PRIORITY_COLOR = ["", "text-chart-3", "text-chart-2", "text-destructive"] as const;
+
+function Chip({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <span className={cn("inline-flex min-w-0 items-center gap-1", className)}>{children}</span>;
+}
+
+/** The quiet second line of a task row: project, date, time, estimate, people, subtasks, priority. */
+export function TaskMeta({
+  task,
+  ctx,
+  showDate = true,
+  showProject = true,
+  className,
+}: {
+  task: TaskView;
+  ctx: TaskListCtx;
+  showDate?: boolean;
+  showProject?: boolean;
+  className?: string;
+}) {
+  const t = useTranslations("tasks");
+  const dayLabel = useDayLabel(ctx.today);
+  const duration = useDuration();
+  const time = shortTime(task.scheduledTime);
+  const showScheduled = showDate && task.scheduledDate && task.scheduledDate !== ctx.today;
+  const overdue = task.scheduledDate && task.scheduledDate < ctx.today && task.status === "open";
+  const dueSoon = task.dueDate && task.dueDate <= ctx.today && task.status === "open";
+  const waiting = task.people.filter((p) => p.role === "waiting_on");
+  const related = task.people.filter((p) => p.role !== "waiting_on");
+
+  const chips = [
+    showProject && task.project && (
+      <Chip key="project" className="max-w-40">
+        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: projectColor(task.project.color) }} />
+        <span className="truncate">{task.project.name}</span>
+      </Chip>
+    ),
+    showScheduled && (
+      <Chip key="date" className={cn(overdue && "text-chart-2")}>
+        <CalendarDays className="size-3" />
+        {dayLabel(task.scheduledDate!)}
+      </Chip>
+    ),
+    showDate && !task.scheduledDate && task.scheduledWeek && task.list === "active" && (
+      <Chip key="week">
+        <CalendarDays className="size-3" />
+        {t("meta.week", { day: dayLabel(task.scheduledWeek) })}
+      </Chip>
+    ),
+    time && (
+      <Chip key="time">
+        <Clock className="size-3" />
+        {time}
+      </Chip>
+    ),
+    task.dueDate && (
+      <Chip key="due" className={cn(dueSoon && "text-destructive")}>
+        <Flag className="size-3" />
+        {t("meta.due", { day: dayLabel(task.dueDate) })}
+      </Chip>
+    ),
+    task.estimateMin && (
+      <Chip key="estimate">
+        <Timer className="size-3" />
+        {duration(task.estimateMin)}
+      </Chip>
+    ),
+    waiting.length > 0 && (
+      <Chip key="waiting" className="text-chart-2">
+        <Hourglass className="size-3" />
+        <span className="truncate">{t("meta.waitingOn", { names: waiting.map((p) => p.name).join(", ") })}</span>
+      </Chip>
+    ),
+    related.length > 0 && (
+      <Chip key="people">
+        <User className="size-3" />
+        <span className="truncate">{related.map((p) => p.name).join(", ")}</span>
+      </Chip>
+    ),
+    task.subtaskCount > 0 && (
+      <Chip key="subtasks">
+        <ListChecks className="size-3" />
+        {t("meta.subtasks", { done: task.subtaskDoneCount, total: task.subtaskCount })}
+      </Chip>
+    ),
+    task.priority > 0 && (
+      <Chip key="priority" className={PRIORITY_COLOR[task.priority as 1 | 2 | 3]}>
+        <Flag className="size-3 fill-current" />
+        <span className="sr-only">{t(`priority.${task.priority as 1 | 2 | 3}`)}</span>
+      </Chip>
+    ),
+  ].filter(Boolean);
+
+  if (chips.length === 0) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground", className)}>
+      {chips}
+    </div>
+  );
+}
