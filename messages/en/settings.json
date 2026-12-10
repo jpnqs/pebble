@@ -1,1 +1,88 @@
-{}
+{
+  "title": "Settings",
+  "subtitle": "Shape Taskify around how you like to work.",
+  "saved": "Saved",
+  "saveError": "Couldn't save that. Try again.",
+  "profile": {
+    "title": "Profile",
+    "description": "How you appear in Taskify.",
+    "name": "Name",
+    "email": "Email",
+    "emailHint": "Your sign-in address. It can't be changed here.",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordHint": "At least 10 characters. Other devices will be signed out.",
+    "updatePassword": "Update password",
+    "cancel": "Cancel",
+    "passwordChanged": "Password changed. Other devices were signed out.",
+    "passwordError": "Couldn't change your password."
+  },
+  "planning": {
+    "title": "Planning",
+    "description": "Dates, weeks and how much you plan into a day.",
+    "timezone": "Timezone",
+    "timezoneSearch": "Search timezones…",
+    "timezoneEmpty": "No timezone found.",
+    "useCurrentTimezone": "Use my current timezone",
+    "weekStartsOn": "Week starts on",
+    "capacity": "Daily focus capacity",
+    "capacityHint": "How much focused work fits into a normal day. Today warns gently when you plan more.",
+    "hours": "{hours, plural, one {# hour} other {# hours}}",
+    "reviewDay": "Weekly review day"
+  },
+  "routines": {
+    "title": "Routines",
+    "description": "When Today nudges you to plan the day and wrap it up.",
+    "morning": "Morning plan",
+    "evening": "Evening wrap-up"
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Light, dark, or follow your device.",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "keyboard": {
+    "title": "Keyboard",
+    "description": "Taskify works best with a few shortcuts.",
+    "showShortcuts": "Show shortcuts"
+  },
+  "danger": {
+    "title": "Danger zone",
+    "description": "Permanently delete your account and everything in it.",
+    "deleteAccount": "Delete account",
+    "confirmTitle": "Delete your account?",
+    "confirmDescription": "All tasks, projects, people and notes will be deleted. This can't be undone.",
+    "confirmLabel": "Type <strong>{email}</strong> to confirm",
+    "password": "Password",
+    "confirmButton": "Delete forever",
+    "cancel": "Cancel",
+    "deleteError": "Couldn't delete your account."
+  },
+  "days": {
+    "0": "Sunday",
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday"
+  },
+  "timezonePrompt": {
+    "message": "Your timezone looks like {timezone}. Use it?",
+    "use": "Use",
+    "dismiss": "Dismiss",
+    "updated": "Timezone set to {timezone}"
+  },
+  "commands": {
+    "changeTimezone": "Change timezone",
+    "setCapacity": "Set daily capacity",
+    "weekStart": "Change week start",
+    "routineTimes": "Change routine times",
+    "changePassword": "Change password",
+    "editProfile": "Edit profile"
+  }
+}
