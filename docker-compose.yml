@@ -1,0 +1,21 @@
+# Local development database. Production uses Railway Postgres.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: taskify
+      POSTGRES_PASSWORD: taskify
+      POSTGRES_DB: taskify
+    ports:
+      - "5432:5432"
+    volumes:
+      - taskify-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskify"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  taskify-db:
