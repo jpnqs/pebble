@@ -1,0 +1,317 @@
+"use server";
+
+/**
+ * Meeting mutations and read-only loaders for the meetings UI. Every export is a public endpoint:
+ * all of them resolve the user via `getUserContext()` and filter by `userId`.
+ * Tasks are only written through `server/tasks/actions.ts` (`createTask`).
+ */
+import { and, eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/db";
+import { meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
+import { getUserContext } from "@/server/context";
+import { createTask } from "@/server/tasks/actions";
+import { resolvePersonId } from "@/server/tasks/resolve";
+import { matchPerson } from "./lib/group";
+import { parseActionLine } from "./lib/lines";
+import {
+  getPeopleOptions,
+  getProjectOptions,
+  getRecentMeetings,
+  type MeetingAttendee,
+  type PersonOption,
+  type ProjectOption,
+} from "./queries";
+
+export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const title = z.string().trim().min(1).max(300);
+const notes = z.string().max(200_000);
+
+const attendeeSchema = z.union([
+  z.object({ personId: z.uuid() }),
+  z.object({ name: z.string().trim().min(1).max(120) }),
+]);
+export type AttendeeInput = z.input<typeof attendeeSchema>;
+
+const createSchema = z.object({
+  title: title.optional(),
+  date: isoDate.optional(),
+  projectId: z.uuid().nullish(),
+  attendees: z.array(attendeeSchema).max(50).optional(),
+});
+
+const updateSchema = z
+  .object({ title, date: isoDate, projectId: z.uuid().nullable(), notes })
+  .partial()
+  .strict();
+export type UpdateMeetingInput = z.input<typeof updateSchema>;
+
+const lineOptionsSchema = z.object({
+  /** Notes with the line already marked as converted: saved together with the new task. */
+  notes: notes.optional(),
+  /** Link people mentioned with `@name` (default true). */
+  linkMentions: z.boolean().default(true),
+  /** Mark these people (names, find-or-create) as waiting on. */
+  waitingOn: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
+});
+export type LineToTaskOptions = z.input<typeof lineOptionsSchema>;
+
+function ok<T>(data: T, revalidate = true): ActionResult<T> {
+  if (revalidate) revalidatePath("/", "layout");
+  return { ok: true, data };
+}
+
+function fail(error: unknown): ActionResult<never> {
+  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "invalid" };
+  console.error(error);
+  return { ok: false, error: error instanceof Error ? error.message : "error" };
+}
+
+async function ownedMeeting(userId: string, id: string) {
+  const meeting = await db.query.meetings.findFirst({ where: and(eq(meetings.id, id), eq(meetings.userId, userId)) });
+  if (!meeting) throw new Error("not_found");
+  return meeting;
+}
+
+async function assertProject(userId: string, projectId: string | null | undefined) {
+  if (!projectId) return;
+  const project = await db.query.projects.findFirst({
+    where: and(eq(projects.id, projectId), eq(projects.userId, userId)),
+  });
+  if (!project) throw new Error("not_found");
+}
+
+/** Person ids for attendee inputs (existing ids must belong to the user; names are find-or-create). */
+async function resolveAttendees(userId: string, input: z.infer<typeof attendeeSchema>[]) {
+  const givenIds = input.flatMap((a) => ("personId" in a ? [a.personId] : []));
+  const owned = givenIds.length
+    ? await db
+        .select({ id: people.id })
+        .from(people)
+        .where(and(eq(people.userId, userId), inArray(people.id, givenIds)))
+    : [];
+  const ids = new Set(owned.map((p) => p.id));
+  for (const a of input) if ("name" in a) ids.add(await resolvePersonId(userId, a.name));
+  return [...ids];
+}
+
+async function attendeesOf(meetingId: string): Promise<MeetingAttendee[]> {
+  return db
+    .select({ id: people.id, name: people.name })
+    .from(meetingPeople)
+    .innerJoin(people, eq(people.id, meetingPeople.personId))
+    .where(eq(meetingPeople.meetingId, meetingId))
+    .orderBy(people.name);
+}
+
+// ── Meetings ─────────────────────────────────────────────────────────────────
+
+/** New meeting (defaults: dated today, titled by the client). Returns its id. */
+export async function createMeeting(input: z.input<typeof createSchema> = {}): Promise<ActionResult<{ id: string }>> {
+  try {
+    const ctx = await getUserContext();
+    const data = createSchema.parse(input);
+    await assertProject(ctx.userId, data.projectId);
+    const [meeting] = await db
+      .insert(meetings)
+      .values({
+        userId: ctx.userId,
+        title: data.title ?? "Meeting",
+        date: data.date ?? ctx.today,
+        projectId: data.projectId ?? null,
+      })
+      .returning({ id: meetings.id });
+    if (data.attendees?.length) {
+      const ids = await resolveAttendees(ctx.userId, data.attendees);
+      if (ids.length) await db.insert(meetingPeople).values(ids.map((personId) => ({ meetingId: meeting!.id, personId })));
+    }
+    return ok({ id: meeting!.id });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Update title, date, project and/or notes. Notes-only saves (autosave) skip revalidation:
+ * the editor already holds the text, and re-rendering the page on every keystroke pause is wasteful.
+ */
+export async function updateMeeting(id: string, patch: UpdateMeetingInput): Promise<ActionResult<{ updatedAt: Date }>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedMeeting(ctx.userId, id);
+    const data = updateSchema.parse(patch);
+    if (Object.keys(data).length === 0) return ok({ updatedAt: new Date() }, false);
+    if (data.projectId) await assertProject(ctx.userId, data.projectId);
+    const [row] = await db
+      .update(meetings)
+      .set(data)
+      .where(and(eq(meetings.id, id), eq(meetings.userId, ctx.userId)))
+      .returning({ updatedAt: meetings.updatedAt });
+    const notesOnly = Object.keys(data).every((k) => k === "notes");
+    return ok({ updatedAt: row!.updatedAt }, !notesOnly);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export type DeletedMeeting = { meeting: Meeting; personIds: string[]; taskIds: string[] };
+
+/** Hard delete. Returns everything `restoreMeeting` needs for undo (attendees, linked tasks). */
+export async function deleteMeeting(id: string): Promise<ActionResult<DeletedMeeting>> {
+  try {
+    const ctx = await getUserContext();
+    const meeting = await ownedMeeting(ctx.userId, id);
+    const [links, linked] = await Promise.all([
+      db.select({ id: meetingPeople.personId }).from(meetingPeople).where(eq(meetingPeople.meetingId, id)),
+      db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(and(eq(tasks.userId, ctx.userId), eq(tasks.meetingId, id))),
+    ]);
+    await db.delete(meetings).where(eq(meetings.id, id));
+    return ok({ meeting, personIds: links.map((l) => l.id), taskIds: linked.map((t) => t.id) });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Undo for `deleteMeeting`: re-inserts the meeting, its attendees and the task links. */
+export async function restoreMeeting(deleted: DeletedMeeting): Promise<ActionResult<{ id: string }>> {
+  try {
+    const ctx = await getUserContext();
+    const m = deleted.meeting;
+    const data = z
+      .object({
+        id: z.uuid(),
+        title,
+        date: isoDate,
+        projectId: z.uuid().nullable(),
+        notes,
+        personIds: z.array(z.uuid()).max(200),
+        taskIds: z.array(z.uuid()).max(2000),
+      })
+      .parse({ ...m, personIds: deleted.personIds, taskIds: deleted.taskIds });
+    await assertProject(ctx.userId, data.projectId).catch(() => (data.projectId = null));
+    await db
+      .insert(meetings)
+      .values({ id: data.id, userId: ctx.userId, title: data.title, date: data.date, projectId: data.projectId, notes: data.notes })
+      .onConflictDoNothing();
+    await ownedMeeting(ctx.userId, data.id);
+    const personIds = await resolveAttendees(
+      ctx.userId,
+      data.personIds.map((personId) => ({ personId })),
+    );
+    if (personIds.length) {
+      await db
+        .insert(meetingPeople)
+        .values(personIds.map((personId) => ({ meetingId: data.id, personId })))
+        .onConflictDoNothing();
+    }
+    if (data.taskIds.length) {
+      await db
+        .update(tasks)
+        .set({ meetingId: data.id })
+        .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, data.taskIds)));
+    }
+    return ok({ id: data.id });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Replace the attendees. Inputs are person ids or names (find-or-create). Returns the new list. */
+export async function setAttendees(meetingId: string, attendees: AttendeeInput[]): Promise<ActionResult<MeetingAttendee[]>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedMeeting(ctx.userId, meetingId);
+    const ids = await resolveAttendees(ctx.userId, z.array(attendeeSchema).max(50).parse(attendees));
+    await db.transaction(async (tx) => {
+      await tx.delete(meetingPeople).where(eq(meetingPeople.meetingId, meetingId));
+      if (ids.length) await tx.insert(meetingPeople).values(ids.map((personId) => ({ meetingId, personId })));
+    });
+    return ok(await attendeesOf(meetingId));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ── Line → task ──────────────────────────────────────────────────────────────
+
+/**
+ * Turns one line of the notes into a task linked to the meeting. The task inherits the meeting's
+ * project and lands in the Inbox; `@name` mentions link people (matched against existing people,
+ * attendees first, else created), `@waiting:name` / `wait @name` mark them as waiting on.
+ * Pass `options.notes` (with the line marked) to save the notes in the same round trip.
+ */
+export async function lineToTask(
+  meetingId: string,
+  line: string,
+  options: LineToTaskOptions = {},
+): Promise<ActionResult<Task>> {
+  try {
+    const ctx = await getUserContext();
+    const meeting = await ownedMeeting(ctx.userId, meetingId);
+    const opts = lineOptionsSchema.parse(options);
+    const parsed = parseActionLine(z.string().max(2000).parse(line));
+    if (!parsed.title) return { ok: false, error: "empty" };
+
+    const links: { personId: string; role: "related" | "waiting_on" }[] = [];
+    const mentions = [
+      ...(opts.linkMentions ? parsed.mentions : []),
+      ...(opts.waitingOn ?? []).map((name) => ({ name, role: "waiting_on" as const })),
+    ];
+    if (mentions.length) {
+      const [everyone, attending] = await Promise.all([
+        getPeopleOptions(ctx),
+        db.select({ id: meetingPeople.personId }).from(meetingPeople).where(eq(meetingPeople.meetingId, meetingId)),
+      ]);
+      const attendeeIds = new Set(attending.map((a) => a.id));
+      for (const mention of mentions) {
+        const personId = matchPerson(mention.name, everyone, attendeeIds)?.id ?? (await resolvePersonId(ctx.userId, mention.name));
+        const existing = links.find((l) => l.personId === personId);
+        if (existing) existing.role = mention.role === "waiting_on" ? "waiting_on" : existing.role;
+        else links.push({ personId, role: mention.role });
+      }
+    }
+
+    const res = await createTask({
+      title: parsed.title,
+      meetingId,
+      projectId: meeting.projectId,
+      placement: { kind: "inbox" },
+      people: links,
+    });
+    if (!res.ok) return res;
+    if (opts.notes !== undefined) {
+      await db
+        .update(meetings)
+        .set({ notes: opts.notes })
+        .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
+    }
+    return ok(res.data);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ── Read-only loaders (client stores, pickers) ───────────────────────────────
+
+export type MeetingOptions = { people: PersonOption[]; projects: ProjectOption[] };
+
+/** People and open projects for the attendee and project pickers. */
+export async function loadMeetingOptions(): Promise<MeetingOptions> {
+  const ctx = await getUserContext();
+  const [peopleRows, projectRows] = await Promise.all([getPeopleOptions(ctx), getProjectOptions(ctx)]);
+  return { people: peopleRows, projects: projectRows };
+}
+
+export type RecentMeeting = { id: string; title: string; date: string };
+
+/** Recent meetings for palette commands, plus today's date in the user's timezone. */
+export async function loadRecentMeetings(): Promise<{ today: string; meetings: RecentMeeting[] }> {
+  const ctx = await getUserContext();
+  return { today: ctx.today, meetings: await getRecentMeetings(ctx) };
+}
