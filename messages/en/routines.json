@@ -1,1 +1,299 @@
-{}
+{
+  "names": {
+    "morning": "Morning plan",
+    "evening": "Evening wrap-up",
+    "weekly": "Weekly review",
+    "reset": "Reset",
+    "inbox": "Inbox zero"
+  },
+  "blurbs": {
+    "morning": "Shape your day before it shapes you.",
+    "evening": "Close the day and let it go.",
+    "weekly": "Look back, then give next week a shape.",
+    "reset": "For when it all feels like a lot.",
+    "inbox": "Give every new thing a place."
+  },
+  "durations": {
+    "morning": "About 3 min",
+    "evening": "About 3 min",
+    "weekly": "About 10 min",
+    "reset": "About 2 min",
+    "inbox": "1–3 min"
+  },
+  "runner": {
+    "pause": "Pause",
+    "paused": "Paused. Pick it up again whenever you like.",
+    "saveError": "That didn't save. Your progress is still here.",
+    "progress": "Step {step} of {total}",
+    "begin": "Let's begin",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "allSorted": "All sorted. Nice.",
+    "sortedSome": "That's it for now.",
+    "toGo": "{count, plural, one {# to go} other {# to go}}",
+    "leave": "Leave for now",
+    "more": "and {count} more"
+  },
+  "place": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "thisWeek": "This week",
+    "nextWeek": "Next week",
+    "someday": "Someday",
+    "anytime": "Anytime",
+    "done": "Done",
+    "drop": "Drop",
+    "keep": "Keep",
+    "delete": "Delete",
+    "details": "Details",
+    "letGo": "Let go",
+    "anyDay": "Any day"
+  },
+  "waiting": {
+    "on": "Waiting on {names}",
+    "due": "check {day}",
+    "followUp": "Followed up",
+    "resolve": "Resolved",
+    "followedUpToast": "Noted. You'll see it again {day}.",
+    "empty": "Nothing left to chase.",
+    "error": "That didn't work. Please try again."
+  },
+  "steps": {
+    "greeting": {
+      "title": "Good morning, {name}.",
+      "titleNoName": "Good morning.",
+      "body": "It's {date}. Let's shape today, one small step at a time."
+    },
+    "leftovers": {
+      "title": "A few things from earlier",
+      "body": "Where should each one go? There's no wrong answer.",
+      "allToday": "All to today"
+    },
+    "inbox": {
+      "title": "Quick inbox sort",
+      "body": "Give each item a place. Leave anything that needs more thought."
+    },
+    "sort": {
+      "title": "Inbox zero",
+      "body": "One item at a time. Keys do it all, if you like."
+    },
+    "today": {
+      "title": "Here's today",
+      "body": "{count, plural, =0 {Nothing planned yet. A gentle start.} one {One thing planned. Move it if it doesn't belong.} other {# things planned. Move anything that doesn't belong.}}",
+      "tomorrow": "Move to tomorrow",
+      "empty": "Nothing on today yet. That's fine.",
+      "followUps": "Follow-ups due"
+    },
+    "focus": {
+      "title": "What matters most today?",
+      "body": "Pick up to three. Everything else is a bonus.",
+      "empty": "Nothing on today to focus on.",
+      "count": "{count} of {max} picked",
+      "lastNight": "You picked this last night"
+    },
+    "capacity": {
+      "title": "Does it fit?",
+      "bodyFits": "About {planned} planned, {capacity} available.",
+      "bodyOver": "About {planned} planned, but {capacity} available. Want to lighten it?",
+      "unestimated": "{count, plural, one {# task has} other {# tasks have}} no estimate.",
+      "suggestion": "These could wait until tomorrow:",
+      "move": "{count, plural, =0 {Nothing selected} one {Move # to tomorrow} other {Move # to tomorrow}}",
+      "fits": "That fits in your day."
+    },
+    "intention": {
+      "title": "One line for today",
+      "body": "What would make today feel good?",
+      "placeholder": "Today I want to…"
+    },
+    "finished": {
+      "title": "{count, plural, =0 {A quiet day} one {You finished one thing} other {You finished # things}}",
+      "body": "Take a moment to notice it.",
+      "bodyQuiet": "Quiet days count too. Rest is part of the work."
+    },
+    "stillOpen": {
+      "title": "Still open today",
+      "body": "Where should these go? Keeping them is fine too."
+    },
+    "brainDump": {
+      "title": "Empty your head",
+      "body": "Type whatever is on your mind. Each Enter drops it into the Inbox.",
+      "placeholder": "Something on your mind…",
+      "hint": "Enter on an empty line to continue",
+      "added": "{count, plural, one {# thing captured} other {# things captured}}"
+    },
+    "reflection": {
+      "title": "How was today?",
+      "body": "All optional. A word or two is plenty.",
+      "energy": "Energy",
+      "energyLevel": "Energy {level} of 5",
+      "wentWell": "What went well?",
+      "gotInWay": "What got in the way?"
+    },
+    "tomorrow": {
+      "title": "A peek at tomorrow",
+      "body": "Pick the first thing you'll start with.",
+      "empty": "Tomorrow is wide open. A fresh start.",
+      "picked": "First thing tomorrow",
+      "fromToday": "Moves to tomorrow"
+    },
+    "wins": {
+      "title": "Your wins this week",
+      "body": "{count, plural, =0 {A quieter week. That's allowed.} one {One thing done.} other {# things done.}} What are you glad about?",
+      "label": "Wins",
+      "placeholder": "Big or small…"
+    },
+    "projects": {
+      "title": "Your projects",
+      "body": "Does each one have a next step?",
+      "open": "{count, plural, =0 {No open tasks} one {# open task} other {# open tasks}}",
+      "addNext": "Add a next step and press Enter",
+      "allGood": "{count, plural, one {# project has} other {# projects have}} a next step.",
+      "none": "No active projects."
+    },
+    "waiting": {
+      "title": "Waiting on others",
+      "body": "Follow up, or mark it resolved."
+    },
+    "someday": {
+      "title": "Skim Someday",
+      "body": "Anything ready for next week? Keeping it is fine."
+    },
+    "plan": {
+      "title": "Give next week a shape",
+      "body": "Pick a day for each, or leave it for any day."
+    },
+    "weekIntention": {
+      "title": "An intention for next week",
+      "body": "One line to steer by.",
+      "placeholder": "Next week I want to…"
+    },
+    "breathe": {
+      "title": "Let's breathe for a moment",
+      "body": "In through the nose, slowly out. Nothing needs you right now.",
+      "inhale": "Breathe in",
+      "exhale": "Breathe out"
+    },
+    "everything": {
+      "title": "This is everything",
+      "body": "{count, plural, =0 {Nothing on today. Truly.} one {Just one thing.} other {# things. Nothing is hiding.}}",
+      "empty": "Your day is clear."
+    },
+    "pick": {
+      "title": "Which three truly matter?",
+      "body": "Choose up to three. Everything else can wait.",
+      "count": "{count} of {max} picked"
+    },
+    "rest": {
+      "title": "The rest can wait",
+      "body": "{count, plural, =0 {Nothing else to move.} one {# task will move. Where to?} other {# tasks will move. Where to?}}",
+      "staying": "Staying today",
+      "tomorrow": "Move to tomorrow",
+      "thisWeek": "Move to this week",
+      "error": "Couldn't keep one of them in focus."
+    },
+    "check": {
+      "progress": "{step} of {total}",
+      "done": "Done",
+      "mark": "Mark as done"
+    }
+  },
+  "done": {
+    "morning": "Your day has a shape. Go gently.",
+    "evening": "Day closed. Rest well.",
+    "weekly": "Week reviewed. Next week can come.",
+    "reset": "Lighter now.",
+    "inbox": "Inbox clear. Nice and quiet.",
+    "custom": "All done. Nicely done.",
+    "continue": "Continue"
+  },
+  "card": {
+    "morning": {
+      "title": "Good morning.",
+      "body": "Plan your day in about 3 min."
+    },
+    "evening": {
+      "title": "Ready to wrap up?",
+      "body": "Close your day in about 3 min."
+    },
+    "weekly": {
+      "title": "Time for your weekly review",
+      "body": "Look back, then shape next week. About 10 min."
+    },
+    "custom": {
+      "body": "On your list for today."
+    },
+    "start": "Start",
+    "notToday": "Not today",
+    "dismissed": "Okay. Maybe tomorrow.",
+    "undo": "Undo",
+    "error": "That didn't work. Please try again."
+  },
+  "page": {
+    "subtitle": "Small guided moments that keep things calm.",
+    "builtIn": "Guided",
+    "yours": "Your routines",
+    "yoursHint": "Checklists for things you do regularly.",
+    "add": "New routine",
+    "empty": "No routines yet. A Monday kickoff or a 1:1 prep checklist works well.",
+    "start": "Start",
+    "edit": "Edit",
+    "delete": "Delete",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "more": "More",
+    "lastRun": "Last: {day}",
+    "never": "Not run yet",
+    "rhythm": "Last 14 days",
+    "rhythmDay": "{day}: {state}",
+    "state": {
+      "done": "done",
+      "partly": "partly",
+      "none": "not run"
+    },
+    "steps": "{count, plural, =0 {No steps} one {# step} other {# steps}}",
+    "onDemand": "On demand",
+    "inactive": "Paused",
+    "deleted": "Routine deleted",
+    "error": "That didn't work. Please try again.",
+    "when": {
+      "morning": "Mornings after {time}",
+      "evening": "Evenings after {time}",
+      "weekly": "{day}s after {time}",
+      "reset": "Whenever it feels like a lot",
+      "inbox": "Whenever the inbox grows"
+    },
+    "schedule": "{days} · {time}",
+    "scheduleNoTime": "{days}",
+    "everyDay": "Every day"
+  },
+  "editor": {
+    "titleNew": "New routine",
+    "titleEdit": "Edit routine",
+    "description": "A named checklist you can run like the other routines.",
+    "name": "Name",
+    "namePlaceholder": "Monday kickoff",
+    "steps": "Steps",
+    "stepPlaceholder": "Add a step and press Enter",
+    "removeStep": "Remove step",
+    "moveStepUp": "Move step up",
+    "moveStepDown": "Move step down",
+    "weekdays": "Days",
+    "weekdaysHint": "Pick none to run it only on demand.",
+    "time": "Time",
+    "timeHint": "Optional. Shows a card on Today from this time.",
+    "active": "Active",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Routine saved",
+    "needsName": "Give it a name first."
+  },
+  "commands": {
+    "morning": "Start morning plan",
+    "evening": "Start evening wrap-up",
+    "weekly": "Start weekly review",
+    "reset": "Reset my day",
+    "inbox": "Inbox zero",
+    "custom": "Start routine: {name}"
+  }
+}

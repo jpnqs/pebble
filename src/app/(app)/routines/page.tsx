@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderView } from "@/components/placeholder-view";
+import { RoutinesPage } from "@/features/routines/page/routines-page";
 
 export const metadata: Metadata = { title: "Routines" };
 
 export default function Page() {
-  return <PlaceholderView view="routines" />;
+  return <RoutinesPage />;
 }
