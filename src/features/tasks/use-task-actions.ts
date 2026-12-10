@@ -1,0 +1,255 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useMemo } from "react";
+import { toast } from "sonner";
+import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
+import {
+  createTask,
+  deleteTask,
+  moveTask,
+  moveTasks,
+  reorderTask,
+  restoreTask,
+  setFocus,
+  setTaskStatus,
+  updateTask,
+  type ActionResult,
+  type CreateTaskInput,
+  type UpdateTaskInput,
+} from "@/server/tasks/actions";
+import { draftTask, placementOf, TEMP_PREFIX, type TaskListCtx, type TaskView } from "./lib/model";
+import { optimistic } from "./lib/optimistic-store";
+import { UndoStack } from "./lib/undo-stack";
+
+/** Session-wide undo stack (Ctrl/⌘ Z pops it, toasts take their own entry). */
+const undoStack = new UndoStack();
+let tempCounter = 0;
+let undoCounter = 0;
+
+/** Undo the most recent task action. Returns false when there is nothing to undo. */
+export function undoLast() {
+  const entry = undoStack.pop();
+  if (!entry) return false;
+  toast.dismiss(entry.id);
+  void entry.undo();
+  return true;
+}
+
+type PlaceKey = Placement["kind"];
+
+/**
+ * Optimistic task actions with undo toasts. Every action updates all lists on the page immediately,
+ * calls the server action, and rolls back with an error toast if it fails.
+ *
+ * ```tsx
+ * const actions = useTaskActions(ctx);
+ * actions.complete(task);
+ * actions.move(task, { kind: "tomorrow" });
+ * ```
+ */
+export function useTaskActions(ctx: TaskListCtx) {
+  const t = useTranslations("tasks");
+  const { today, weekStartsOn } = ctx;
+
+  return useMemo(() => {
+    const placeCtx = { today, weekStartsOn };
+
+    const failed = (res: ActionResult<unknown>) => {
+      if (res.ok) return false;
+      toast.error(res.error === "focus_limit" ? t("toast.focusLimit") : t("toast.error"));
+      return true;
+    };
+
+    /** Shows an undo toast and records the undo on the session stack. */
+    const offerUndo = (message: string, undo: () => unknown, opts: { toast?: boolean } = {}) => {
+      const id = `task-undo-${++undoCounter}`;
+      const run = () => {
+        if (!undoStack.take(id)) return;
+        toast.dismiss(id);
+        void undo();
+      };
+      undoStack.push({ id, label: message, undo });
+      if (opts.toast !== false) toast(message, { id, action: { label: t("toast.undo"), onClick: run } });
+    };
+
+    const placeLabel = (kind: PlaceKey) => {
+      const keys: Partial<Record<PlaceKey, Parameters<typeof t>[0]>> = {
+        inbox: "toast.movedInbox",
+        today: "toast.movedToday",
+        tomorrow: "toast.movedTomorrow",
+        thisWeek: "toast.movedThisWeek",
+        nextWeek: "toast.movedNextWeek",
+        someday: "toast.movedSomeday",
+      };
+      return t(keys[kind] ?? "toast.moved");
+    };
+
+    const placeFields = (task: TaskView) => ({
+      list: task.list,
+      scheduledDate: task.scheduledDate,
+      scheduledWeek: task.scheduledWeek,
+      scheduledTime: task.scheduledTime,
+      focusDate: task.focusDate,
+    });
+
+    /** Put a task back exactly where it was (placement, start time, focus). */
+    async function restorePlace(task: TaskView) {
+      const settle = optimistic.patch(task.id, placeFields(task));
+      const id = await optimistic.resolveId(task.id);
+      if (!id) return settle();
+      const res = await moveTask(id, placementOf(task));
+      if (res.ok && task.scheduledTime) await updateTask(id, { scheduledTime: task.scheduledTime });
+      if (res.ok && task.focusDate === today) await setFocus(id, true);
+      failed(res);
+      settle();
+    }
+
+    async function setStatus(task: TaskView, status: "open" | "done", withUndo: boolean) {
+      const prev = { status: task.status, completedAt: task.completedAt };
+      const settle = optimistic.patch(task.id, { status, completedAt: status === "done" ? new Date() : null });
+      const id = await optimistic.resolveId(task.id);
+      const res = id ? await setTaskStatus(id, status) : ({ ok: false, error: "missing" } as const);
+      if (failed(res)) return settle(prev);
+      settle();
+      if (withUndo) {
+        offerUndo(status === "done" ? t("toast.completed") : t("toast.reopened"), () =>
+          setStatus(task, prev.status === "done" ? "done" : "open", false),
+        );
+      }
+    }
+
+    async function focus(task: TaskView, on: boolean, withUndo: boolean) {
+      if (on && task.focusDate !== today) {
+        const count = optimistic.all().filter((x) => x.focusDate === today && x.status === "open").length;
+        if (count >= MAX_FOCUS) {
+          toast(t("toast.focusLimit"));
+          return;
+        }
+      }
+      const prev = placeFields(task);
+      const settle = optimistic.patch(
+        task.id,
+        on ? { ...placementPatch({ kind: "today" }, placeCtx, task), focusDate: today } : { focusDate: null },
+      );
+      const id = await optimistic.resolveId(task.id);
+      const res = id ? await setFocus(id, on) : ({ ok: false, error: "missing" } as const);
+      if (failed(res)) return settle(prev);
+      settle();
+      if (withUndo) {
+        offerUndo(on ? t("toast.focused") : t("toast.unfocused"), () =>
+          on ? restorePlace(task) : focus({ ...task, focusDate: null }, true, false),
+        );
+      }
+    }
+
+    return {
+      /** Mark done (with undo toast). */
+      complete: (task: TaskView) => setStatus(task, "done", true),
+      /** Mark open again (with undo toast). */
+      reopen: (task: TaskView) => setStatus(task, "open", true),
+
+      /** Move to a planning place (with undo toast). */
+      async move(task: TaskView, placement: Placement) {
+        const settle = optimistic.patch(task.id, placementPatch(placement, placeCtx, task));
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await moveTask(id, placement) : ({ ok: false, error: "missing" } as const);
+        if (failed(res)) return settle(placeFields(task));
+        settle();
+        offerUndo(placeLabel(placement.kind), () => restorePlace(task));
+      },
+
+      /** Move several tasks at once (one undo for all). */
+      async moveMany(list: TaskView[], placement: Placement) {
+        if (list.length === 0) return;
+        const settles = list.map((task) => optimistic.patch(task.id, placementPatch(placement, placeCtx, task)));
+        const ids = (await Promise.all(list.map((task) => optimistic.resolveId(task.id)))).filter(
+          (x): x is string => Boolean(x),
+        );
+        const res = await moveTasks(ids, placement);
+        if (failed(res)) return settles.forEach((settle, i) => settle(placeFields(list[i]!)));
+        settles.forEach((settle) => settle());
+        offerUndo(t("toast.movedMany", { count: list.length }), () => Promise.all(list.map(restorePlace)));
+      },
+
+      /** Delete (with undo toast that restores it). */
+      async remove(task: TaskView) {
+        const settle = optimistic.remove(task.id);
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await deleteTask(id) : ({ ok: false, error: "missing" } as const);
+        if (failed(res) || !res.ok) return settle(true);
+        settle();
+        const deleted = res.data;
+        offerUndo(t("toast.deleted"), async () => {
+          optimistic.unremove(task.id);
+          failed(await restoreTask(deleted));
+        });
+      },
+
+      /** Toggle "focus today" (max 3; moves the task to today). */
+      toggleFocus: (task: TaskView) => focus(task, task.focusDate !== today, true),
+      setFocus: (task: TaskView, on: boolean) => focus(task, on, true),
+
+      /** Edit fields (detail panel). No toast; returns whether it saved. */
+      async update(task: TaskView, patch: UpdateTaskInput) {
+        const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof TaskView]])) as Partial<TaskView>;
+        const settle = optimistic.patch(task.id, patch as Partial<TaskView>);
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await updateTask(id, patch) : ({ ok: false, error: "missing" } as const);
+        if (failed(res)) {
+          settle(prev);
+          return false;
+        }
+        settle();
+        return true;
+      },
+
+      /** Reorder between neighbours; undo goes on the Ctrl/⌘ Z stack only (no toast). */
+      async reorder(
+        task: TaskView,
+        to: { beforeId: string | null; afterId: string | null; rank: string },
+        from: { beforeId: string | null; afterId: string | null },
+      ) {
+        const settle = optimistic.patch(task.id, { rank: to.rank });
+        const res = await reorderTask(task.id, to.beforeId, to.afterId);
+        if (failed(res)) return settle({ rank: task.rank });
+        settle();
+        offerUndo(
+          t("toast.reordered"),
+          async () => {
+            const back = optimistic.patch(task.id, { rank: task.rank });
+            failed(await reorderTask(task.id, from.beforeId, from.afterId));
+            back();
+          },
+          { toast: false },
+        );
+      },
+
+      /** Create a task; it shows up in list `listId` (or any list whose `match` accepts it) right away. */
+      async create(input: CreateTaskInput, listId: string) {
+        const placement: Placement = (input.placement as Placement | undefined) ?? { kind: "inbox" };
+        const tempId = `${TEMP_PREFIX}${++tempCounter}`;
+        const draft = draftTask(
+          {
+            ...placementPatch(placement, placeCtx),
+            title: input.title.trim(),
+            projectId: input.projectId ?? null,
+            priority: input.priority ?? 0,
+            estimateMin: input.estimateMin ?? null,
+            dueDate: input.dueDate ?? null,
+          },
+          tempId,
+          input.prepend ? "" : `~${String(tempCounter).padStart(6, "0")}`,
+        );
+        const request = createTask(input).then((res) => {
+          if (failed(res) || !res.ok) return null;
+          return res.data.id;
+        });
+        optimistic.create({ task: draft, listId }, request);
+        return request;
+      },
+    };
+  }, [t, today, weekStartsOn]);
+}
+
+export type TaskActions = ReturnType<typeof useTaskActions>;

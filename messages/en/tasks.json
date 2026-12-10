@@ -1,1 +1,143 @@
-{}
+{
+  "day": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday"
+  },
+  "duration": {
+    "hm": "{h}h {m}m",
+    "h": "{h}h",
+    "m": "{m}m"
+  },
+  "meta": {
+    "week": "Week of {day}",
+    "due": "Due {day}",
+    "waitingOn": "Waiting on {names}",
+    "subtasks": "{done}/{total}"
+  },
+  "priority": {
+    "none": "None",
+    "1": "Low",
+    "2": "Medium",
+    "3": "High"
+  },
+  "place": {
+    "inbox": "Inbox",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "thisWeek": "This week",
+    "someday": "Someday",
+    "pickDate": "Pick a date"
+  },
+  "row": {
+    "complete": "Mark as done",
+    "reopen": "Mark as not done",
+    "pickDate": "Reschedule",
+    "focus": "Add to today's focus",
+    "unfocus": "Remove from focus"
+  },
+  "add": {
+    "label": "Add task",
+    "placeholder": "What needs doing?",
+    "hint": "Enter to add · Esc to close"
+  },
+  "toast": {
+    "undo": "Undo",
+    "error": "That didn't work. Please try again.",
+    "focusLimit": "Three focus tasks is plenty. Unstar one first.",
+    "completed": "Done. Nice.",
+    "reopened": "Marked as not done",
+    "moved": "Rescheduled",
+    "movedInbox": "Moved to Inbox",
+    "movedToday": "Moved to Today",
+    "movedTomorrow": "Moved to Tomorrow",
+    "movedThisWeek": "Moved to this week",
+    "movedNextWeek": "Moved to next week",
+    "movedSomeday": "Moved to Someday",
+    "movedMany": "{count, plural, one {Moved # task} other {Moved # tasks}}",
+    "focused": "Added to today's focus",
+    "unfocused": "Removed from focus",
+    "deleted": "Task deleted",
+    "reordered": "Reordered",
+    "nothingToUndo": "Nothing to undo"
+  },
+  "detail": {
+    "heading": "Task details",
+    "description": "Edit the task. Changes save automatically.",
+    "title": "Title",
+    "when": "When",
+    "startTime": "Start time",
+    "clear": "Clear",
+    "due": "Due",
+    "noDue": "No due date",
+    "focus": "Focus",
+    "focusOn": "In today's focus",
+    "focusOff": "Add to focus",
+    "priority": "Priority",
+    "estimate": "Estimate",
+    "notes": "Notes",
+    "notesPlaceholder": "Add notes… Markdown works.",
+    "editNotes": "Edit notes",
+    "subtasks": "Subtasks",
+    "addSubtask": "Add a subtask",
+    "completeSubtask": "Mark subtask as done",
+    "reopenSubtask": "Mark subtask as not done",
+    "deleteSubtask": "Delete subtask",
+    "subtaskDeleted": "Subtask deleted",
+    "undo": "Undo",
+    "created": "Created {date}",
+    "completed": "Completed {date}",
+    "delete": "Delete",
+    "notFound": "This task doesn't exist anymore.",
+    "error": "That didn't work. Please try again."
+  },
+  "inbox": {
+    "title": "Inbox",
+    "subtitle": "Capture now, sort later.",
+    "empty": "Inbox zero. Nice."
+  },
+  "someday": {
+    "title": "Someday",
+    "subtitle": "Out of sight until your weekly review.",
+    "empty": "Nothing parked here. Ideas for later can rest in Someday.",
+    "promote": "Promote to this week",
+    "promoteShort": "This week"
+  },
+  "today": {
+    "subtitleEmpty": "A clear day so far.",
+    "progress": "{done} of {total} done",
+    "focus": "Focus",
+    "focusHint": "Star up to three tasks that matter most today (F).",
+    "rest": "Today",
+    "empty": "Nothing planned yet. Add something, or enjoy the space.",
+    "capacity": "About {planned} planned, more than your usual {capacity}. Maybe move something to tomorrow?",
+    "leftovers": "Leftovers from earlier",
+    "leftoversHint": "Still open from earlier days. Pick a new home for each.",
+    "moveAllToday": "Move all to today",
+    "done": "Done today",
+    "dayDoneTitle": "That's everything for today.",
+    "dayDoneLine": "Well done. The rest of the day is yours."
+  },
+  "commands": {
+    "undo": "Undo last task action",
+    "leftoversToToday": "{count, plural, one {Move # leftover to today} other {Move all # leftovers to today}}"
+  },
+  "shortcuts": {
+    "section": "Task lists",
+    "move": "Move selection",
+    "complete": "Complete",
+    "open": "Open details",
+    "today": "Move to today",
+    "tomorrow": "Move to tomorrow",
+    "thisWeek": "Move to this week",
+    "someday": "Move to someday",
+    "inbox": "Back to inbox",
+    "date": "Pick a date",
+    "focus": "Toggle focus",
+    "project": "Set project",
+    "people": "Assign / waiting on",
+    "delete": "Delete (with undo)",
+    "reorder": "Move up / down",
+    "undo": "Undo"
+  }
+}
