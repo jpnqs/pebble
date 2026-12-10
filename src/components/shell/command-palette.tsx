@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { Shortcut } from "@/components/shortcut";
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -44,6 +45,7 @@ export function CommandPalette() {
       title={t("palette.placeholder")}
       description={t("palette.placeholder")}
     >
+      <Command loop>
       <CommandInput placeholder={t("palette.placeholder")} />
       <CommandList>
         <CommandEmpty>{t("palette.empty")}</CommandEmpty>
@@ -97,6 +99,7 @@ export function CommandPalette() {
           </CommandItem>
         </CommandGroup>
       </CommandList>
+      </Command>
     </CommandDialog>
   );
 }
