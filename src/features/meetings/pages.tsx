@@ -1,0 +1,81 @@
+/**
+ * Server entry points for /meetings and /meetings/[id]. Static header/skeleton, user data streamed
+ * inside <Suspense> (session- and param-dependent).
+ */
+import { eq } from "drizzle-orm";
+import { NotebookPen } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { EmptyState, PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { tasks as tasksTable } from "@/db/schema";
+import { TaskListSkeleton } from "@/features/tasks";
+import { getUserContext } from "@/server/context";
+import { listTasks } from "@/server/tasks/queries";
+import { MeetingView } from "./components/meeting-view";
+import { MeetingsList } from "./components/meetings-list";
+import { getMeeting, listMeetings } from "./queries";
+
+// ── List ─────────────────────────────────────────────────────────────────────
+
+export async function MeetingsPage() {
+  const t = await getTranslations("meetings");
+  return (
+    <>
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <Suspense fallback={<TaskListSkeleton rows={5} />}>
+        <MeetingsData />
+      </Suspense>
+    </>
+  );
+}
+
+async function MeetingsData() {
+  const ctx = await getUserContext();
+  const meetings = await listMeetings(ctx);
+  return <MeetingsList meetings={meetings} today={ctx.today} weekStartsOn={ctx.weekStartsOn} />;
+}
+
+// ── Detail ───────────────────────────────────────────────────────────────────
+
+export function MeetingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string | string[] }> }) {
+  return (
+    <Suspense fallback={<MeetingSkeleton />}>
+      <MeetingData params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function MeetingData({ params, searchParams }: Parameters<typeof MeetingPage>[0]) {
+  const [{ id }, search] = await Promise.all([params, searchParams]);
+  const ctx = await getUserContext();
+  const meeting = await getMeeting(ctx, id);
+  if (!meeting) {
+    const t = await getTranslations("meetings");
+    return <EmptyState icon={NotebookPen}>{t("notFound")}</EmptyState>;
+  }
+  const tasks = await listTasks(ctx, eq(tasksTable.meetingId, meeting.id), { includeDone: true });
+  return (
+    <MeetingView
+      key={meeting.id}
+      meeting={meeting}
+      tasks={tasks.filter((t) => t.status !== "cancelled")}
+      ctx={{ today: ctx.today, weekStartsOn: ctx.weekStartsOn }}
+      isNew={search.new === "1"}
+    />
+  );
+}
+
+function MeetingSkeleton() {
+  return (
+    <div aria-hidden className="space-y-4">
+      <Skeleton className="h-6 w-28 rounded-lg" />
+      <Skeleton className="h-9 w-2/3 rounded-lg" />
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-32 rounded-xl" />
+        <Skeleton className="h-8 w-28 rounded-xl" />
+      </div>
+      <Skeleton className="mt-6 h-[45vh] w-full rounded-xl" />
+    </div>
+  );
+}
