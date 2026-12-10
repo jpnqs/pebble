@@ -3,13 +3,15 @@
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { ListSection, projectColor, useResolvedTasks, useTaskDetail } from "@/features/tasks";
+import { ListSection, projectColor, useTaskDetail } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import type { TaskView } from "@/server/tasks/queries";
 import { layoutTimeline, minutesToTime, visibleRange } from "./lib/timeline";
 
 /** Pixels per hour on the timeline. */
 const HOUR_PX = 44;
+/** How far outside the planned hours the timeline still stretches to show the "now" line. */
+const NOW_REACH_MIN = 180;
 
 /** Minutes since midnight on the device clock, ticking every minute; null until mounted. */
 function useNowMinutes() {
@@ -34,12 +36,15 @@ export function TodayTimeline({ tasks }: { tasks: TaskView[] }) {
   const t = useTranslations("week.timeline");
   const detail = useTaskDetail();
   const now = useNowMinutes();
-  // Pick up optimistic edits (e.g. a start time set in the detail panel) right away.
-  const live = useResolvedTasks(tasks, { listId: "today:timeline", sort: "none" });
-  const byId = useMemo(() => new Map(live.map((x) => [x.id, x])), [live]);
-  const blocks = useMemo(() => layoutTimeline(live.filter((x) => x.status === "open")), [live]);
-  const range = visibleRange(blocks);
-  if (!range) return null;
+  // `tasks` are already resolved by the Today view (optimistic edits included). Don't register
+  // them in the page pool again: that array changes with every optimistic update.
+  const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);
+  const blocks = useMemo(() => layoutTimeline(tasks.filter((x) => x.status === "open")), [tasks]);
+  const base = visibleRange(blocks);
+  if (!base) return null;
+  // Stretch to include "now" when it is close to the planned part of the day.
+  const nearNow = now !== null && now >= base.from - NOW_REACH_MIN && now <= base.to + NOW_REACH_MIN;
+  const range = nearNow ? visibleRange([...blocks, { start: now, end: now }])! : base;
 
   const height = ((range.to - range.from) / 60) * HOUR_PX;
   const y = (min: number) => ((min - range.from) / 60) * HOUR_PX;
