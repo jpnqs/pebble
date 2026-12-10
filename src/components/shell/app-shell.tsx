@@ -1,0 +1,22 @@
+"use client";
+
+import { MobileTabBar, MobileTopBar } from "./mobile-nav";
+import { ShellProvider, type ShellUser } from "./shell-context";
+import { Sidebar } from "./sidebar";
+
+export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+  return (
+    <ShellProvider user={user}>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <MobileTopBar />
+          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-10 md:pb-10">
+            {children}
+          </main>
+        </div>
+      </div>
+      <MobileTabBar />
+    </ShellProvider>
+  );
+}

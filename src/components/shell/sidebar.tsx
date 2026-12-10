@@ -1,0 +1,91 @@
+"use client";
+
+import { motion } from "motion/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Plus, Search } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
+import { isActive, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav";
+import { useQuickAdd } from "./quick-add";
+import { useShell } from "./shell-context";
+import { UserMenu } from "./user-menu";
+
+export function Sidebar() {
+  const t = useTranslations();
+  const { setPaletteOpen } = useShell();
+  const quickAdd = useQuickAdd();
+
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground md:flex">
+      <div className="px-2">
+        <Brand />
+      </div>
+
+      <div className="space-y-1">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="flex h-9 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-background/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+        >
+          <Search className="size-4" />
+          <span className="flex-1 text-left">{t("shell.searchShort")}</span>
+          <Kbd>Ctrl K</Kbd>
+        </button>
+        <button
+          type="button"
+          onClick={quickAdd}
+          className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-primary transition-colors hover:bg-sidebar-accent"
+        >
+          <Plus className="size-4" />
+          <span className="flex-1 text-left">{t("shell.quickAdd")}</span>
+          <Kbd>Q</Kbd>
+        </button>
+      </div>
+
+      <nav className="flex-1 space-y-5 overflow-y-auto">
+        <NavGroup items={PRIMARY_NAV} />
+        <NavGroup items={SECONDARY_NAV} />
+      </nav>
+
+      <UserMenu />
+    </aside>
+  );
+}
+
+function NavGroup({ items }: { items: NavItem[] }) {
+  const t = useTranslations("nav");
+  const pathname = usePathname();
+  return (
+    <ul className="space-y-0.5">
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        const Icon = item.icon;
+        return (
+          <li key={item.key}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
+                active ? "font-medium text-sidebar-accent-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="sidebar-active"
+                  className="absolute inset-0 rounded-lg bg-sidebar-accent"
+                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                />
+              )}
+              <Icon className={cn("relative size-4", active && "text-primary")} />
+              <span className="relative">{t(item.key)}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

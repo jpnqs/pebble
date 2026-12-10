@@ -59,6 +59,7 @@
   },
   "shell": {
     "search": "Search or run a command…",
+    "searchShort": "Search",
     "quickAdd": "Quick add",
     "theme": "Theme",
     "themeLight": "Light",
