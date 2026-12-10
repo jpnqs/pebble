@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderView } from "@/components/placeholder-view";
+import { WaitingPage } from "@/features/people/views/waiting-page";
 
 export const metadata: Metadata = { title: "Waiting on" };
 
 export default function Page() {
-  return <PlaceholderView view="waiting" />;
+  return <WaitingPage />;
 }
