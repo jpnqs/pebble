@@ -1,11 +1,105 @@
 "use client";
 
+import { Clock } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { ListSection, projectColor, useResolvedTasks, useTaskDetail } from "@/features/tasks";
+import { cn } from "@/lib/utils";
 import type { TaskView } from "@/server/tasks/queries";
+import { layoutTimeline, minutesToTime, visibleRange } from "./lib/timeline";
+
+/** Pixels per hour on the timeline. */
+const HOUR_PX = 44;
+
+/** Minutes since midnight on the device clock, ticking every minute; null until mounted. */
+function useNowMinutes() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const d = new Date();
+      setNow(d.getHours() * 60 + d.getMinutes());
+    };
+    read();
+    const id = setInterval(read, 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
 
 /**
  * Slim timeline of today's tasks that have a start time. Owned by the week feature;
  * rendered by the Today view (receives the same tasks the list shows).
  */
-export function TodayTimeline(_props: { tasks: TaskView[] }) {
-  return null;
+export function TodayTimeline({ tasks }: { tasks: TaskView[] }) {
+  const t = useTranslations("week.timeline");
+  const detail = useTaskDetail();
+  const now = useNowMinutes();
+  // Pick up optimistic edits (e.g. a start time set in the detail panel) right away.
+  const live = useResolvedTasks(tasks, { listId: "today:timeline", sort: "none" });
+  const byId = useMemo(() => new Map(live.map((x) => [x.id, x])), [live]);
+  const blocks = useMemo(() => layoutTimeline(live.filter((x) => x.status === "open")), [live]);
+  const range = visibleRange(blocks);
+  if (!range) return null;
+
+  const height = ((range.to - range.from) / 60) * HOUR_PX;
+  const y = (min: number) => ((min - range.from) / 60) * HOUR_PX;
+  const hours = Array.from({ length: (range.to - range.from) / 60 + 1 }, (_, i) => range.from + i * 60);
+  const showNow = now !== null && now >= range.from && now <= range.to;
+
+  return (
+    <ListSection title={t("title")} icon={<Clock className="size-3.5" />}>
+      <div className="relative ml-1" style={{ height }} role="list" aria-label={t("title")}>
+        {hours.map((h) => (
+          <div key={h} className="absolute inset-x-0 flex items-center gap-2" style={{ top: y(h) }} aria-hidden>
+            <span className="w-10 -translate-y-1/2 text-right text-[11px] text-muted-foreground/80 tabular-nums">
+              {minutesToTime(h)}
+            </span>
+            <span className="h-px flex-1 bg-border/60" />
+          </div>
+        ))}
+
+        <div className="absolute inset-y-0 right-0 left-12">
+          {blocks.map((b) => {
+            const task = byId.get(b.id);
+            if (!task) return null;
+            const top = y(b.start);
+            const h = Math.max(y(b.end) - top, 22);
+            const color = task.project ? projectColor(task.project.color) : "var(--primary)";
+            return (
+              <button
+                key={b.id}
+                type="button"
+                role="listitem"
+                onClick={() => detail.open(task.id)}
+                className={cn(
+                  "absolute flex items-start gap-2 overflow-hidden rounded-lg border-l-[3px] bg-accent/60 px-2 py-1 text-left text-xs transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  b.guessed && "bg-muted/60 hover:bg-muted",
+                )}
+                style={{
+                  top: top + 1,
+                  height: h - 2,
+                  left: `calc(${(b.lane / b.lanes) * 100}% + 2px)`,
+                  width: `calc(${100 / b.lanes}% - 4px)`,
+                  borderLeftColor: color,
+                }}
+                title={b.guessed ? `${task.title} · ${t("noEstimate")}` : task.title}
+              >
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {b.guessed ? minutesToTime(b.start) : t("untilTime", { start: minutesToTime(b.start), end: minutesToTime(b.end) })}
+                </span>
+                <span className="min-w-0 truncate font-medium">{task.title}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {showNow && (
+          <div className="pointer-events-none absolute right-0 left-10 flex items-center" style={{ top: y(now) }} aria-label={t("now")}>
+            <span className="size-2 -translate-x-1/2 rounded-full bg-primary" />
+            <span className="h-px flex-1 bg-primary/70" />
+          </div>
+        )}
+      </div>
+    </ListSection>
+  );
 }
