@@ -1,0 +1,254 @@
+"use server";
+
+/**
+ * People mutations and the read-only options list for client pickers. Every export is a public
+ * endpoint: all of them resolve the user via getUserContext() and only touch that user's rows.
+ * Task rows themselves are written by `@/server/tasks/actions`; here we only touch `people` and
+ * the `task_people` links.
+ */
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/db";
+import { people, taskPeople, tasks, type Person } from "@/db/schema";
+import { getUserContext } from "@/server/context";
+
+export type PeopleActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const name = z.string().trim().min(1).max(120);
+
+const personInput = z.object({
+  name,
+  team: z.string().trim().max(120).nullish(),
+  isTeam: z.boolean().optional(),
+  notes: z.string().max(50_000).optional(),
+});
+export type PersonInput = z.input<typeof personInput>;
+
+const personPatch = personInput.partial();
+export type PersonPatch = z.input<typeof personPatch>;
+
+function done<T>(data: T): PeopleActionResult<T> {
+  revalidatePath("/", "layout");
+  return { ok: true, data };
+}
+
+function fail(error: unknown): PeopleActionResult<never> {
+  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
+  console.error(error);
+  return { ok: false, error: error instanceof Error ? error.message : "Something went wrong" };
+}
+
+async function ownedPerson(userId: string, id: string) {
+  const person = await db.query.people.findFirst({ where: and(eq(people.id, id), eq(people.userId, userId)) });
+  if (!person) throw new Error("Person not found");
+  return person;
+}
+
+async function ownedTaskId(userId: string, id: string) {
+  const [row] = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
+    .limit(1);
+  if (!row) throw new Error("Task not found");
+  return row.id;
+}
+
+const blankToNull = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
+
+// ── People ───────────────────────────────────────────────────────────────────
+
+export async function createPerson(input: PersonInput): Promise<PeopleActionResult<Person>> {
+  try {
+    const ctx = await getUserContext();
+    const data = personInput.parse(input);
+    const [person] = await db
+      .insert(people)
+      .values({
+        userId: ctx.userId,
+        name: data.name,
+        team: blankToNull(data.team),
+        isTeam: data.isTeam ?? false,
+        notes: data.notes ?? "",
+      })
+      .returning();
+    return done(person!);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function updatePerson(id: string, patch: PersonPatch): Promise<PeopleActionResult<Person>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedPerson(ctx.userId, z.uuid().parse(id));
+    const data = personPatch.parse(patch);
+    const set = { ...data, ...("team" in data ? { team: blankToNull(data.team) } : {}) };
+    const [person] = await db.update(people).set(set).where(eq(people.id, id)).returning();
+    return done(person!);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export type DeletedPerson = {
+  person: Person;
+  links: { taskId: string; role: "related" | "waiting_on"; followUpDate: string | null }[];
+};
+
+/** Hard delete (links cascade). Returns what is needed to undo via `restorePerson`. */
+export async function deletePerson(id: string): Promise<PeopleActionResult<DeletedPerson>> {
+  try {
+    const ctx = await getUserContext();
+    const person = await ownedPerson(ctx.userId, z.uuid().parse(id));
+    const links = await db
+      .select({ taskId: taskPeople.taskId, role: taskPeople.role, followUpDate: taskPeople.followUpDate })
+      .from(taskPeople)
+      .where(eq(taskPeople.personId, id));
+    await db.delete(people).where(eq(people.id, id));
+    return done({ person, links });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const deletedSchema = z.object({
+  person: z.object({
+    id: z.uuid(),
+    name,
+    team: z.string().max(120).nullable(),
+    isTeam: z.boolean(),
+    notes: z.string().max(50_000),
+  }),
+  links: z
+    .array(z.object({ taskId: z.uuid(), role: z.enum(["related", "waiting_on"]), followUpDate: isoDate.nullable() }))
+    .max(5000),
+});
+
+/** Undo `deletePerson`: re-creates the person with the same id and re-links tasks that still exist. */
+export async function restorePerson(deleted: DeletedPerson): Promise<PeopleActionResult<null>> {
+  try {
+    const ctx = await getUserContext();
+    const { person, links } = deletedSchema.parse(deleted);
+    const [restored] = await db
+      .insert(people)
+      .values({ ...person, userId: ctx.userId })
+      .onConflictDoNothing()
+      .returning({ id: people.id });
+    if (!restored) throw new Error("Person already exists");
+    const ids = links.map((l) => l.taskId);
+    const owned = ids.length
+      ? new Set(
+          (
+            await db
+              .select({ id: tasks.id })
+              .from(tasks)
+              .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, ids)))
+          ).map((r) => r.id),
+        )
+      : new Set<string>();
+    const rows = links.filter((l) => owned.has(l.taskId)).map((l) => ({ ...l, personId: person.id }));
+    if (rows.length) await db.insert(taskPeople).values(rows).onConflictDoNothing();
+    return done(null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ── Waiting on ───────────────────────────────────────────────────────────────
+
+/** Set (or clear) the follow-up date of a link. Returns the previous date for undo. */
+export async function setFollowUp(
+  taskId: string,
+  personId: string,
+  date: string | null,
+): Promise<PeopleActionResult<string | null>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedTaskId(ctx.userId, z.uuid().parse(taskId));
+    await ownedPerson(ctx.userId, z.uuid().parse(personId));
+    const next = isoDate.nullable().parse(date);
+    const where = and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId));
+    const [link] = await db.select({ followUpDate: taskPeople.followUpDate }).from(taskPeople).where(where);
+    if (!link) throw new Error("Link not found");
+    await db.update(taskPeople).set({ followUpDate: next }).where(where);
+    return done(link.followUpDate);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * "Got it": you're no longer waiting on this person for this task, so the waiting-on link is removed
+ * (the task stays open; complete it with the task actions if it's finished too).
+ * Returns the removed follow-up date so `restoreWaiting` can undo it.
+ */
+export async function resolveWaiting(taskId: string, personId: string): Promise<PeopleActionResult<string | null>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedTaskId(ctx.userId, z.uuid().parse(taskId));
+    await ownedPerson(ctx.userId, z.uuid().parse(personId));
+    const [removed] = await db
+      .delete(taskPeople)
+      .where(and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId), eq(taskPeople.role, "waiting_on")))
+      .returning({ followUpDate: taskPeople.followUpDate });
+    return done(removed?.followUpDate ?? null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Undo `resolveWaiting`: link the person as "waiting on" again. */
+export async function restoreWaiting(
+  taskId: string,
+  personId: string,
+  followUpDate: string | null,
+): Promise<PeopleActionResult<null>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedTaskId(ctx.userId, z.uuid().parse(taskId));
+    await ownedPerson(ctx.userId, z.uuid().parse(personId));
+    const date = isoDate.nullable().parse(followUpDate);
+    await db
+      .insert(taskPeople)
+      .values({ taskId, personId, role: "waiting_on", followUpDate: date })
+      .onConflictDoUpdate({
+        target: [taskPeople.taskId, taskPeople.personId],
+        set: { role: "waiting_on", followUpDate: date },
+      });
+    return done(null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ── Read-only ────────────────────────────────────────────────────────────────
+
+export type PersonOption = { id: string; name: string; team: string | null; isTeam: boolean };
+
+/** People for client pickers and palette commands, plus today's date and the due follow-up count. */
+export async function listPeopleOptions(): Promise<{ people: PersonOption[]; today: string; dueCount: number }> {
+  const ctx = await getUserContext();
+  const [list, [due]] = await Promise.all([
+    db
+      .select({ id: people.id, name: people.name, team: people.team, isTeam: people.isTeam })
+      .from(people)
+      .where(eq(people.userId, ctx.userId))
+      .orderBy(asc(sql`lower(${people.name})`)),
+    db
+      .select({ count: sql<number>`count(distinct ${tasks.id})::int` })
+      .from(taskPeople)
+      .innerJoin(tasks, eq(tasks.id, taskPeople.taskId))
+      .where(
+        and(
+          eq(tasks.userId, ctx.userId),
+          eq(tasks.status, "open"),
+          eq(taskPeople.role, "waiting_on"),
+          sql`${taskPeople.followUpDate} <= ${ctx.today}`,
+        ),
+      ),
+  ]);
+  return { people: list, today: ctx.today, dueCount: due?.count ?? 0 };
+}
