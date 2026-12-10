@@ -1,5 +1,8 @@
 "use client";
 
+import { QuickAddHost } from "@/features/quick-add/host";
+import { SettingsHost } from "@/features/settings/host";
+import { TaskDetailHost } from "@/features/tasks/detail-host";
 import { CommandPalette } from "./command-palette";
 import { GlobalHotkeys } from "./global-hotkeys";
 import { MobileTabBar, MobileTopBar } from "./mobile-nav";
@@ -23,6 +26,9 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       <GlobalHotkeys />
       <CommandPalette />
       <ShortcutsDialog />
+      <QuickAddHost />
+      <TaskDetailHost />
+      <SettingsHost />
     </ShellProvider>
   );
 }
