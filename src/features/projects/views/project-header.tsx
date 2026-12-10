@@ -77,6 +77,7 @@ export function ProjectHeader({ project }: { project: ProjectOption }) {
     const snapshot = res.data;
     router.push("/projects");
     toast(t("toast.deleted"), {
+      duration: 10_000,
       action: {
         label: t("toast.undo"),
         onClick: async () => {

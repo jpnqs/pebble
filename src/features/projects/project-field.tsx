@@ -30,21 +30,23 @@ export function ProjectField({ taskId, project }: { taskId: string; project: Tas
   const { options } = useProjectOptions();
   const live = useOptimisticTask(taskId);
   const actions = useTaskActions(NO_CTX);
-  // Local value for tasks that are not on the current page (no optimistic entry to patch).
+  // The value picked here wins: the task may leave the page's lists afterwards (e.g. removed from
+  // the project it was shown in), and the panel's fetched copy would then be stale.
   const [local, setLocal] = useState<{ taskId: string; project: TaskView["project"] } | null>(null);
 
-  const current = live ? live.project : local?.taskId === taskId ? local.project : project;
+  const current = local?.taskId === taskId ? local.project : live ? live.project : project;
 
   async function assign(next: TaskView["project"]) {
     setOpen(false);
     if ((next?.id ?? null) === (current?.id ?? null)) return;
-    if (live) {
-      // `project` only feeds the optimistic row; the server schema strips it.
-      await actions.update(live, { projectId: next?.id ?? null, project: next } as UpdateTaskInput);
-      return;
-    }
     const prev = current;
     setLocal({ taskId, project: next });
+    if (live) {
+      // `project` only feeds the optimistic row; the server schema strips it.
+      const ok = await actions.update(live, { projectId: next?.id ?? null, project: next } as UpdateTaskInput);
+      if (!ok) setLocal({ taskId, project: prev });
+      return;
+    }
     const res = await updateTask(taskId, { projectId: next?.id ?? null });
     if (!res.ok) {
       setLocal({ taskId, project: prev });
