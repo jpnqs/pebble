@@ -6,6 +6,7 @@ import { Cloud, Inbox } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { QuickAddViewDefaults } from "@/features/quick-add/view-defaults";
 import { TodayRoutineCard } from "@/features/routines/today-card";
 import { getUserContext } from "@/server/context";
 import { getCompletedOn, getInboxTasks, getSomedayTasks, getTodayTasks } from "@/server/tasks/queries";
@@ -55,6 +56,7 @@ export async function SomedayPage() {
   return (
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <QuickAddViewDefaults defaults={{ placement: { kind: "someday" } }} />
       <Suspense fallback={<TaskListSkeleton />}>
         <SomedayData />
       </Suspense>
@@ -79,9 +81,12 @@ async function SomedayData() {
 
 export function TodayPage() {
   return (
-    <Suspense fallback={<ViewSkeleton rows={6} />}>
-      <TodayData />
-    </Suspense>
+    <>
+      <QuickAddViewDefaults defaults={{ placement: { kind: "today" } }} />
+      <Suspense fallback={<ViewSkeleton rows={6} />}>
+        <TodayData />
+      </Suspense>
+    </>
   );
 }
 
