@@ -235,6 +235,7 @@ export function TrayList({
         tasks={tasks}
         ctx={ctx}
         match={match}
+        showDate={false}
         focusToggle={false}
         addPlacement={{ kind: "week", weekStart }}
         renderActions={renderActions}
