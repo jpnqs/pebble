@@ -233,7 +233,7 @@ function RoutineCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ duration: 0.3, delay: Math.min(index, 6) * 0.03 }}
-      className={cn("flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5", muted && "opacity-70")}
+      className={cn("lift flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5", muted && "opacity-70")}
     >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">

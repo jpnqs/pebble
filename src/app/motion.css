@@ -1,0 +1,159 @@
+/*
+ * Playful micro-interactions: icons react when you hover or click their control,
+ * buttons squish a little when pressed. Kept small and springy so the app stays calm.
+ * Lives in the base layer so Tailwind utilities still win, and is off entirely for
+ * people who prefer reduced motion.
+ */
+
+@layer base {
+  :root {
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Each icon's hover move. Unlisted icons do a small hop. */
+  svg.lucide {
+    --icon-hover: icon-hop 420ms var(--ease-spring);
+  }
+  svg:is(.lucide-sun, .lucide-cloud-sun, .lucide-settings, .lucide-settings-2) {
+    --icon-hover: icon-half-spin 700ms var(--ease-spring);
+  }
+  svg:is(.lucide-plus, .lucide-x) {
+    --icon-hover: icon-quarter-turn 380ms var(--ease-spring);
+  }
+  svg.lucide-hourglass {
+    --icon-hover: icon-half-spin 750ms var(--ease-spring);
+  }
+  svg:is(.lucide-sunrise, .lucide-arrow-up, .lucide-rocket) {
+    --icon-hover: icon-rise 600ms var(--ease-spring);
+  }
+  svg:is(.lucide-moon, .lucide-bell, .lucide-search, .lucide-folder-kanban, .lucide-folder) {
+    --icon-hover: icon-wiggle 520ms ease-in-out;
+  }
+  svg:is(.lucide-cloud, .lucide-inbox) {
+    --icon-hover: icon-drift 700ms ease-in-out;
+  }
+  svg:is(.lucide-sparkles, .lucide-star, .lucide-heart, .lucide-zap, .lucide-check, .lucide-circle-check) {
+    --icon-hover: icon-twinkle 480ms var(--ease-spring);
+  }
+  svg:is(.lucide-trash, .lucide-trash-2) {
+    --icon-hover: icon-shake 420ms ease-in-out;
+  }
+  svg:is(.lucide-chevron-right, .lucide-arrow-right, .lucide-play, .lucide-external-link, .lucide-log-out) {
+    --icon-hover: icon-nudge-right 420ms var(--ease-spring);
+  }
+  svg:is(.lucide-chevron-left, .lucide-arrow-left) {
+    --icon-hover: icon-nudge-left 420ms var(--ease-spring);
+  }
+  svg:is(.lucide-calendar, .lucide-calendar-days, .lucide-calendar-range, .lucide-calendar-clock, .lucide-notebook-pen, .lucide-pencil) {
+    --icon-hover: icon-tilt 480ms var(--ease-spring);
+  }
+  svg:is(.lucide-ellipsis, .lucide-more-horizontal, .lucide-grip-vertical) {
+    --icon-hover: icon-squash 420ms var(--ease-spring);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @layer base {
+    /* Springy settle for icons after a hover or press. */
+    svg.lucide {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        scale 220ms var(--ease-spring),
+        rotate 260ms var(--ease-spring),
+        translate 220ms var(--ease-spring);
+    }
+
+    /* Press: a soft squish on clickable things, a bigger one on icon-only buttons. */
+    :where(button, [role="button"], [role="tab"]):not(:disabled):active {
+      scale: 0.96;
+    }
+    :where(button[data-size^="icon"], button:has(> svg.lucide:only-child)):not(:disabled):active {
+      scale: 0.88;
+    }
+    :where(button, a, [role="button"], [role="tab"], [role="menuitem"]):active > svg.lucide:not(.animate-spin),
+    :where(button, a, [role="button"], [role="tab"], [role="menuitem"]):active > span > svg.lucide:not(.animate-spin) {
+      scale: 0.82;
+    }
+
+    /* Cards that invite a click lift slightly. */
+    .lift {
+      transition:
+        translate 240ms var(--ease-spring),
+        box-shadow 240ms ease,
+        border-color 240ms ease;
+    }
+  }
+}
+
+/* Hover animations only where a real pointer can hover. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  @layer base {
+    :where(button, a, [role="button"], [role="tab"], [role="menuitem"]):not(:disabled):hover > svg.lucide:not(.animate-spin),
+    :where(button, a, [role="button"], [role="tab"], [role="menuitem"]):not(:disabled):hover > span > svg.lucide:not(.animate-spin) {
+      animation: var(--icon-hover);
+    }
+
+    .lift:hover {
+      translate: 0 -2px;
+      box-shadow: 0 12px 28px -16px color-mix(in oklch, var(--foreground) 40%, transparent);
+    }
+  }
+}
+
+@keyframes icon-hop {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -2.5px; }
+  70% { translate: 0 0.5px; }
+}
+@keyframes icon-half-spin {
+  from { rotate: 0deg; }
+  to { rotate: 180deg; }
+}
+@keyframes icon-quarter-turn {
+  from { rotate: 0deg; }
+  to { rotate: 90deg; }
+}
+@keyframes icon-rise {
+  0%, 100% { translate: 0 0; }
+  45% { translate: 0 -3px; }
+}
+@keyframes icon-wiggle {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: -12deg; }
+  60% { rotate: 9deg; }
+  85% { rotate: -3deg; }
+}
+@keyframes icon-drift {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 2px -1px; }
+  70% { translate: -1.5px 0.5px; }
+}
+@keyframes icon-twinkle {
+  0%, 100% { scale: 1; rotate: 0deg; }
+  45% { scale: 1.25; rotate: 12deg; }
+}
+@keyframes icon-shake {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -10deg; }
+  40% { rotate: 10deg; }
+  60% { rotate: -6deg; }
+  80% { rotate: 4deg; }
+}
+@keyframes icon-nudge-right {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 3px 0; }
+}
+@keyframes icon-nudge-left {
+  0%, 100% { translate: 0 0; }
+  50% { translate: -3px 0; }
+}
+@keyframes icon-tilt {
+  0%, 100% { rotate: 0deg; scale: 1; }
+  40% { rotate: -10deg; scale: 1.08; }
+}
+@keyframes icon-squash {
+  0%, 100% { scale: 1 1; }
+  40% { scale: 1.2 0.8; }
+  70% { scale: 0.95 1.05; }
+}
