@@ -6,7 +6,7 @@ import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import type { CreateTaskInput } from "@/server/tasks/actions";
-import { nextSelection, rankForStep, resolveTasks, type TaskListCtx, type TaskView } from "../lib/model";
+import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
 import { clearSelection, listIdsInDom, listKeysBlocked, select, selectionStore, useSelection } from "../lib/selection";
@@ -135,18 +135,24 @@ export function TaskList({
   const selectedId = ownsSelection ? selection.taskId : null;
 
   // Keep the selection valid as items come and go; resolve "first/last item" hand-offs from other lists.
+  // When the selected row leaves (complete/move/delete), select the row that took its place.
+  const prevIdsRef = useRef<string[]>([]);
   useEffect(() => {
-    if (!ownsSelection) return;
     const ids = items.map((t) => t.id);
+    const prevIds = prevIdsRef.current;
+    prevIdsRef.current = ids;
+    if (!ownsSelection) return;
     if (selection.taskId === null) {
       if (ids.length === 0) return;
       const index = selection.index < 0 ? ids.length - 1 : Math.min(selection.index, ids.length - 1);
       select(id, ids[index]!, index);
       return;
     }
-    const next = nextSelection(ids, selection.taskId, selection.index);
-    if (!next) clearSelection();
-    else if (next !== selection.taskId) select(id, next, ids.indexOf(next));
+    const next = selectionAfterChange(prevIds, ids, selection.taskId, selection.index);
+    if (!next) return clearSelection();
+    const index = ids.indexOf(next);
+    // Also refresh a stale index (rows above were added/removed) so later fallbacks use the real slot.
+    if (next !== selection.taskId || index !== selection.index) select(id, next, index);
   }, [items, ownsSelection, selection, id]);
 
   // Scroll the selected row into view.
