@@ -104,7 +104,9 @@ export function WaitingBoard({
       startTransition(async () => {
         patchLinks(personIds.map((personId) => ({ taskId: task.id, personId, kind: "followUp", followUpDate: date })));
         const results = await Promise.all(personIds.map((id) => setFollowUp(task.id, id, date)));
-        if (failed(results) || !withUndo) return;
+        if (failed(results)) return;
+        void refreshPeople();
+        if (!withUndo) return;
         toast(date ? t("toastFollowedUp", { day: dayLabel(date) }) : t("toastCleared"), {
           action: {
             label: t("undo"),
