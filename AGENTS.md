@@ -43,6 +43,7 @@ npm run dev                 # http://localhost:3000
 |---|---|
 | `dev` / `build` / `start` | Next.js |
 | `lint` / `typecheck` | ESLint / `next typegen && tsc --noEmit` |
+| `test` / `test:watch` | Vitest (`src/**/*.test.ts`) |
 | `db:up` | Start local Postgres (docker compose) |
 | `db:generate` | Create a migration from schema changes (`-- --name <what>`) |
 | `db:migrate` / `db:studio` | Apply migrations / browse data |
@@ -57,7 +58,7 @@ Next.js 16 (App Router, `cacheComponents` on, `proxy.ts` instead of middleware) 
 ## Structure
 
 ```
-messages/en.json            UI strings (typed; add de.json for German)
+messages/en/<namespace>.json UI strings, one file per namespace (typed via messages/en/index.ts)
 drizzle/                    generated SQL migrations (commit them, never edit applied ones)
 src/
   app/(auth)/               sign-in, sign-up, forgot/reset password (public)
@@ -66,19 +67,43 @@ src/
   components/ui/            shadcn components (generated; edit sparingly)
   components/shell/         sidebar, mobile nav, palette, hotkeys, shortcuts
   components/auth/          auth forms
-  db/schema/                Drizzle tables, re-exported from index.ts
+  features/<feature>/       feature modules (components, actions, queries, commands.ts)
+  server/context.ts         getUserContext(): user, settings, today, weekStart (tz-aware)
+  server/tasks/             task queries (listTasks, getTodayTasks, …) and actions (the only writer of tasks)
+  lib/dates.ts              ISO-day helpers (todayIn, weekStartOf, dayBoundsIn, formatDay)
+  lib/tasks/placement.ts    placement rules shared by server + optimistic client updates
+  db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
   lib/                      auth, session, email, keyboard, utils
   proxy.ts                  optimistic auth redirect (cookie presence only)
   env.ts                    zod-validated server env
 ```
 
+## Feature modules
+
+Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`.
+
+- **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
+- **Integration slots:** components one feature renders and another owns are pre-created with fixed props, e.g.
+  `features/routines/today-card.tsx` (rendered on Today), `features/week/today-timeline.tsx`,
+  `features/projects/project-field.tsx` and `features/people/task-people-field.tsx` (task detail panel),
+  `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`.
+  Keep their export names and props stable.
+- **Shared files** (schema, `server/tasks/*`, `lib/*`, shell, `messages/en/index.ts`, `package.json`): change only when
+  necessary and in a dedicated commit; parallel work should stay inside its own feature folder.
+- **Data:** read with `getUserContext()` + `listTasks()`/view queries; write tasks only through `server/tasks/actions.ts`.
+  Other entities (projects, people, …) get their own `features/<feature>/actions.ts` ("use server", always scoped by `userId`).
+  Never export helpers that take a `userId` from a `"use server"` file: every export becomes a public endpoint.
+
 ## Conventions
 
 - **Auth:** protect data in server code with `requireUser()` (`src/lib/session.ts`); `proxy.ts` is only an optimistic redirect. Every user-owned table gets a `user_id` and every query filters by it.
 - **Cache Components:** anything reading cookies/headers/session goes inside `<Suspense>`. Read `node_modules/next/dist/docs/` before using unfamiliar Next APIs.
 - **DB:** columns are camelCase in TS, snake_case in SQL (`casing: "snake_case"`). Table names are plural.
-- **i18n:** no hardcoded UI strings; add keys to `messages/en.json` and use `useTranslations` / `getTranslations`.
+- **i18n:** no hardcoded UI strings; add keys to `messages/en/<namespace>.json` and use `useTranslations` / `getTranslations`.
+- **Dates:** days are ISO strings in the user's timezone (`ctx.today`); never use `new Date()` to decide what "today" is on the server.
+- **Optimistic UI:** apply the change locally (`useOptimistic` / local state, using `placementPatch` for moves), call the action, show an undo toast; on error, toast and roll back.
 - **Keyboard first:** every new action gets a command in `components/shell/command-palette.tsx`; global keys are defined in `components/shell/shortcuts.ts` (the help dialog renders from it) and bound in `global-hotkeys.tsx` via `useHotkeys`.
 - **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
