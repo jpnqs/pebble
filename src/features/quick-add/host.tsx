@@ -1,6 +1,350 @@
 "use client";
 
+import { Check, ChevronDown, CornerDownLeft, Folder, User } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Shortcut } from "@/components/shortcut";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { todayIn } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { createTask, deleteTask, setFocus } from "@/server/tasks/actions";
+import { listQuickAddOptions, type QuickAddOption, type QuickAddOptionsData } from "./actions";
+import { applySuggestion, filterOptions, findTrigger, type Trigger } from "./autocomplete";
+import { buildCreateInput } from "./build-input";
+import { CheatSheet } from "./cheat-sheet";
+import { HighlightInput } from "./highlight-input";
+import { useQuickAddLabels } from "./labels";
+import { parseQuickAdd } from "./parse";
+import { PreviewChips } from "./preview-chips";
+import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type QuickAddDefaults } from "./store";
+import { AddedToast, placeHref } from "./added-toast";
+
+// Last known options, so reopening is instant; refreshed in the background on every open.
+let cachedOptions: QuickAddOptionsData | null = null;
+
+function useOptions(open: boolean) {
+  const [options, setOptions] = useState(cachedOptions);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    listQuickAddOptions()
+      .then((data) => {
+        cachedOptions = data;
+        if (alive) setOptions(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+  return options;
+}
+
 /** Mounted once in the app shell: renders the quick-add dialog. Owned by quick-add. */
 export function QuickAddHost() {
-  return null;
+  const state = useQuickAddState();
+  const t = useTranslations("quickAdd");
+  const options = useOptions(state.open);
+
+  return (
+    <Dialog open={state.open} onOpenChange={(open) => !open && closeQuickAdd()}>
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          "top-[14vh] w-full max-w-[calc(100%-2rem)] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 shadow-xl sm:max-w-xl",
+          "data-open:slide-in-from-top-2",
+          // Mobile: a full-width sheet from the top.
+          "max-sm:top-0 max-sm:max-w-full max-sm:rounded-t-none max-sm:data-open:slide-in-from-top-4",
+        )}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <DialogTitle className="sr-only">{t("title")}</DialogTitle>
+        <DialogDescription className="sr-only">{t("description")}</DialogDescription>
+        {state.open && (
+          <QuickAddForm
+            key={state.session}
+            prefill={state.prefill}
+            defaults={effectiveDefaults(state.defaults)}
+            keepOpen={state.keepOpen}
+            options={options}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Suggestion = QuickAddOption & { kind: "project" | "person" };
+
+function QuickAddForm({
+  prefill,
+  defaults,
+  keepOpen,
+  options,
+}: {
+  prefill: string;
+  defaults: QuickAddDefaults;
+  keepOpen: boolean;
+  options: QuickAddOptionsData | null;
+}) {
+  const t = useTranslations("quickAdd");
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [text, setText] = useState(prefill);
+  const [caret, setCaret] = useState(prefill.length);
+  const [active, setActive] = useState(0);
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+  const [cheatOpen, setCheatOpen] = useState(false);
+  const [added, setAdded] = useState(0);
+
+  const [fallbackToday] = useState(() => todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  const today = options?.today ?? fallbackToday;
+  const weekStartsOn = options?.weekStartsOn ?? 1;
+  const labels = useQuickAddLabels(today);
+
+  const parsed = useMemo(() => parseQuickAdd(text, { today, weekStartsOn }), [text, today, weekStartsOn]);
+  const built = useMemo(() => buildCreateInput(parsed, defaults, options?.projects), [parsed, defaults, options]);
+
+  // Autocomplete for the #/@ word under the caret.
+  const trigger: Trigger | null = dismissedAt === caret ? null : findTrigger(text, caret);
+  const suggestions: Suggestion[] = useMemo(() => {
+    if (!trigger || !options) return [];
+    const source = trigger.kind === "project" ? options.projects : options.people;
+    const list = filterOptions(source, trigger.query).map((o) => ({ ...o, kind: trigger.kind }));
+    // Hide when the only match is exactly what's typed already.
+    if (list.length === 1 && list[0]!.name.toLowerCase() === trigger.query.toLowerCase()) return [];
+    return list;
+  }, [trigger, options]);
+  const showSuggestions = suggestions.length > 0;
+  const activeIndex = Math.min(active, suggestions.length - 1);
+
+  // Focus with the caret at the end (also after the palette closes and returns focus).
+  useEffect(() => {
+    const focus = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    };
+    focus();
+    const id = setTimeout(focus, 30);
+    return () => clearTimeout(id);
+  }, []);
+
+  function updateCaret() {
+    const el = inputRef.current;
+    if (el) setCaret(el.selectionStart ?? el.value.length);
+  }
+
+  function accept(s: Suggestion) {
+    if (!trigger) return;
+    const next = applySuggestion(text, trigger, s.name);
+    setText(next.text);
+    setCaret(next.caret);
+    setActive(0);
+    requestAnimationFrame(() => inputRef.current?.setSelectionRange(next.caret, next.caret));
+  }
+
+  async function submit(stayOpen: boolean) {
+    if (!parsed.title) return;
+    const source = text;
+    const task = built;
+    const place = task.placement.kind === "anytime" && task.projectName ? task.projectName : labels.place(task.placement);
+
+    if (stayOpen) {
+      setText("");
+      setCaret(0);
+      setAdded((n) => n + 1);
+      inputRef.current?.focus();
+    } else {
+      closeQuickAdd();
+    }
+
+    const res = await createTask(task.input);
+    if (!res.ok) {
+      toast.error(t("toast.error"), {
+        description: res.error,
+        action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
+      });
+      return;
+    }
+    let focusLimited = false;
+    if (task.focus) {
+      const f = await setFocus(res.data.id, true);
+      focusLimited = !f.ok && f.error === "focus_limit";
+    }
+    const id = res.data.id;
+    toast.custom(
+      (toastId) => (
+        <AddedToast
+          message={focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place })}
+          undoLabel={t("toast.undo")}
+          openLabel={t("toast.open")}
+          onUndo={async () => {
+            toast.dismiss(toastId);
+            const del = await deleteTask(id);
+            if (del.ok) toast(t("toast.undone"));
+            else toast.error(del.error);
+          }}
+          onOpen={() => {
+            toast.dismiss(toastId);
+            router.push(`${placeHref(task.placement)}?task=${id}`);
+          }}
+        />
+      ),
+      { duration: 5000 },
+    );
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (showSuggestions) {
+      if (e.key === "ArrowDown" || (e.key === "n" && e.ctrlKey)) {
+        e.preventDefault();
+        setActive((activeIndex + 1) % suggestions.length);
+        return;
+      }
+      if (e.key === "ArrowUp" || (e.key === "p" && e.ctrlKey)) {
+        e.preventDefault();
+        setActive((activeIndex - 1 + suggestions.length) % suggestions.length);
+        return;
+      }
+      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+        e.preventDefault();
+        accept(suggestions[activeIndex]!);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setDismissedAt(caret);
+        return;
+      }
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void submit(e.shiftKey || keepOpen);
+    }
+  }
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center gap-2 pr-2">
+        <HighlightInput
+          inputRef={inputRef}
+          value={text}
+          tokens={parsed.tokens}
+          placeholder={keepOpen ? t("placeholderKeepOpen") : t("placeholder")}
+          aria-label={t("title")}
+          aria-autocomplete="list"
+          aria-expanded={showSuggestions}
+          aria-controls="quick-add-suggestions"
+          aria-activedescendant={showSuggestions ? `quick-add-s-${activeIndex}` : undefined}
+          role="combobox"
+          enterKeyHint="done"
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart ?? e.target.value.length);
+            setActive(0);
+            setDismissedAt(null);
+          }}
+          onSelect={updateCaret}
+          onKeyDown={onKeyDown}
+        />
+        <AnimatePresence>
+          {added > 0 && (
+            <motion.span
+              key={added}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: [0.4, 1.15, 1], opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+            >
+              <Check className="size-3" />
+              {t("addedCount", { count: added })}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <Button
+          size="sm"
+          className="shrink-0 rounded-lg sm:hidden"
+          disabled={!parsed.title}
+          onClick={() => void submit(keepOpen)}
+        >
+          {t("add")}
+        </Button>
+      </div>
+
+      {showSuggestions && (
+        <ul
+          id="quick-add-suggestions"
+          role="listbox"
+          aria-label={t("suggestions.label")}
+          className="mx-2 mb-2 overflow-hidden rounded-xl border bg-popover p-1"
+        >
+          <li className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground" role="presentation">
+            {trigger?.kind === "project" ? t("suggestions.projects") : t("suggestions.people")}
+          </li>
+          {suggestions.map((s, i) => {
+            const Icon = s.kind === "project" ? Folder : User;
+            return (
+              <li
+                key={s.id}
+                id={`quick-add-s-${i}`}
+                role="option"
+                aria-selected={i === activeIndex}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  accept(s);
+                }}
+                onMouseMove={() => setActive(i)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm",
+                  i === activeIndex && "bg-accent text-accent-foreground",
+                )}
+              >
+                <Icon className="size-3.5 text-muted-foreground" />
+                <span className="flex-1 truncate">{s.name}</span>
+                {i === activeIndex && <CornerDownLeft className="size-3 text-muted-foreground" />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} />
+
+      <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => setCheatOpen((o) => !o)}
+          className="flex min-w-0 items-center gap-1 rounded-md text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          aria-expanded={cheatOpen}
+        >
+          <ChevronDown className={cn("size-3 shrink-0 transition-transform", cheatOpen && "rotate-180")} />
+          <span className="truncate">{cheatOpen ? t("hideSyntax") : keepOpen ? t("capturing") : t("hint")}</span>
+        </button>
+        <span className="ml-auto hidden shrink-0 items-center gap-3 sm:flex">
+          <span className="flex items-center gap-1">
+            <Shortcut keys="enter" /> {keepOpen ? t("keys.addKeepOpen") : t("keys.add")}
+          </span>
+          {!keepOpen && (
+            <span className="flex items-center gap-1">
+              <Shortcut keys="shift+enter" /> {t("keys.addKeepOpen")}
+            </span>
+          )}
+          <span className="flex items-center gap-1">
+            <Shortcut keys="escape" /> {t("keys.close")}
+          </span>
+        </span>
+      </div>
+      <AnimatePresence initial={false}>{cheatOpen && <CheatSheet />}</AnimatePresence>
+    </div>
+  );
 }

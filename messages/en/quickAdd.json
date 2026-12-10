@@ -1,1 +1,84 @@
-{}
+{
+  "title": "Quick add",
+  "commands": {
+    "addToday": "Add task to Today",
+    "addInbox": "Add task to Inbox",
+    "capture": "Capture (keep open)"
+  },
+  "description": "Type a task. Dates, #projects, @people, !priority and ~estimates are picked up as you type.",
+  "placeholder": "What needs doing?",
+  "placeholderKeepOpen": "Capture one after another…",
+  "add": "Add",
+  "hint": "Try: fri 14:00 #project @person !high ~30m",
+  "showSyntax": "Syntax",
+  "hideSyntax": "Hide syntax",
+  "keys": {
+    "add": "add",
+    "addKeepOpen": "add & keep open",
+    "close": "close",
+    "accept": "pick"
+  },
+  "capturing": "Capture mode: Enter keeps this open",
+  "addedCount": "{count, plural, one {# added} other {# added}}",
+  "defaultChip": "from this view",
+  "chips": {
+    "inbox": "Inbox",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "thisWeek": "This week",
+    "nextWeek": "Next week",
+    "week": "Week of {date}",
+    "anytime": "Anytime",
+    "someday": "Someday",
+    "due": "Due {date}",
+    "priority1": "Low",
+    "priority2": "Medium",
+    "priority3": "High",
+    "minutes": "{minutes}m",
+    "hours": "{hours}h",
+    "hoursMinutes": "{hours}h {minutes}m",
+    "focus": "Focus",
+    "waiting": "Waiting on {name}"
+  },
+  "recurrence": {
+    "daily": "Every day",
+    "weekdays": "Every weekday",
+    "weekly": "Every week",
+    "weeklyOn": "Every {day}",
+    "monthly": "Every month",
+    "yearly": "Every year",
+    "custom": "Repeats"
+  },
+  "suggestions": {
+    "projects": "Projects",
+    "people": "People",
+    "label": "Suggestions"
+  },
+  "toast": {
+    "addedTo": "Added to {place}",
+    "undo": "Undo",
+    "open": "Open",
+    "undone": "Task removed",
+    "error": "Couldn't add the task",
+    "retry": "Try again",
+    "focusLimit": "Added, but you already have 3 focus tasks today"
+  },
+  "cheat": {
+    "heading": "Syntax",
+    "rows": {
+      "when": { "syntax": "today · tomorrow · fri · next mon · in 3 days · dec 12 · 12.12.", "meaning": "Schedule for a day" },
+      "week": { "syntax": "this week · next week · someday", "meaning": "Plan loosely" },
+      "time": { "syntax": "14:00 · 2pm · at 9", "meaning": "Start time (today if no day)" },
+      "due": { "syntax": "due fri · by dec 12", "meaning": "Deadline" },
+      "project": { "syntax": "#platform · #home-office · #\"Q1 Launch\"", "meaning": "Project (created if new)" },
+      "person": { "syntax": "@anna · @anna-lena", "meaning": "Related person" },
+      "waiting": { "syntax": "@waiting:anna · wait @anna", "meaning": "Waiting on someone" },
+      "priority": { "syntax": "!1 !2 !3 · !low !med !high", "meaning": "Priority" },
+      "estimate": { "syntax": "~30m · ~1h · ~1.5h · ~90", "meaning": "Estimate" },
+      "focus": { "syntax": "* · !focus", "meaning": "One of today's focus tasks" },
+      "repeat": { "syntax": "every day · every weekday · every monday · every week · every month", "meaning": "Repeat" },
+      "literal": { "syntax": "\"quoted text\"", "meaning": "Kept as-is, never parsed" }
+    }
+  }
+}
