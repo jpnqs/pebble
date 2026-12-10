@@ -26,7 +26,7 @@ export function TaskDetailHost() {
   const desktop = useMediaQuery("(min-width: 768px)");
   const pageCtx = usePageCtx();
   const live = useOptimisticTask(id);
-  const [loaded, setLoaded] = useState<{ id: string; detail: TaskDetail | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; nonce: number; detail: TaskDetail | null } | null>(null);
 
   useHotkeys([
     {
@@ -51,17 +51,18 @@ export function TaskDetailHost() {
     let cancelled = false;
     getTaskDetail(id)
       .then((detail) => {
-        if (!cancelled) setLoaded({ id, detail });
+        if (!cancelled) setLoaded({ id, nonce, detail });
       })
       .catch(() => {
-        if (!cancelled) setLoaded({ id, detail: null });
+        if (!cancelled) setLoaded({ id, nonce, detail: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, nonce]);
 
-  const detail = loaded?.id === id ? loaded.detail : undefined;
+  // Refetched on every open, so subtasks added in an earlier visit show up.
+  const detail = loaded?.id === id && loaded.nonce === nonce ? loaded.detail : undefined;
   // Prefer the live (optimistic) version shown in lists; fall back to the fetched one.
   const task = live ?? detail?.task;
   const ctx = detail?.ctx ?? pageCtx;

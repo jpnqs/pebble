@@ -49,6 +49,6 @@ if (typeof window !== "undefined") {
 export function listKeysBlocked() {
   if (previous?.key === "g" && Date.now() - previous.at < 1000) return true;
   const dialog = document.querySelector('[role="dialog"][data-state="open"]:not([data-task-detail])');
-  const menu = document.querySelector('[role="menu"][data-state="open"], [role="listbox"]');
+  const menu = document.querySelector('[role="menu"][data-state="open"]');
   return Boolean(dialog || menu);
 }
