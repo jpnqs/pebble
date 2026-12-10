@@ -5,12 +5,22 @@ import {
   Hourglass,
   Inbox,
   NotebookPen,
+  Sunrise,
   Sun,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
-export type NavKey = "inbox" | "today" | "week" | "projects" | "someday" | "waiting" | "people" | "meetings";
+export type NavKey =
+  | "inbox"
+  | "today"
+  | "week"
+  | "projects"
+  | "someday"
+  | "waiting"
+  | "people"
+  | "meetings"
+  | "routines";
 
 export type NavItem = {
   key: NavKey;
@@ -31,8 +41,9 @@ export const PRIMARY_NAV: NavItem[] = [
   { key: "someday", href: "/someday", icon: Cloud, goKey: "s" },
 ];
 
-/** Work context: people, follow-ups and meetings. */
+/** Rhythm and work context: routines, follow-ups, people and meetings. */
 export const SECONDARY_NAV: NavItem[] = [
+  { key: "routines", href: "/routines", icon: Sunrise, goKey: "r" },
   { key: "waiting", href: "/waiting", icon: Hourglass, goKey: "o" },
   { key: "people", href: "/people", icon: Users, goKey: "e" },
   { key: "meetings", href: "/meetings", icon: NotebookPen, goKey: "m" },
