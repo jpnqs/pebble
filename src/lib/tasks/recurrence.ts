@@ -3,9 +3,7 @@
  * the next occurrence is created as a fresh task (see `setTaskStatus`).
  */
 import type { ISODate } from "@/lib/dates";
-import rrulePkg from "rrule";
-
-const { RRule } = rrulePkg;
+import { RRule } from "rrule";
 
 function toUTCDate(day: ISODate) {
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
