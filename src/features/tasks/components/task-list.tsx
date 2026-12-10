@@ -9,7 +9,15 @@ import type { CreateTaskInput } from "@/server/tasks/actions";
 import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
-import { clearSelection, listIdsInDom, listKeysBlocked, select, selectionStore, useSelection } from "../lib/selection";
+import {
+  clearSelection,
+  enterOpensDetails,
+  listIdsInDom,
+  listKeysBlocked,
+  select,
+  selectionStore,
+  useSelection,
+} from "../lib/selection";
 import { useTaskActions } from "../use-task-actions";
 import { taskDetail } from "../use-task-detail";
 import { AddTaskRow } from "./add-task-row";
@@ -238,7 +246,6 @@ export function TaskList({
     { keys: "arrowdown", handler: () => step(1) },
     { keys: "arrowup", handler: () => step(-1) },
     { keys: "x", handler: onSelected(toggle) },
-    { keys: "enter", handler: onSelected((task) => taskDetail.open(task.id)) },
     { keys: "e", handler: onSelected((task) => taskDetail.open(task.id)) },
     { keys: "t", handler: place({ kind: "today" }) },
     { keys: "y", handler: place({ kind: "tomorrow" }) },
@@ -255,6 +262,28 @@ export function TaskList({
     { keys: "alt+arrowdown", handler: () => reorder(1) },
   ];
   useHotkeys(ownsSelection ? [...always, ...whenSelected] : always);
+
+  // Enter opens details, but never steals Enter from a focused button, link or field: it is bound
+  // here instead of via useHotkeys (which prevents the default of every matching key).
+  const openSelectedRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    openSelectedRef.current = () => {
+      if (!active() || !selected) return false;
+      taskDetail.open(selected.id);
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (!ownsSelection) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Enter" || e.repeat || e.isComposing || e.defaultPrevented) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!enterOpensDetails(document.activeElement, rootRef.current)) return;
+      if (openSelectedRef.current()) e.preventDefault();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ownsSelection]);
 
   return (
     <div className={cn("space-y-0.5", className)}>
