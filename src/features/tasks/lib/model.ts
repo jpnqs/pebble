@@ -126,6 +126,23 @@ export function nextSelection(ids: string[], selectedId: string | null, lastInde
   return ids[Math.min(Math.max(lastIndex, 0), ids.length - 1)]!;
 }
 
+/**
+ * Where the selection goes after the list changed from `prevIds` to `ids`. The selected task wins
+ * while it is still there. When it left (completed, moved, deleted), the selection lands on the
+ * row that took its place (the next surviving row from before), or on the previous surviving
+ * one when it was at the end. Falls back to the old slot when nothing from before survived.
+ */
+export function selectionAfterChange(prevIds: string[], ids: string[], selectedId: string | null, lastIndex = 0) {
+  if (!selectedId || ids.length === 0) return null;
+  if (ids.includes(selectedId)) return selectedId;
+  const position = prevIds.indexOf(selectedId);
+  if (position === -1) return nextSelection(ids, selectedId, lastIndex);
+  const present = new Set(ids);
+  for (let i = position + 1; i < prevIds.length; i++) if (present.has(prevIds[i]!)) return prevIds[i]!;
+  for (let i = position - 1; i >= 0; i--) if (present.has(prevIds[i]!)) return prevIds[i]!;
+  return ids[Math.min(position, ids.length - 1)]!;
+}
+
 export function sumEstimates(tasks: Pick<TaskView, "estimateMin">[]) {
   return tasks.reduce((sum, t) => sum + (t.estimateMin ?? 0), 0);
 }

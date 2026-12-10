@@ -6,6 +6,7 @@ import {
   rankForStep,
   resolveTasks,
   samePlace,
+  selectionAfterChange,
   shortTime,
   splitFocus,
   splitMinutes,
@@ -113,6 +114,34 @@ describe("nextSelection", () => {
     expect(nextSelection(["a"], "b", 3)).toBe("a");
     expect(nextSelection([], "b", 0)).toBeNull();
     expect(nextSelection(["a"], null, 0)).toBeNull();
+  });
+});
+
+describe("selectionAfterChange", () => {
+  it("keeps a task that is still there", () => {
+    expect(selectionAfterChange(["a", "b", "c"], ["c", "b"], "b")).toBe("b");
+  });
+
+  it("lands on the row that took the acted-on row's place", () => {
+    expect(selectionAfterChange(["a", "b", "c"], ["a", "c"], "b")).toBe("c");
+    // The selected row and its successor left at once (e.g. bulk move): next survivor
+    expect(selectionAfterChange(["a", "b", "c", "d"], ["a", "d"], "b")).toBe("d");
+  });
+
+  it("falls back to the previous row at the end", () => {
+    expect(selectionAfterChange(["a", "b", "c"], ["a", "b"], "c")).toBe("b");
+  });
+
+  it("ignores a stale index when rows above changed", () => {
+    // Row "a" above was removed earlier, so a remembered index of 2 would skip "d".
+    expect(selectionAfterChange(["b", "c", "d"], ["b", "d"], "c", 2)).toBe("d");
+  });
+
+  it("handles new rows and empty lists", () => {
+    expect(selectionAfterChange(["a", "b"], ["x", "a"], "b")).toBe("a");
+    expect(selectionAfterChange(["a"], [], "a")).toBeNull();
+    expect(selectionAfterChange(["a"], ["a"], null)).toBeNull();
+    expect(selectionAfterChange([], ["x", "y"], "b", 1)).toBe("y");
   });
 });
 

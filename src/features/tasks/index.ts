@@ -25,7 +25,7 @@ export type { TaskListProps, UseResolvedTasksOptions } from "./components/task-l
 export { TaskRow } from "./components/task-row";
 export type { TaskRowProps } from "./components/task-row";
 export { TaskCheckbox } from "./components/task-checkbox";
-export { TaskMeta, useDayLabel, useDuration } from "./components/task-meta";
+export { TaskMeta, useDayLabel, useDuration, useRecurrenceLabel } from "./components/task-meta";
 export { AddTaskRow } from "./components/add-task-row";
 export { PlacementPicker, QUICK_PLACEMENTS } from "./components/placement-picker";
 export { ListSection } from "./components/list-section";

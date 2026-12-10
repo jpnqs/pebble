@@ -12,7 +12,7 @@ import { TaskDetailBody } from "./detail/task-detail";
 import { isTempId } from "./lib/model";
 import { optimistic, useOptimisticTask } from "./lib/optimistic-store";
 import { usePageCtx } from "./lib/page-ctx";
-import { useMediaQuery } from "./lib/use-media-query";
+import { NARROW_QUERY, useHydrated, useMediaQuery } from "./lib/use-media-query";
 import { undoLast } from "./use-task-actions";
 import { TaskUrlOpener } from "./url-opener";
 import { taskDetail, useTaskDetail } from "./use-task-detail";
@@ -24,7 +24,10 @@ import { taskDetail, useTaskDetail } from "./use-task-detail";
 export function TaskDetailHost() {
   const t = useTranslations("tasks");
   const { id, focus, nonce, close } = useTaskDetail();
-  const desktop = useMediaQuery("(min-width: 768px)");
+  // Mobile-first: narrow until measured, and the sheet only renders once hydrated, so its first
+  // frame always uses the real viewport (bottom sheet on phones, side panel from `md` up).
+  const hydrated = useHydrated();
+  const desktop = !useMediaQuery(NARROW_QUERY, true);
   const pageCtx = usePageCtx();
   const live = useOptimisticTask(id);
   const [loaded, setLoaded] = useState<{ id: string; nonce: number; detail: TaskDetail | null } | null>(null);
@@ -75,7 +78,7 @@ export function TaskDetailHost() {
       <Suspense fallback={null}>
         <TaskUrlOpener />
       </Suspense>
-      <Sheet open={Boolean(id)} onOpenChange={(open) => !open && close()} modal={false}>
+      <Sheet open={hydrated && Boolean(id)} onOpenChange={(open) => !open && close()} modal={false}>
         <SheetContent
           side={desktop ? "right" : "bottom"}
           data-task-detail=""
@@ -90,7 +93,9 @@ export function TaskDetailHost() {
           }}
           className={cn(
             "gap-0 overflow-y-auto",
-            desktop ? "w-full sm:max-w-md" : "max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
+            desktop
+              ? "data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+              : "max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
           )}
         >
           <SheetHeader className="px-5 pt-5 pb-2">

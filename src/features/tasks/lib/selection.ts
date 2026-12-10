@@ -29,6 +29,30 @@ export function listIdsInDom(): string[] {
     .map((el) => el.dataset.taskList!);
 }
 
+/** Focused elements that handle Enter themselves (so a list must not hijack it). */
+const INTERACTIVE = [
+  "a[href]",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "summary",
+  "[contenteditable]:not([contenteditable='false'])",
+  ...["button", "link", "checkbox", "menuitem", "option", "tab", "switch", "combobox", "radio", "textbox", "slider"].map(
+    (role) => `[role='${role}']`,
+  ),
+].join(",");
+
+/**
+ * Whether Enter should open the selected task's details: only when the list itself (or one of its
+ * rows) has focus, or when no interactive element is focused at all.
+ */
+export function enterOpensDetails(active: Element | null, listRoot: Element | null) {
+  if (!active || active === document.body || active === document.documentElement) return true;
+  if (listRoot && (active === listRoot || (listRoot.contains(active) && active.matches("[data-task-row]")))) return true;
+  return !active.closest(INTERACTIVE);
+}
+
 // ── Key guard ────────────────────────────────────────────────────────────────
 // List keys share letters with the global `g <key>` go-to sequences; ignore a key typed right after "g".
 let previous: { key: string; at: number } | null = null;

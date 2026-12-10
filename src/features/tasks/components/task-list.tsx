@@ -6,10 +6,18 @@ import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import type { CreateTaskInput } from "@/server/tasks/actions";
-import { nextSelection, rankForStep, resolveTasks, type TaskListCtx, type TaskView } from "../lib/model";
+import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
-import { clearSelection, listIdsInDom, listKeysBlocked, select, selectionStore, useSelection } from "../lib/selection";
+import {
+  clearSelection,
+  enterOpensDetails,
+  listIdsInDom,
+  listKeysBlocked,
+  select,
+  selectionStore,
+  useSelection,
+} from "../lib/selection";
 import { useTaskActions } from "../use-task-actions";
 import { taskDetail } from "../use-task-detail";
 import { AddTaskRow } from "./add-task-row";
@@ -135,18 +143,24 @@ export function TaskList({
   const selectedId = ownsSelection ? selection.taskId : null;
 
   // Keep the selection valid as items come and go; resolve "first/last item" hand-offs from other lists.
+  // When the selected row leaves (complete/move/delete), select the row that took its place.
+  const prevIdsRef = useRef<string[]>([]);
   useEffect(() => {
-    if (!ownsSelection) return;
     const ids = items.map((t) => t.id);
+    const prevIds = prevIdsRef.current;
+    prevIdsRef.current = ids;
+    if (!ownsSelection) return;
     if (selection.taskId === null) {
       if (ids.length === 0) return;
       const index = selection.index < 0 ? ids.length - 1 : Math.min(selection.index, ids.length - 1);
       select(id, ids[index]!, index);
       return;
     }
-    const next = nextSelection(ids, selection.taskId, selection.index);
-    if (!next) clearSelection();
-    else if (next !== selection.taskId) select(id, next, ids.indexOf(next));
+    const next = selectionAfterChange(prevIds, ids, selection.taskId, selection.index);
+    if (!next) return clearSelection();
+    const index = ids.indexOf(next);
+    // Also refresh a stale index (rows above were added/removed) so later fallbacks use the real slot.
+    if (next !== selection.taskId || index !== selection.index) select(id, next, index);
   }, [items, ownsSelection, selection, id]);
 
   // Scroll the selected row into view.
@@ -232,7 +246,6 @@ export function TaskList({
     { keys: "arrowdown", handler: () => step(1) },
     { keys: "arrowup", handler: () => step(-1) },
     { keys: "x", handler: onSelected(toggle) },
-    { keys: "enter", handler: onSelected((task) => taskDetail.open(task.id)) },
     { keys: "e", handler: onSelected((task) => taskDetail.open(task.id)) },
     { keys: "t", handler: place({ kind: "today" }) },
     { keys: "y", handler: place({ kind: "tomorrow" }) },
@@ -249,6 +262,28 @@ export function TaskList({
     { keys: "alt+arrowdown", handler: () => reorder(1) },
   ];
   useHotkeys(ownsSelection ? [...always, ...whenSelected] : always);
+
+  // Enter opens details, but never steals Enter from a focused button, link or field: it is bound
+  // here instead of via useHotkeys (which prevents the default of every matching key).
+  const openSelectedRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    openSelectedRef.current = () => {
+      if (!active() || !selected) return false;
+      taskDetail.open(selected.id);
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (!ownsSelection) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Enter" || e.repeat || e.isComposing || e.defaultPrevented) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!enterOpensDetails(document.activeElement, rootRef.current)) return;
+      if (openSelectedRef.current()) e.preventDefault();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ownsSelection]);
 
   return (
     <div className={cn("space-y-0.5", className)}>
