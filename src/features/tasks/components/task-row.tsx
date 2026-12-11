@@ -202,7 +202,8 @@ export function TaskRow({
             <div className="min-w-0 flex-1 py-1.5">
               <div
                 className={cn(
-                  "truncate text-[15px] leading-snug transition-colors duration-300 md:text-sm",
+                  // Phones wrap long titles to two lines instead of cutting them off.
+                  "text-[15px] leading-snug break-words transition-colors duration-300 max-md:line-clamp-2 md:truncate md:text-sm",
                   done && "text-muted-foreground line-through decoration-muted-foreground/50",
                 )}
               >
