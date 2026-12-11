@@ -49,7 +49,7 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="flex h-10 flex-1 items-center gap-2 rounded-xl border border-input bg-transparent px-3 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+        <label className="flex h-10 shrink-0 items-center gap-2 rounded-xl border sm:flex-1 border-input bg-transparent px-3 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
           <Search className="size-4 text-muted-foreground" />
           <input
             value={query}
