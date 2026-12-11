@@ -36,6 +36,13 @@
       "when": 1796988909150,
       "tag": "0004_ai_task_project_models",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796989514581,
+      "tag": "0005_project_summary",
+      "breakpoints": true
     }
   ]
 }

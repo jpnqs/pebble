@@ -60,6 +60,9 @@ export const projects = pgTable(
     color: text().notNull().default("sage"),
     status: projectStatus().notNull().default("active"),
     notes: text().notNull().default(""),
+    /** AI summary of the notes (Markdown), if one was made, and a fingerprint of the notes it read. */
+    summary: text(),
+    summaryNotesHash: text(),
     rank: text().notNull(),
     ...timestamps,
   },
