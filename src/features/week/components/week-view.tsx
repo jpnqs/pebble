@@ -166,7 +166,11 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
             <div className={cn("grid items-start gap-4", sidebar && "grid-cols-[minmax(0,1fr)_16rem]")}>
               <div className="min-w-0 space-y-3">
                 <TrayList weekStart={weekStart} isThisWeek={isThisWeek} tasks={byPlace.get("tray") ?? EMPTY} ctx={ctx} layout="columns" />
-                <div className="grid grid-cols-7 items-stretch gap-2">
+                <div
+                  className="grid items-stretch gap-2 transition-[grid-template-columns] duration-300"
+                  // Past days shrink so today and the days ahead get room for their titles.
+                  style={{ gridTemplateColumns: days.map((d) => (d.isPast ? "minmax(0,0.6fr)" : "minmax(0,1fr)")).join(" ") }}
+                >
                   {days.map((day) => (
                     <DayList
                       key={day.date}
