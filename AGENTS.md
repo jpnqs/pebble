@@ -98,7 +98,7 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
 - **Integration slots:** components one feature renders and another owns are pre-created with fixed props, e.g.
@@ -140,6 +140,10 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     `notesFingerprint` from `lib/ai/fingerprint.ts`, so a stale summary is flagged instead of re-asked).
 - **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
   unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
+- **Buddy:** the 3D mascot (`features/buddy/`) mirrors what the user does. Report activity, don't render it:
+  wrap Claude calls in `buddy.think(promise)`, call `buddy.listen()` while recording (MicButton does) and
+  `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
+  scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
