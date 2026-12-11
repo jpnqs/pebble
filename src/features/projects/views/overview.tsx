@@ -16,7 +16,7 @@ import { ChevronRight, FolderKanban, GripVertical, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page-header";
 import { Shortcut } from "@/components/shortcut";
@@ -181,6 +181,8 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
     });
   }
 
+  // Stable id, so dnd-kit's generated aria ids match between server and client.
+  const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -203,7 +205,7 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
     <div ref={rootRef} className="space-y-8">
       <div className="space-y-2">
         {groups.active.length === 0 && !creating && <EmptyState icon={FolderKanban}>{t("overview.empty")}</EmptyState>}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={groups.active.map((p) => p.id)} strategy={verticalListSortingStrategy}>
             <ul aria-label={t("overview.listLabel")} className="space-y-2">
               {groups.active.map((p) => (

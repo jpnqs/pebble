@@ -23,7 +23,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { projectColor, useTaskActions, type TaskListCtx, type TaskView } from "@/features/tasks";
 import { cn } from "@/lib/utils";
@@ -94,6 +94,8 @@ export function WeekDnd({ ctx, children }: { ctx: TaskListCtx; children: React.R
   const [dropAnimation, setDropAnimation] = useState<DropAnimation>(returnAnimation);
   const keyGuard = useRef<(() => void) | null>(null);
 
+  // Stable id, so dnd-kit's generated aria ids match between server and client.
+  const dndId = useId();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 280, tolerance: 8 } }),
@@ -143,6 +145,7 @@ export function WeekDnd({ ctx, children }: { ctx: TaskListCtx; children: React.R
 
   return (
     <DndContext
+      id={dndId}
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={onDragStart}
