@@ -1,13 +1,15 @@
 // Creates (or resets) a demo account with realistic data, for trying the app and polishing the UI.
-// Usage: npm run db:seed-demo   (credentials are noted in .env.example)
-// Only ever touches the demo user; deleting it cascades to all of its data.
+// Usage: npm run db:seed-demo              demo account with sample data
+//        npm run db:seed-demo -- --empty   a fresh account with no data (to see empty states)
+// Credentials are noted in .env.example. Only ever touches these two users; deleting one cascades to its data.
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { generateNKeysBetween } from "fractional-indexing";
 import pg from "pg";
 
-const EMAIL = "demo@taskify.test";
-const PASSWORD = "demo-pass-2026";
+const EMPTY = process.argv.includes("--empty");
+const EMAIL = EMPTY ? "empty@taskify.test" : "demo@taskify.test";
+const PASSWORD = EMPTY ? "empty-pass-2026" : "demo-pass-2026";
 const TZ = "Europe/Berlin";
 
 const url = process.env.DATABASE_URL;
@@ -35,12 +37,17 @@ try {
   await q("delete from users where email = $1", [EMAIL]);
 
   const userId = randomUUID().replaceAll("-", "");
-  await q("insert into users (id, name, email, email_verified) values ($1, $2, $3, true)", [userId, "Demo Architect", EMAIL]);
+  await q("insert into users (id, name, email, email_verified) values ($1, $2, $3, true)", [userId, EMPTY ? "New Person" : "Demo Architect", EMAIL]);
   await q(
     "insert into accounts (id, account_id, provider_id, user_id, password) values ($1, $2, 'credential', $2, $3)",
     [randomUUID(), userId, await hashPassword(PASSWORD)],
   );
   await q("insert into user_settings (user_id, timezone) values ($1, $2) on conflict do nothing", [userId, TZ]);
+  if (EMPTY) {
+    await q("commit");
+    console.log(`Empty account ready: ${EMAIL} (password in .env.example).`);
+    process.exit(0);
+  }
 
   // ── Projects ──────────────────────────────────────────────────────────────
   const projectDefs = [
