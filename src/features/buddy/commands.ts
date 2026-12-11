@@ -23,7 +23,7 @@ export function useBuddyCommands(): PaletteCommand[] {
             label: t(`commands.${side}`),
             icon: side === "left" ? ArrowLeftToLine : ArrowRightToLine,
             keywords,
-            run: () => setBuddySpot({ side, y: spot?.y ?? 0.7 }),
+            run: () => setBuddySpot({ side, at: spot && (spot.side === "left" || spot.side === "right") ? spot.at : 0.7 }),
           })),
         ...(spot
           ? [{ id: "buddy-home", group: "preferences" as const, label: t("commands.home"), icon: Undo2, keywords, run: () => setBuddySpot(null) }]

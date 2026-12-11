@@ -4,8 +4,7 @@ import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
@@ -139,7 +138,9 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const [pets, setPets] = useState(0);
   const [hover, setHover] = useState(false);
 
-  // Dragging: drop it anywhere and it springs to the nearer side, remembered per device.
+  // Dragging: it stays where it's dropped and glides the short way to the nearest edge (left,
+  // right, top or bottom), remembered per device. Once dragged, x/y alone position it (anchored
+  // at 0,0), so a drop never changes the anchor and never jumps.
   const draggable = placement === "shell";
   const spot = useBuddySpot();
   const viewport = useViewport();
@@ -150,6 +151,40 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const y = useMotionValue(0);
   const [dragging, setDragging] = useState(false);
   const justDragged = useRef(false);
+  /** Where it was let go (top-left, px), when the drop moved it from its corner. */
+  const droppedAt = useRef<{ left: number; top: number } | null>(null);
+  const shown = useRef(false);
+
+  // Follow the spot: jump there on first show, glide on drops, palette moves and resizes.
+  useLayoutEffect(() => {
+    if (!placed) {
+      shown.current = false;
+      return;
+    }
+    // jump(), not set(): set() would count the switch as speed, and the spring would overshoot.
+    if (droppedAt.current) {
+      x.jump(droppedAt.current.left);
+      y.jump(droppedAt.current.top);
+      droppedAt.current = null;
+    } else if (!shown.current) {
+      x.jump(placed.left);
+      y.jump(placed.top);
+      shown.current = true;
+      return;
+    } else {
+      // Settle from a standstill, whatever speed the drag ended with.
+      x.jump(x.get());
+      y.jump(y.get());
+    }
+    shown.current = true;
+    const spring = reduced ? { duration: 0 } : { type: "spring" as const, stiffness: 380, damping: 32 };
+    const ax = animate(x, placed.left, spring);
+    const ay = animate(y, placed.top, spring);
+    return () => {
+      ax.stop();
+      ay.stop();
+    };
+  }, [placed?.left, placed?.top, reduced, x, y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function onDragEnd() {
     const el = wrapper.current;
@@ -159,14 +194,11 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     if (!el) return;
     const box = el.getBoundingClientRect();
     const next = spotFromDrop(box, viewport, size, insets);
-    const target = spotPosition(next, viewport, size, insets);
-    // Move the anchor to the new spot, offset by where it was dropped, then spring the rest.
-    flushSync(() => setBuddySpot(next));
-    x.set(box.left + (box.width - size) / 2 - target.left);
-    y.set(box.top + (box.height - size) / 2 - target.top);
-    const spring = reduced ? { duration: 0 } : { type: "spring" as const, stiffness: 420, damping: 30 };
-    void animate(x, 0, spring);
-    void animate(y, 0, spring);
+    if (!placed) {
+      // Leaving the corner: start from exactly where it was let go, in the 0,0-anchored frame.
+      droppedAt.current = { left: box.left + (box.width - size) / 2, top: box.top + (box.height - size) / 2 };
+    }
+    setBuddySpot(next);
   }
 
   const mood: Mood = moodOf({ thinking: signals.thinking, listening: signals.listening, focus, idleMs, hour });
@@ -210,7 +242,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
       }}
       onDragEnd={onDragEnd}
       whileDrag={{ scale: 1.08 }}
-      style={placed ? { x, y, left: placed.left, top: placed.top, width: size, height: size } : { x, y }}
+      style={placed ? { x, y, left: 0, top: 0, width: size, height: size } : { x, y }}
       className={cn(
         "fixed",
         draggable && "cursor-grab touch-none active:cursor-grabbing",
@@ -243,9 +275,9 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
               "pointer-events-none absolute z-10 rounded-2xl border border-border/70 bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground shadow-md",
               placed
                 ? [
-                    // Dragged to a side: above it, opening inwards (below it when it's near the top).
+                    // Dragged to an edge: above it, opening towards the middle (below it when it's near the top).
                     placed.top < 72 ? "top-[95%]" : "bottom-[90%]",
-                    spot?.side === "left" ? "left-[55%] origin-bottom-left" : "right-[55%] origin-bottom-right",
+                    placed.left + size / 2 < viewport.width / 2 ? "left-[55%] origin-bottom-left" : "right-[55%] origin-bottom-right",
                   ]
                 : placement === "shell"
                 ? [
