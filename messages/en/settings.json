@@ -47,7 +47,7 @@
   },
   "ai": {
     "title": "AI assistant",
-    "description": "Bring your own Anthropic API key and Claude helps out in quick add and meetings. The key is stored encrypted and only used for your own requests, which your Anthropic account pays for.",
+    "description": "Bring your own Anthropic API key and Claude helps out in quick add, meetings, tasks and projects. The key is stored encrypted and only used for your own requests, which your Anthropic account pays for.",
     "key": "Anthropic API key",
     "keyHint": "Create one in the Claude Console.",
     "keyLink": "Open the Claude Console",
@@ -68,6 +68,10 @@
     "quickAddModel": "Model for quick add",
     "meetingsModel": "Model for meetings",
     "meetingsModelHint": "Used for summaries and action items.",
+    "tasksModel": "Model for task helpers",
+    "tasksModelHint": "Sorting the inbox, suggesting steps, drafting nudges. Haiku is plenty.",
+    "projectsModel": "Model for projects",
+    "projectsModelHint": "Summaries and decisions from project notes.",
     "needsKey": "Add a key first."
   },
   "keyboard": {

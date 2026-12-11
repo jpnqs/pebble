@@ -149,6 +149,24 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
           onChange={(meetingsModel) => save({ meetingsModel })}
         />
       </Row>
+
+      <Row label={t("tasksModel")} htmlFor="ai-tasks-model" hint={t("tasksModelHint")}>
+        <ModelSelect
+          id="ai-tasks-model"
+          value={settings.tasksModel}
+          disabled={!settings.hasKey}
+          onChange={(tasksModel) => save({ tasksModel })}
+        />
+      </Row>
+
+      <Row label={t("projectsModel")} htmlFor="ai-projects-model" hint={t("projectsModelHint")}>
+        <ModelSelect
+          id="ai-projects-model"
+          value={settings.projectsModel}
+          disabled={!settings.hasKey}
+          onChange={(projectsModel) => save({ projectsModel })}
+        />
+      </Row>
     </Section>
   );
 }

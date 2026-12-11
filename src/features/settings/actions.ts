@@ -108,7 +108,13 @@ export async function removeAiKey(): Promise<ActionResult> {
 
 const aiModel = z.enum(AI_MODELS);
 const aiPatch = z
-  .object({ quickAddEnabled: z.boolean(), quickAddModel: aiModel, meetingsModel: aiModel })
+  .object({
+    quickAddEnabled: z.boolean(),
+    quickAddModel: aiModel,
+    meetingsModel: aiModel,
+    tasksModel: aiModel,
+    projectsModel: aiModel,
+  })
   .partial()
   .strict();
 
