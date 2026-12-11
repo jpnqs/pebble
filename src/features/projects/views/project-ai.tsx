@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { createDecision, deleteDecision, setProjectSummary, summarizeProject } from "../actions";
 import { Markdown } from "../components/markdown";
 import type { DecisionSuggestion } from "../lib/ai";
+import { buddy } from "@/features/buddy/store";
 
 /**
  * "Summarize" for project notes: one request gives a saved summary plus decisions you can log.
@@ -48,7 +49,7 @@ export function ProjectAi({
   async function summarize() {
     if (!notes.trim()) return void toast(t("needNotes"));
     setBusy(true);
-    const res = await summarizeProject(projectId, notes).catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(summarizeProject(projectId, notes)).catch(() => ({ ok: false as const, error: "failed" as const }));
     setBusy(false);
     if (!res.ok) return aiError(res.error);
     setSummary(res.data.summary);

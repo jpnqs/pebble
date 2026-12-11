@@ -16,6 +16,7 @@ import type { RunnerData } from "../queries";
 import { RunnerContext, type RunnerApi, type StepCommit, type StepKeyHandler } from "./context";
 import { StepView } from "./step-view";
 import { KeyCap } from "./ui";
+import { buddy } from "@/features/buddy/store";
 
 const everything = () => true;
 
@@ -139,6 +140,7 @@ export function RoutineRunner({ data, returnTo }: { data: RunnerData; returnTo: 
   useEffect(() => {
     if (!isDone || completed.current) return;
     completed.current = true;
+    buddy.celebrate(true);
     void (async () => {
       const id = await getRunId();
       if (!id) return;

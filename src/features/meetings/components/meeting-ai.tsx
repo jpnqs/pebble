@@ -18,6 +18,7 @@ import { setMeetingSummary, suggestActionItems, summarizeMeeting } from "../acti
 import { notesFingerprint, type ActionItemSuggestion } from "../lib/ai";
 import { setMeetingAiActions } from "../lib/ai-store";
 import { MARKDOWN } from "./notes-editor";
+import { buddy } from "@/features/buddy/store";
 
 type Busy = "summary" | "actions" | null;
 
@@ -73,7 +74,7 @@ export function MeetingAi({
   async function summarize() {
     if (busy || !hasNotes()) return;
     setBusy("summary");
-    const res = await summarizeMeeting(meetingId, getNotes(), { decisions: t("decisions"), open: t("openQuestions") }).catch(
+    const res = await buddy.think(summarizeMeeting(meetingId, getNotes(), { decisions: t("decisions"), open: t("openQuestions") })).catch(
       () => ({ ok: false as const, error: "failed" as const }),
     );
     setBusy(null);
@@ -85,7 +86,7 @@ export function MeetingAi({
   async function findActionItems() {
     if (busy || !hasNotes()) return;
     setBusy("actions");
-    const res = await suggestActionItems(meetingId, getNotes()).catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(suggestActionItems(meetingId, getNotes())).catch(() => ({ ok: false as const, error: "failed" as const }));
     setBusy(null);
     if (!res.ok) return showError(res.error);
     if (res.data.length === 0) {

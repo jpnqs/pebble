@@ -9,6 +9,7 @@ import { useAiErrorToast } from "@/components/ai/use-ai-error";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { draftNudge } from "@/features/tasks/ai-actions";
+import { buddy } from "@/features/buddy/store";
 
 // Drafts stay for the session, so reopening the popover costs nothing.
 const drafts = new Map<string, string>();
@@ -35,7 +36,7 @@ export function NudgeDraft({
 
   async function write() {
     setBusy(true);
-    const res = await draftNudge(taskId, personId, daysWaiting).catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(draftNudge(taskId, personId, daysWaiting)).catch(() => ({ ok: false as const, error: "failed" as const }));
     setBusy(false);
     if (!res.ok) {
       if (!drafts.has(key)) setOpen(false);

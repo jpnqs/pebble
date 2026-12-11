@@ -14,6 +14,7 @@ import { AiReview } from "@/features/quick-add/ai-review";
 import { useQuickAddLabels } from "@/features/quick-add/labels";
 import { deleteTask } from "@/server/tasks/actions";
 import { useRunner } from "../context";
+import { buddy } from "@/features/buddy/store";
 
 /**
  * Evening recap: talk (or type) through your day; Claude turns what's still open into tasks for
@@ -32,7 +33,7 @@ export function EveningRecap({ onAdded }: { onAdded: (titles: string[]) => void 
   async function plan() {
     if (!text.trim()) return;
     setBusy(true);
-    const res = await interpretQuickAdd(text, "evening").catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(interpretQuickAdd(text, "evening")).catch(() => ({ ok: false as const, error: "failed" as const }));
     setBusy(false);
     if (!res.ok) {
       if (res.error === "empty") return void toast(t("nothing"));

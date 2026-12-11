@@ -22,6 +22,7 @@ import {
 import { draftTask, placementOf, TEMP_PREFIX, type TaskListCtx, type TaskView } from "./lib/model";
 import { optimistic } from "./lib/optimistic-store";
 import { UndoStack } from "./lib/undo-stack";
+import { buddy } from "@/features/buddy/store";
 
 /** Session-wide undo stack (Ctrl/⌘ Z pops it, toasts take their own entry). */
 const undoStack = new UndoStack();
@@ -111,6 +112,7 @@ export function useTaskActions(ctx: TaskListCtx) {
     async function setStatus(task: TaskView, status: "open" | "done", withUndo: boolean) {
       const prev = { status: task.status, completedAt: task.completedAt };
       const settle = optimistic.patch(task.id, { status, completedAt: status === "done" ? new Date() : null });
+      if (status === "done" && withUndo) buddy.celebrate();
       const id = await optimistic.resolveId(task.id);
       const res = id ? await setTaskStatus(id, status) : ({ ok: false, error: "missing" } as const);
       if (failed(res) || !res.ok) return settle(prev);

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { suggestSteps } from "../ai-actions";
 import { TaskCheckbox } from "../components/task-checkbox";
 import { optimistic } from "../lib/optimistic-store";
+import { buddy } from "@/features/buddy/store";
 
 let tempSeq = 0;
 /** Placeholder id for a subtask the server hasn't confirmed yet. */
@@ -33,7 +34,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
 
   async function suggest() {
     setThinking(true);
-    const res = await suggestSteps(parentId).catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(suggestSteps(parentId)).catch(() => ({ ok: false as const, error: "failed" as const }));
     setThinking(false);
     if (!res.ok) return aiError(res.error);
     setIdeas(res.data);

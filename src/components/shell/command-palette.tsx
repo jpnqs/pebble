@@ -16,6 +16,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { useBuddyCommands } from "@/features/buddy/commands";
 import { useMeetingsCommands } from "@/features/meetings/commands";
 import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
@@ -144,6 +145,7 @@ export function CommandPalette() {
     ...useMeetingsCommands(),
     ...useRoutinesCommands(),
     ...useSettingsCommands(),
+    ...useBuddyCommands(),
   ];
 
   const headings: Record<Group, string> = {

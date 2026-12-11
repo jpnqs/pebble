@@ -12,6 +12,7 @@ import {
   VOICE_LANGS,
   type SpeechError,
 } from "@/lib/speech/use-speech-to-text";
+import { buddy } from "@/features/buddy/store";
 
 const ERROR_KEY = {
   "not-allowed": "errorNotAllowed",
@@ -51,6 +52,8 @@ export function MicButton({
   const t = useTranslations("shell.voice");
   const speech = useSpeechToText({ onFinal, onEnd, continuous, silenceMs });
   const { supported, listening, interim, error, start, toggle, lang } = speech;
+  // The buddy talks along while the mic listens.
+  useEffect(() => (listening ? buddy.listen() : undefined), [listening]);
 
   useEffect(() => {
     onInterim?.(interim);

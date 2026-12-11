@@ -28,6 +28,7 @@ import { PreviewChips } from "./preview-chips";
 import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type QuickAddDefaults } from "./store";
 import { AddedToast, placeHref } from "./added-toast";
 import { spokenToQuickAdd } from "./voice";
+import { buddy } from "@/features/buddy/store";
 
 // Last known options, so reopening is instant; refreshed in the background on every open.
 let cachedOptions: QuickAddOptionsData | null = null;
@@ -293,7 +294,7 @@ function QuickAddForm({
     if (!source.trim() || aiView.status === "thinking") return;
     const run = ++aiRun.current;
     setAi({ status: "thinking", text: source });
-    const res = await interpretQuickAdd(source).catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(interpretQuickAdd(source)).catch(() => ({ ok: false as const, error: "failed" as const }));
     if (run !== aiRun.current) return;
     if (!res.ok) {
       setAi({ status: "idle" });

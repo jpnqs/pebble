@@ -18,6 +18,7 @@ import { triageInbox } from "../ai-actions";
 import type { TriageSuggestion } from "../lib/ai";
 import type { TaskListCtx, TaskView } from "../lib/model";
 import { optimistic } from "../lib/optimistic-store";
+import { buddy } from "@/features/buddy/store";
 
 type State = { status: "idle" } | { status: "thinking" } | { status: "review"; items: TriageSuggestion[] };
 
@@ -36,7 +37,7 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
 
   async function sort() {
     setState({ status: "thinking" });
-    const res = await triageInbox().catch(() => ({ ok: false as const, error: "failed" as const }));
+    const res = await buddy.think(triageInbox()).catch(() => ({ ok: false as const, error: "failed" as const }));
     if (!res.ok) {
       setState({ status: "idle" });
       return aiError(res.error);
@@ -88,6 +89,8 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
     setApplying(false);
     setState({ status: "idle" });
     if (done.length === 0) return;
+    // Everything sorted: inbox zero deserves a bigger cheer.
+    buddy.celebrate(done.length === tasks.length);
     toast(t("applied", { count: done.length }), {
       duration: 6000,
       action: { label: t("undo"), onClick: () => void undo(done) },
