@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, CornerDownLeft, Folder, User } from "lucide-react";
+import { Check, ChevronDown, CornerDownLeft, Folder, Sparkles, User } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,10 +10,14 @@ import { Shortcut } from "@/components/shortcut";
 import { MicButton } from "@/components/mic-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import type { AiErrorCode } from "@/lib/ai/models";
 import { todayIn } from "@/lib/dates";
+import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import { createTask, deleteTask, setFocus } from "@/server/tasks/actions";
-import { listQuickAddOptions, type QuickAddOption, type QuickAddOptionsData } from "./actions";
+import { interpretQuickAdd, listQuickAddOptions, type QuickAddOption, type QuickAddOptionsData } from "./actions";
+import type { AiDraft } from "./ai-draft";
+import { AiReview, AiThinking, withViewDefaults } from "./ai-review";
 import { applySuggestion, filterOptions, findTrigger, type Trigger } from "./autocomplete";
 import { buildCreateInput } from "./build-input";
 import { CheatSheet } from "./cheat-sheet";
@@ -45,6 +49,31 @@ function useOptions(open: boolean) {
   }, [open]);
   return options;
 }
+
+const AI_PREF_KEY = "taskify:quick-add-ai";
+
+/** Per-device choice to let Claude interpret quick add (on by default once a key is saved). */
+function useAiPreference() {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(AI_PREF_KEY) !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const set = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(AI_PREF_KEY, next ? "on" : "off");
+    } catch {}
+  };
+  return [on, set] as const;
+}
+
+type AiState =
+  | { status: "idle" }
+  | { status: "thinking"; text: string }
+  | { status: "review"; text: string; drafts: AiDraft[] };
 
 /** Mounted once in the app shell: renders the quick-add dialog. Owned by quick-add. */
 export function QuickAddHost() {
@@ -98,6 +127,7 @@ function QuickAddForm({
   options: QuickAddOptionsData | null;
 }) {
   const t = useTranslations("quickAdd");
+  const tAi = useTranslations("ai");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [text, setText] = useState(prefill);
@@ -121,6 +151,14 @@ function QuickAddForm({
   const labels = useQuickAddLabels(today);
 
   const parsed = useMemo(() => parseQuickAdd(text, { today, weekStartsOn }), [text, today, weekStartsOn]);
+
+  // ── AI (the user's own Anthropic key) ──
+  const [aiPref, setAiPref] = useAiPreference();
+  const aiMode = Boolean(options?.ai) && aiPref;
+  const [ai, setAi] = useState<AiState>({ status: "idle" });
+  // A result belongs to the text it was made from; editing the text drops it.
+  const aiView: AiState = ai.status !== "idle" && ai.text !== text ? { status: "idle" } : ai;
+  const aiRun = useRef(0);
   const built = useMemo(() => buildCreateInput(parsed, defaults, options?.projects), [parsed, defaults, options]);
 
   // Autocomplete for the #/@ word under the caret.
@@ -191,11 +229,15 @@ function QuickAddForm({
       const f = await setFocus(res.data.id, true);
       focusLimited = !f.ok && f.error === "focus_limit";
     }
-    const id = res.data.id;
+    announce(res.data.id, task.placement, focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place }));
+  }
+
+  /** "Added to Today · Undo · Open" toast for one new task. */
+  function announce(id: string, placement: Placement, message: string) {
     toast.custom(
       (toastId) => (
         <AddedToast
-          message={focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place })}
+          message={message}
           undoLabel={t("toast.undo")}
           openLabel={t("toast.open")}
           onUndo={async () => {
@@ -206,7 +248,7 @@ function QuickAddForm({
           }}
           onOpen={() => {
             toast.dismiss(toastId);
-            router.push(`${placeHref(task.placement)}?task=${id}`);
+            router.push(`${placeHref(placement)}?task=${id}`);
           }}
         />
       ),
@@ -214,8 +256,89 @@ function QuickAddForm({
     );
   }
 
+  function aiError(error: AiErrorCode) {
+    const fixInSettings = error === "no_key" || error === "disabled" || error === "invalid_key" || error === "model_unavailable";
+    toast.error(
+      tAi(`errors.${error}`),
+      fixInSettings
+        ? {
+            action: {
+              label: tAi("openSettings"),
+              onClick: () => {
+                closeQuickAdd();
+                router.push("/settings#ai");
+              },
+            },
+          }
+        : undefined,
+    );
+  }
+
+  /** Sends the note to Claude and shows the suggested tasks for review. Creates nothing yet. */
+  async function interpret() {
+    const source = textRef.current;
+    if (!source.trim() || aiView.status === "thinking") return;
+    const run = ++aiRun.current;
+    setAi({ status: "thinking", text: source });
+    const res = await interpretQuickAdd(source).catch(() => ({ ok: false as const, error: "failed" as const }));
+    if (run !== aiRun.current) return;
+    if (!res.ok) {
+      setAi({ status: "idle" });
+      aiError(res.error);
+      return;
+    }
+    setAi({ status: "review", text: source, drafts: res.data.map((d) => withViewDefaults(d, defaults)) });
+  }
+
+  async function addDrafts(stayOpen: boolean) {
+    if (aiView.status !== "review" || aiView.drafts.length === 0) return;
+    const { drafts, text: source } = aiView;
+    setAi({ status: "idle" });
+    if (stayOpen) {
+      setText("");
+      setCaret(0);
+      setAdded((n) => n + drafts.length);
+      inputRef.current?.focus();
+    } else {
+      closeQuickAdd();
+    }
+
+    const ids: string[] = [];
+    for (const draft of drafts) {
+      const res = await createTask(draft.input);
+      if (!res.ok) {
+        toast.error(t("toast.error"), {
+          description: res.error,
+          action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
+        });
+        break;
+      }
+      ids.push(res.data.id);
+    }
+    if (ids.length === 1) {
+      const draft = drafts[0]!;
+      const place =
+        draft.input.placement.kind === "anytime" && draft.projectName ? draft.projectName : labels.place(draft.input.placement);
+      announce(ids[0]!, draft.input.placement, t("toast.addedTo", { place }));
+    } else if (ids.length > 1) {
+      toast(t("ai.addedMany", { count: ids.length }), {
+        duration: 6000,
+        action: {
+          label: t("toast.undo"),
+          onClick: async () => {
+            const results = await Promise.all(ids.map((id) => deleteTask(id)));
+            if (results.every((r) => r.ok)) toast(t("toast.undone"));
+            else toast.error(t("toast.error"));
+          },
+        },
+      });
+    }
+  }
+
+  const interpretRef = useRef(interpret);
   useEffect(() => {
     submitRef.current = submit;
+    interpretRef.current = interpret;
   });
 
   function appendSpoken(phrase: string) {
@@ -231,7 +354,10 @@ function QuickAddForm({
     if (!autoSubmitRef.current) return;
     autoSubmitRef.current = false;
     // Let the last phrase render (and parse) before adding.
-    if (textRef.current.trim()) setTimeout(() => void submitRef.current(keepOpen), 450);
+    // With Claude on, show its suggestions instead of adding right away.
+    if (textRef.current.trim()) {
+      setTimeout(() => void (aiMode ? interpretRef.current() : submitRef.current(keepOpen)), 450);
+    }
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -259,9 +385,24 @@ function QuickAddForm({
         return;
       }
     }
+    if (options?.ai && e.key === "i" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      setAiPref(!aiPref);
+      return;
+    }
+    if (e.key === "Escape" && aiView.status !== "idle") {
+      // Back to editing instead of closing the dialog.
+      e.preventDefault();
+      e.stopPropagation();
+      aiRun.current++;
+      setAi({ status: "idle" });
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
-      void submit(e.shiftKey || keepOpen);
+      if (aiView.status === "review") void addDrafts(e.shiftKey || keepOpen);
+      else if (aiMode && !(e.ctrlKey || e.metaKey)) void interpret();
+      else void submit(e.shiftKey || keepOpen);
     }
   }
 
@@ -271,8 +412,8 @@ function QuickAddForm({
         <HighlightInput
           inputRef={inputRef}
           value={text}
-          tokens={parsed.tokens}
-          placeholder={keepOpen ? t("placeholderKeepOpen") : t("placeholder")}
+          tokens={aiMode ? [] : parsed.tokens}
+          placeholder={aiMode ? t("ai.placeholder") : keepOpen ? t("placeholderKeepOpen") : t("placeholder")}
           aria-label={t("title")}
           aria-autocomplete="list"
           aria-expanded={showSuggestions}
@@ -305,13 +446,36 @@ function QuickAddForm({
             </motion.span>
           )}
         </AnimatePresence>
+        {options?.ai && (
+          <button
+            type="button"
+            onClick={() => {
+              setAiPref(!aiPref);
+              inputRef.current?.focus();
+            }}
+            aria-pressed={aiPref}
+            aria-label={t("ai.toggle")}
+            title={aiPref ? t("ai.toggleOn") : t("ai.toggleOff")}
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+              aiPref ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Sparkles className="size-4" />
+          </button>
+        )}
         <MicButton onFinal={appendSpoken} onInterim={setInterim} onEnd={onSpeechEnd} autoStart={voice} />
         <Button
           size="sm"
           className="shrink-0 rounded-lg sm:hidden"
-          disabled={!parsed.title}
-          onClick={() => void submit(keepOpen)}
+          disabled={aiView.status === "thinking" || (aiView.status !== "review" && !(aiMode ? text.trim() : parsed.title))}
+          onClick={() => {
+            if (aiView.status === "review") void addDrafts(keepOpen);
+            else if (aiMode) void interpret();
+            else void submit(keepOpen);
+          }}
         >
+          {aiMode && aiView.status !== "review" ? <Sparkles /> : null}
           {t("add")}
         </Button>
       </div>
@@ -367,7 +531,20 @@ function QuickAddForm({
         </ul>
       )}
 
-      <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} />
+      {aiView.status === "thinking" ? (
+        <AiThinking />
+      ) : aiView.status === "review" ? (
+        <AiReview
+          drafts={aiView.drafts}
+          labels={labels}
+          onRemove={(index) => {
+            setAi({ ...aiView, drafts: aiView.drafts.filter((_, i) => i !== index) });
+            inputRef.current?.focus();
+          }}
+        />
+      ) : (
+        !aiMode && <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} />
+      )}
 
       <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
         <button
@@ -377,21 +554,47 @@ function QuickAddForm({
           aria-expanded={cheatOpen}
         >
           <ChevronDown className={cn("size-3 shrink-0 transition-transform", cheatOpen && "rotate-180")} />
-          <span className="truncate">{cheatOpen ? t("hideSyntax") : keepOpen ? t("capturing") : t("hint")}</span>
+          <span className="truncate">
+            {cheatOpen ? t("hideSyntax") : aiMode ? t("ai.hint") : keepOpen ? t("capturing") : t("hint")}
+          </span>
         </button>
-        <span className="ml-auto hidden shrink-0 items-center gap-3 sm:flex">
-          <span className="flex items-center gap-1">
-            <Shortcut keys="enter" /> {keepOpen ? t("keys.addKeepOpen") : t("keys.add")}
+        {aiMode ? (
+          <span className="ml-auto hidden shrink-0 items-center gap-3 sm:flex">
+            {aiView.status === "review" ? (
+              <>
+                <span className="flex items-center gap-1">
+                  <Shortcut keys="enter" /> {t("ai.keys.addAll", { count: aiView.drafts.length })}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Shortcut keys="escape" /> {t("ai.keys.edit")}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="flex items-center gap-1">
+                  <Shortcut keys="enter" /> {t("ai.keys.interpret")}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Shortcut keys="mod+enter" /> {t("ai.keys.addPlain")}
+                </span>
+              </>
+            )}
           </span>
-          {!keepOpen && (
+        ) : (
+          <span className="ml-auto hidden shrink-0 items-center gap-3 sm:flex">
             <span className="flex items-center gap-1">
-              <Shortcut keys="shift+enter" /> {t("keys.addKeepOpen")}
+              <Shortcut keys="enter" /> {keepOpen ? t("keys.addKeepOpen") : t("keys.add")}
             </span>
-          )}
-          <span className="flex items-center gap-1">
-            <Shortcut keys="escape" /> {t("keys.close")}
+            {!keepOpen && (
+              <span className="flex items-center gap-1">
+                <Shortcut keys="shift+enter" /> {t("keys.addKeepOpen")}
+              </span>
+            )}
+            <span className="flex items-center gap-1">
+              <Shortcut keys="escape" /> {t("keys.close")}
+            </span>
           </span>
-        </span>
+        )}
       </div>
       <AnimatePresence initial={false}>{cheatOpen && <CheatSheet />}</AnimatePresence>
     </div>
