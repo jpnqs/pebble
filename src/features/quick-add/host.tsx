@@ -356,7 +356,9 @@ function QuickAddForm({
   });
 
   function appendSpoken(phrase: string) {
-    const next = `${textRef.current.trimEnd()} ${spokenToQuickAdd(phrase)}`.trim();
+    // Claude reads plain speech best; the shorthand conversion is for the typed syntax.
+    const spoken = aiMode ? phrase.trim() : spokenToQuickAdd(phrase);
+    const next = `${textRef.current.trimEnd()} ${spoken}`.trim();
     textRef.current = next;
     setText(next);
     setCaret(next.length);
@@ -423,7 +425,9 @@ function QuickAddForm({
   }
 
   return (
-    <div className="flex flex-col">
+    // min-w-0: the dialog is a grid, and a long placeholder (AI mode) would otherwise widen this past the
+    // dialog's edge and clip the controls at the end of the line (the mic).
+    <div className="flex min-w-0 flex-col">
       {/* Desktop: controls sit at the end of the first line. Phones: they move to a roomy toolbar at the bottom. */}
       <div className="flex items-start gap-2 pr-2 max-sm:contents">
         <HighlightInput
