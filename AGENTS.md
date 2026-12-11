@@ -53,6 +53,8 @@ npm run dev                 # http://localhost:3000
 | `db:migrate:deploy` | Apply migrations without drizzle-kit (production / Railway) |
 
 - Emails (verification, password reset) are **printed to the dev server console** until a provider is added (`src/lib/email.ts`).
+- Email verification on sign-up is **off** for now (`REQUIRE_EMAIL_VERIFICATION`, default `false`): new accounts are
+  signed in right away. Set it to `true` once an email provider is configured.
 - A local test account is noted in `.env.example`.
 
 ## Deploy (Railway)
@@ -62,7 +64,8 @@ npm run dev                 # http://localhost:3000
   (Next reads `PORT`). Healthcheck: `/api/health` (checks the DB).
 - Service variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` (long random), `BETTER_AUTH_URL`
   (the public https URL of the service).
-- Before inviting others: configure an email provider in `src/lib/email.ts` (verification/reset links are only logged today).
+- Before inviting others: configure an email provider in `src/lib/email.ts` (reset links are only logged today), then
+  set `REQUIRE_EMAIL_VERIFICATION=true` to turn sign-up verification back on.
 - Users' Anthropic keys are encrypted with a key derived from `BETTER_AUTH_SECRET`: rotating it makes saved keys
   unreadable (users then re-enter them in Settings → AI assistant).
 

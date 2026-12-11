@@ -14,7 +14,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    // Off for now (no email provider yet): set REQUIRE_EMAIL_VERIFICATION=true to bring it back.
+    requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
     minPasswordLength: 10,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
@@ -26,8 +27,8 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
+    sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
+    sendOnSignIn: env.REQUIRE_EMAIL_VERIFICATION,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       await sendEmail({

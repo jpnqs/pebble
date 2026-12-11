@@ -19,14 +19,19 @@ export function SignUpForm() {
     const email = String(form.get("email"));
     setPending(true);
     setError(null);
-    const { error } = await signUp.email({
+    const { data, error } = await signUp.email({
       name: String(form.get("name")),
       email,
       password: String(form.get("password")),
       callbackURL: "/today",
     });
+    if (error) {
+      setPending(false);
+      return setError(error.message ?? t("genericError"));
+    }
+    // Without email verification the account is signed in right away; otherwise wait for the link.
+    if (data?.token) return window.location.assign("/today");
     setPending(false);
-    if (error) return setError(error.message ?? t("genericError"));
     setSentTo(email);
   }
 
