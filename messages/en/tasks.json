@@ -11,6 +11,8 @@
   },
   "meta": {
     "week": "Week of {day}",
+    "thisWeek": "This week",
+    "nextWeek": "Next week",
     "due": "Due {day}",
     "waitingOn": "Waiting on {names}",
     "subtasks": "{done}/{total}",

@@ -3,7 +3,7 @@
 import { CalendarDays, Clock, Flag, Hourglass, ListChecks, Repeat, Timer, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";
-import { formatDay } from "@/lib/dates";
+import { addDaysISO, formatDay, weekStartOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { shortTime, splitMinutes, type TaskListCtx, type TaskView } from "../lib/model";
 import { describeRecurrence, recurrencePresetOf } from "../lib/occurrence";
@@ -85,6 +85,14 @@ export function TaskMeta({
   const waiting = people.filter((p) => p.role === "waiting_on");
   const related = people.filter((p) => p.role !== "waiting_on");
 
+  const thisWeek = weekStartOf(ctx.today, ctx.weekStartsOn);
+  const weekLabel = (week: string) =>
+    week === thisWeek
+      ? t("meta.thisWeek")
+      : week === addDaysISO(thisWeek, 7)
+        ? t("meta.nextWeek")
+        : t("meta.week", { day: dayLabel(week) });
+
   const chips = [
     showProject && task.project && (
       <Chip key="project" className="max-w-40">
@@ -101,7 +109,7 @@ export function TaskMeta({
     showDate && !task.scheduledDate && task.scheduledWeek && task.list === "active" && (
       <Chip key="week">
         <CalendarDays className="size-3" />
-        {t("meta.week", { day: dayLabel(task.scheduledWeek) })}
+        {weekLabel(task.scheduledWeek)}
       </Chip>
     ),
     time && (
