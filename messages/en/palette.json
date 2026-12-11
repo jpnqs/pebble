@@ -1,5 +1,5 @@
 {
-  "placeholder": "Type a command or search…",
+  "placeholder": "Search tasks, projects, people, or type a command…",
   "empty": "Nothing found.",
   "groupCreate": "Create",
   "groupActions": "Actions",
@@ -11,5 +11,13 @@
   "quickAdd": "Add a task",
   "focusModeOn": "Enter focus mode",
   "focusModeOff": "Leave focus mode",
-  "voiceAdd": "Add a task by voice"
+  "voiceAdd": "Add a task by voice",
+  "groupTasks": "Tasks",
+  "groupProjects": "Projects",
+  "groupPeople": "People",
+  "searching": "Searching…",
+  "projectStatus": {
+    "paused": "Paused",
+    "done": "Done"
+  }
 }
