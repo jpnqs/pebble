@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarCheck, NotebookPen, Plus } from "lucide-react";
+import { CalendarCheck, ListPlus, NotebookPen, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { useShell } from "@/components/shell/shell-context";
 import { formatDay } from "@/lib/dates";
+import { useMeetingAiActions } from "./lib/ai-store";
 import { useRecentMeetings } from "./lib/stores";
 import { useCreateMeeting } from "./use-create-meeting";
 
@@ -17,6 +18,7 @@ export function useMeetingsCommands(): PaletteCommand[] {
   const { paletteOpen } = useShell();
   const recent = useRecentMeetings(paletteOpen);
   const create = useCreateMeeting();
+  const ai = useMeetingAiActions();
 
   const todays = recent ? recent.meetings.filter((m) => m.date === recent.today) : [];
   const commands: PaletteCommand[] = [
@@ -30,6 +32,12 @@ export function useMeetingsCommands(): PaletteCommand[] {
       run: () => router.push(todays.length === 1 ? `/meetings/${todays[0]!.id}` : "/meetings"),
     },
   ];
+  if (ai) {
+    commands.push(
+      { id: "meetings-ai-summarize", group: "actions", label: t("aiSummarize"), icon: Sparkles, keywords: ["ai", "claude", "summary"], run: ai.summarize },
+      { id: "meetings-ai-actions", group: "actions", label: t("aiActionItems"), icon: ListPlus, keywords: ["ai", "claude", "todo", "tasks"], run: ai.findActionItems },
+    );
+  }
   for (const m of recent?.meetings ?? []) {
     const day = formatDay(m.date, recent!.today, { today: tDay("today"), tomorrow: tDay("tomorrow"), yesterday: tDay("yesterday") });
     commands.push({

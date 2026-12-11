@@ -25,7 +25,7 @@ export type MeetingSummary = {
   doneCount: number;
 };
 
-export type MeetingDetail = MeetingSummary & { notes: string };
+export type MeetingDetail = MeetingSummary & { notes: string; summary: string | null };
 
 export type PersonOption = { id: string; name: string; team: string | null };
 export type ProjectOption = { id: string; name: string; color: string };
@@ -37,6 +37,7 @@ async function summaries(ctx: Ctx, where: SQL | undefined, opts: { limit?: numbe
       title: meetings.title,
       date: meetings.date,
       notes: meetings.notes,
+      summary: meetings.summary,
       project: { id: projects.id, name: projects.name, color: projects.color },
     })
     .from(meetings)
@@ -72,6 +73,7 @@ async function summaries(ctx: Ctx, where: SQL | undefined, opts: { limit?: numbe
       title: r.title,
       date: r.date,
       notes: r.notes,
+      summary: r.summary,
       project: r.project?.id ? r.project : null,
       attendees: attendees.filter((a) => a.meetingId === r.id).map((a) => ({ id: a.id, name: a.name })),
       openCount: count?.open ?? 0,
@@ -80,7 +82,7 @@ async function summaries(ctx: Ctx, where: SQL | undefined, opts: { limit?: numbe
   });
 }
 
-const withoutNotes = ({ notes: _notes, ...rest }: MeetingDetail): MeetingSummary => rest;
+const withoutNotes = ({ notes: _notes, summary: _summary, ...rest }: MeetingDetail): MeetingSummary => rest;
 
 /** All meetings of the user, newest first (the list groups them). */
 export async function listMeetings(ctx: Ctx): Promise<MeetingSummary[]> {

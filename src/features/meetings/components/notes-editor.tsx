@@ -33,7 +33,16 @@ type SaveState = "saved" | "dirty" | "saving" | "error";
  * an edit/preview toggle, and line → task (Ctrl/⌘+Enter, a "→ task" button beside the current line
  * on desktop, a toolbar button on mobile).
  */
-export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; initialNotes: string }) {
+export function NotesEditor({
+  meetingId,
+  initialNotes,
+  onNotesChange,
+}: {
+  meetingId: string;
+  initialNotes: string;
+  /** Called with the latest text on every change (before it is saved). */
+  onNotesChange?: (notes: string) => void;
+}) {
   const t = useTranslations("meetings");
   const [value, setValue] = useState(initialNotes);
   // Existing notes open as readable text; a click anywhere in them switches to writing.
@@ -87,6 +96,11 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
+
+  // Let the page read the latest text (e.g. for AI), even before autosave.
+  useEffect(() => {
+    onNotesChange?.(value);
+  }, [value, onNotesChange]);
 
   function change(next: string) {
     valueRef.current = next;
@@ -363,7 +377,7 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
 }
 
 /** Calm markdown styles (no typography plugin installed). */
-const MARKDOWN = cn(
+export const MARKDOWN = cn(
   "text-[15px] leading-7 break-words",
   "[&_h1]:mt-6 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h1:first-child]:mt-0",
   "[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2:first-child]:mt-0",

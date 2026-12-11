@@ -10,9 +10,20 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
+import type { AiResult } from "@/lib/ai/models";
+import { askClaude } from "@/server/ai/claude";
+import { getAiConfig } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 import { createTask } from "@/server/tasks/actions";
 import { resolvePersonId } from "@/server/tasks/resolve";
+import {
+  actionItemsSchema,
+  MEETING_SYSTEM,
+  meetingPrompt,
+  summaryMarkdown,
+  summarySchema,
+  type ActionItemSuggestion,
+} from "./lib/ai";
 import { matchPerson } from "./lib/group";
 import { parseActionLine } from "./lib/lines";
 import {
@@ -314,4 +325,116 @@ export type RecentMeeting = { id: string; title: string; date: string };
 export async function loadRecentMeetings(): Promise<{ today: string; meetings: RecentMeeting[] }> {
   const ctx = await getUserContext();
   return { today: ctx.today, meetings: await getRecentMeetings(ctx) };
+}
+
+// ── AI (the user's own Anthropic key) ────────────────────────────────────────
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Everything Claude needs to know about a meeting. `notesNow` is the editor's latest text (may be unsaved). */
+async function meetingContext(meetingId: string, notesNow: string | undefined, withTasks: boolean) {
+  const ctx = await getUserContext();
+  const meeting = await ownedMeeting(ctx.userId, meetingId);
+  const [attendees, project, known, existing] = await Promise.all([
+    attendeesOf(meetingId),
+    meeting.projectId
+      ? db.query.projects.findFirst({ where: and(eq(projects.id, meeting.projectId), eq(projects.userId, ctx.userId)) })
+      : null,
+    db.select({ name: people.name }).from(people).where(eq(people.userId, ctx.userId)),
+    withTasks
+      ? db
+          .select({ title: tasks.title })
+          .from(tasks)
+          .where(and(eq(tasks.userId, ctx.userId), eq(tasks.meetingId, meetingId)))
+      : [],
+  ]);
+  const notes = (typeof notesNow === "string" ? notesNow : meeting.notes).slice(0, 200_000);
+  return {
+    ctx,
+    meeting,
+    ai: await getAiConfig(ctx.userId),
+    prompt: {
+      title: meeting.title,
+      date: meeting.date,
+      today: ctx.today,
+      project: project?.name ?? null,
+      attendees: attendees.map((a) => a.name),
+      people: known.map((p) => p.name),
+      notes,
+      ...(withTasks && { existingTasks: existing.map((t) => t.title) }),
+    },
+  };
+}
+
+/** Summarizes the notes with Claude and saves the summary on the meeting. */
+export async function summarizeMeeting(
+  meetingId: string,
+  notesNow?: string,
+  labels: { decisions: string; open: string } = { decisions: "Decisions", open: "Open questions" },
+): Promise<AiResult<{ summary: string }>> {
+  const { ctx, ai, prompt } = await meetingContext(meetingId, notesNow, false);
+  if (!ai.apiKey) return { ok: false, error: "no_key" };
+  if (!prompt.notes.trim()) return { ok: false, error: "empty" };
+  const result = await askClaude({
+    apiKey: ai.apiKey,
+    model: ai.meetingsModel,
+    effort: "medium",
+    system: MEETING_SYSTEM,
+    prompt: meetingPrompt("summary", prompt),
+    schema: summarySchema,
+  });
+  if (!result.ok) return result;
+  const summary = summaryMarkdown(result.data, {
+    decisions: labels.decisions.slice(0, 60),
+    open: labels.open.slice(0, 60),
+  }).slice(0, 20_000);
+  await db
+    .update(meetings)
+    .set({ summary })
+    .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
+  revalidatePath("/", "layout");
+  return { ok: true, data: { summary } };
+}
+
+/** Sets or clears the saved summary (used for "Remove" and its undo). */
+export async function setMeetingSummary(meetingId: string, summary: string | null): Promise<ActionResult> {
+  try {
+    const ctx = await getUserContext();
+    const value = summary === null ? null : z.string().max(20_000).parse(summary);
+    await ownedMeeting(ctx.userId, meetingId);
+    await db
+      .update(meetings)
+      .set({ summary: value })
+      .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
+    return ok(null);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Asks Claude for action items in the notes. Creates nothing; the user picks which to add. */
+export async function suggestActionItems(meetingId: string, notesNow?: string): Promise<AiResult<ActionItemSuggestion[]>> {
+  const { ai, prompt } = await meetingContext(meetingId, notesNow, true);
+  if (!ai.apiKey) return { ok: false, error: "no_key" };
+  if (!prompt.notes.trim()) return { ok: false, error: "empty" };
+  const result = await askClaude({
+    apiKey: ai.apiKey,
+    model: ai.meetingsModel,
+    effort: "medium",
+    system: MEETING_SYSTEM,
+    prompt: meetingPrompt("actions", prompt),
+    schema: actionItemsSchema,
+  });
+  if (!result.ok) return result;
+  const names = new Map([...prompt.attendees, ...prompt.people].map((n) => [n.toLowerCase(), n]));
+  const items = result.data.items
+    .filter((i) => i.title.trim())
+    .slice(0, 30)
+    .map((i) => ({
+      title: i.title.trim().slice(0, 500),
+      notes: i.notes?.trim().slice(0, 2000) || null,
+      owner: i.owner?.trim() ? (names.get(i.owner.trim().toLowerCase()) ?? i.owner.trim().slice(0, 120)) : null,
+      dueDate: i.dueDate && ISO_DAY.test(i.dueDate) && !Number.isNaN(Date.parse(i.dueDate)) ? i.dueDate : null,
+    }));
+  return { ok: true, data: items };
 }

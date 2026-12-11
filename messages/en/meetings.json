@@ -73,6 +73,33 @@
   "commands": {
     "new": "New meeting",
     "today": "Open today's meetings",
-    "open": "Open meeting: {title}"
+    "open": "Open meeting: {title}",
+    "aiSummarize": "Summarize this meeting with Claude",
+    "aiActionItems": "Find action items with Claude"
+  },
+  "ai": {
+    "label": "AI for this meeting",
+    "summarize": "Summarize",
+    "summarizing": "Summarizing…",
+    "findActionItems": "Find action items",
+    "finding": "Reading your notes…",
+    "needNotes": "Write a few notes first, then Claude can help.",
+    "summaryTitle": "Summary",
+    "decisions": "Decisions",
+    "openQuestions": "Open questions",
+    "refresh": "Refresh",
+    "remove": "Remove summary",
+    "summaryRemoved": "Summary removed",
+    "undo": "Undo",
+    "noneFound": "No new action items in these notes.",
+    "found": "{count, plural, one {Claude found # action item} other {Claude found # action items}}",
+    "mine": "For you",
+    "waitingOn": "Waiting on {name}",
+    "due": "Due {day}",
+    "nudge": "Nudge {day}",
+    "dismiss": "Dismiss",
+    "add": "{count, plural, =0 {Add tasks} one {Add # task} other {Add # tasks}}",
+    "added": "{count, plural, one {Added # action item} other {Added # action items}}",
+    "error": "Something went wrong. Try again."
   }
 }
