@@ -53,7 +53,7 @@
     "followUpTodayHint": "A gentle nudge is due for these.",
     "empty": "You're not waiting on anyone. Mark a task as “waiting on” someone from its details (A).",
     "count": "{count, plural, one {# item} other {# items}}",
-    "since": "{days, plural, =0 {today} one {# day} other {# days}}",
+    "since": "{days, plural, =0 {since today} one {# day} other {# days}}",
     "sinceTitle": "Waiting since {date}",
     "followUp": "Follow up {day}",
     "noFollowUp": "Set follow-up",
