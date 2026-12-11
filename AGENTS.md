@@ -63,6 +63,8 @@ npm run dev                 # http://localhost:3000
 - Service variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` (long random), `BETTER_AUTH_URL`
   (the public https URL of the service).
 - Before inviting others: configure an email provider in `src/lib/email.ts` (verification/reset links are only logged today).
+- Users' Anthropic keys are encrypted with a key derived from `BETTER_AUTH_SECRET`: rotating it makes saved keys
+  unreadable (users then re-enter them in Settings → AI assistant).
 
 ## Stack
 
@@ -83,6 +85,7 @@ src/
   features/<feature>/       feature modules (components, actions, queries, commands.ts)
   server/context.ts         getUserContext(): user, settings, today, weekStart (tz-aware)
   server/tasks/             task queries (listTasks, getTodayTasks, …) and actions (the only writer of tasks)
+  server/ai/                per-user AI config (config.ts) and the only Claude caller (claude.ts)
   lib/dates.ts              ISO-day helpers (todayIn, weekStartOf, dayBoundsIn, formatDay)
   lib/tasks/placement.ts    placement rules shared by server + optimistic client updates
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
@@ -121,6 +124,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
 - **Focus mode:** `components/shell/focus-mode.ts` sets `<html data-focus-mode>`; hide anything secondary with the
   `focus-mode:hidden` Tailwind variant (or `useFocusMode()` for logic). Toggle: `Z`, palette, Esc to leave.
+- **AI (bring your own key):** each user saves their own Anthropic key and a model per feature (Settings → AI assistant,
+  table `ai_settings`). Call Claude only through `askClaude()` in `server/ai/claude.ts` (structured output from a Zod
+  schema, typed error codes shown via messages `ai.errors`). Read the key with `getAiConfig(userId)`; it never goes to the
+  client or into a `"use server"` export's return value. AI suggests, the user confirms: nothing is created unreviewed.
+  Keep prompt/schema/mapping code pure next to the feature (`quick-add/ai-draft.ts`, `meetings/lib/ai.ts`) and test it.
 - **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
   unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
