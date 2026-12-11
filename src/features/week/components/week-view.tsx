@@ -168,8 +168,21 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
                 <TrayList weekStart={weekStart} isThisWeek={isThisWeek} tasks={byPlace.get("tray") ?? EMPTY} ctx={ctx} layout="columns" />
                 <div
                   className="grid items-stretch gap-2 transition-[grid-template-columns] duration-300"
-                  // Past days shrink so today and the days ahead get room for their titles.
-                  style={{ gridTemplateColumns: days.map((d) => (d.isPast ? "minmax(0,0.6fr)" : "minmax(0,1fr)")).join(" ") }}
+                  // Past days shrink (empty ones to just their label) so today and the days ahead
+                  // get room for their titles; today gets a little extra.
+                  style={{
+                    gridTemplateColumns: days
+                      .map((d) =>
+                        d.isPast
+                          ? (byPlace.get(d.date)?.length ?? 0) > 0
+                            ? "minmax(0,0.6fr)"
+                            : "minmax(3.75rem,0.3fr)"
+                          : d.isToday
+                            ? "minmax(0,1.25fr)"
+                            : "minmax(0,1fr)",
+                      )
+                      .join(" "),
+                  }}
                 >
                   {days.map((day) => (
                     <DayList
