@@ -5,25 +5,28 @@ import { cn } from "@/lib/utils";
 import type { Token } from "./parse";
 import { TOKEN_BG, TOKEN_RING } from "./token-styles";
 
-type Props = Omit<ComponentProps<"input">, "value" | "ref"> & {
+type Props = Omit<ComponentProps<"textarea">, "value" | "ref" | "rows"> & {
   value: string;
   tokens: Token[];
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**
- * Single-line input with live token highlighting. The overlay technique: a transparent-text copy of
- * the value sits behind a transparent input, with tokens wrapped in soft coloured marks. Both share
- * font metrics and padding; the overlay follows the input's horizontal scroll.
+ * Auto-growing, wrapping text field with live token highlighting. The overlay technique: a
+ * transparent-text copy of the value sits behind a transparent textarea, with tokens wrapped in soft
+ * coloured marks. Both share font metrics, padding and wrapping; the overlay follows the vertical
+ * scroll once the text is taller than the field's max height.
  */
-export function HighlightInput({ value, tokens, inputRef, className, onScroll, onSelect, ...props }: Props) {
-  const [scrollLeft, setScrollLeft] = useState(0);
+export function HighlightInput({ value, tokens, inputRef, className, onScroll, ...props }: Props) {
+  const [scrollTop, setScrollTop] = useState(0);
 
-  const sync = () => setScrollLeft(inputRef.current?.scrollLeft ?? 0);
-  // Caret moves (typing, arrows, autocomplete) can scroll the input without a scroll event.
+  // Grow with the text (up to the CSS max height), and keep the overlay aligned.
   useLayoutEffect(() => {
-    const id = requestAnimationFrame(() => setScrollLeft(inputRef.current?.scrollLeft ?? 0));
-    return () => cancelAnimationFrame(id);
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+    setScrollTop(el.scrollTop);
   }, [value, inputRef]);
 
   const segments: React.ReactNode[] = [];
@@ -32,39 +35,40 @@ export function HighlightInput({ value, tokens, inputRef, className, onScroll, o
     if (t.start < pos) continue;
     if (t.start > pos) segments.push(value.slice(pos, t.start));
     segments.push(
-      <mark key={t.start} className={cn("rounded-[4px] text-transparent ring-2", TOKEN_BG[t.kind], TOKEN_RING[t.kind])}>
+      <mark
+        key={t.start}
+        className={cn("rounded-[4px] text-transparent ring-2 [box-decoration-break:clone]", TOKEN_BG[t.kind], TOKEN_RING[t.kind])}
+      >
         {value.slice(t.start, t.end)}
       </mark>,
     );
     pos = t.end;
   }
-  segments.push(value.slice(pos));
+  // A trailing newline needs a character after it to take up its line in the overlay.
+  segments.push(value.slice(pos) + (value.endsWith("\n") ? " " : ""));
 
-  const shared = "px-4 py-3.5 text-base leading-6 font-normal tracking-normal";
+  const shared = "px-4 py-3.5 text-base leading-6 font-normal tracking-normal whitespace-pre-wrap break-words";
 
   return (
     <div className="relative min-w-0 flex-1">
-      <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-transparent", shared)}>
-        <div style={{ transform: `translateX(${-scrollLeft}px)` }}>{segments}</div>
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden text-transparent", shared)}>
+        <div style={{ transform: `translateY(${-scrollTop}px)` }}>{segments}</div>
       </div>
-      <input
+      <textarea
         ref={inputRef}
         value={value}
+        rows={1}
         spellCheck={false}
         autoComplete="off"
         className={cn(
-          "relative w-full bg-transparent text-foreground caret-primary outline-none placeholder:text-muted-foreground/70",
+          "relative block max-h-[min(40vh,15rem)] w-full resize-none overflow-y-auto bg-transparent text-foreground caret-primary outline-none [scrollbar-width:none] placeholder:text-muted-foreground/70",
           shared,
           className,
         )}
         {...props}
         onScroll={(e) => {
-          sync();
+          setScrollTop(e.currentTarget.scrollTop);
           onScroll?.(e);
-        }}
-        onSelect={(e) => {
-          sync();
-          onSelect?.(e);
         }}
       />
     </div>

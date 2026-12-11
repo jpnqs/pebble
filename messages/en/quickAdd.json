@@ -84,6 +84,7 @@
   },
   "ai": {
     "toggle": "Let Claude interpret",
+    "short": "Claude",
     "toggleOn": "Claude interprets what you type. Click to switch off.",
     "toggleOff": "Claude is off for quick add. Click to switch on.",
     "placeholder": "Just say it: who, what, when, blocked by whom…",
@@ -96,6 +97,7 @@
     "keys": {
       "interpret": "ask Claude",
       "addPlain": "add as typed",
+      "newLine": "new line",
       "addAll": "{count, plural, one {add it} other {add all}}",
       "edit": "edit"
     }

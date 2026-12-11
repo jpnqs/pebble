@@ -111,6 +111,11 @@ export function QuickAddHost() {
   );
 }
 
+/** Pasted or dictated line breaks become spaces outside AI mode. */
+function oneLine(value: string) {
+  return value.replace(/\s*\n\s*/g, " ");
+}
+
 type Suggestion = QuickAddOption & { kind: "project" | "person" };
 
 function QuickAddForm({
@@ -129,7 +134,7 @@ function QuickAddForm({
   const t = useTranslations("quickAdd");
   const tAi = useTranslations("ai");
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useState(prefill);
   const [caret, setCaret] = useState(prefill.length);
   const [active, setActive] = useState(0);
@@ -155,6 +160,11 @@ function QuickAddForm({
   // ── AI (the user's own Anthropic key) ──
   const [aiPref, setAiPref] = useAiPreference();
   const aiMode = Boolean(options?.ai) && aiPref;
+  /** Line breaks only mean something to Claude; plain quick add keeps one line (it still wraps). */
+  function toggleAi() {
+    if (aiPref && /\n/.test(text)) setText(oneLine(text));
+    setAiPref(!aiPref);
+  }
   const [ai, setAi] = useState<AiState>({ status: "idle" });
   // A result belongs to the text it was made from; editing the text drops it.
   const aiView: AiState = ai.status !== "idle" && ai.text !== text ? { status: "idle" } : ai;
@@ -360,7 +370,7 @@ function QuickAddForm({
     }
   }
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
     if (showSuggestions) {
       if (e.key === "ArrowDown" || (e.key === "n" && e.ctrlKey)) {
@@ -387,7 +397,7 @@ function QuickAddForm({
     }
     if (options?.ai && e.key === "i" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      setAiPref(!aiPref);
+      toggleAi();
       return;
     }
     if (e.key === "Escape" && aiView.status !== "idle") {
@@ -399,6 +409,8 @@ function QuickAddForm({
       return;
     }
     if (e.key === "Enter") {
+      // Writing a longer note for Claude: Shift+Enter starts a new line.
+      if (aiMode && aiView.status === "idle" && e.shiftKey && !(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       if (aiView.status === "review") void addDrafts(e.shiftKey || keepOpen);
       else if (aiMode && !(e.ctrlKey || e.metaKey)) void interpret();
@@ -408,7 +420,8 @@ function QuickAddForm({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-2 pr-2">
+      {/* Desktop: controls sit at the end of the first line. Phones: they move to a roomy toolbar at the bottom. */}
+      <div className="flex items-start gap-2 pr-2 max-sm:contents">
         <HighlightInput
           inputRef={inputRef}
           value={text}
@@ -423,7 +436,7 @@ function QuickAddForm({
           enterKeyHint="done"
           onChange={(e) => {
             autoSubmitRef.current = false;
-            setText(e.target.value);
+            setText(aiMode ? e.target.value : oneLine(e.target.value));
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setActive(0);
             setDismissedAt(null);
@@ -431,6 +444,7 @@ function QuickAddForm({
           onSelect={updateCaret}
           onKeyDown={onKeyDown}
         />
+        <div className="flex shrink-0 items-center gap-2 sm:h-13 max-sm:order-[90] max-sm:border-t max-sm:px-3 max-sm:py-2.5">
         <AnimatePresence>
           {added > 0 && (
             <motion.span
@@ -450,24 +464,27 @@ function QuickAddForm({
           <button
             type="button"
             onClick={() => {
-              setAiPref(!aiPref);
+              toggleAi();
               inputRef.current?.focus();
             }}
             aria-pressed={aiPref}
             aria-label={t("ai.toggle")}
             title={aiPref ? t("ai.toggleOn") : t("ai.toggleOff")}
             className={cn(
-              "grid size-8 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-              aiPref ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              "flex shrink-0 items-center justify-center gap-1.5 rounded-lg transition-[color,background-color,transform] outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:size-8",
+              "max-sm:h-11 max-sm:rounded-xl max-sm:px-3.5 max-sm:text-sm max-sm:font-medium max-sm:active:scale-95",
+              aiPref
+                ? "bg-primary/15 text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground max-sm:bg-muted/60",
             )}
           >
             <Sparkles className="size-4" />
+            <span className="sm:hidden">{t("ai.short")}</span>
           </button>
         )}
-        <MicButton onFinal={appendSpoken} onInterim={setInterim} onEnd={onSpeechEnd} autoStart={voice} />
+        <MicButton onFinal={appendSpoken} onInterim={setInterim} onEnd={onSpeechEnd} autoStart={voice} size="touch" />
         <Button
-          size="sm"
-          className="shrink-0 rounded-lg sm:hidden"
+          className="ml-auto h-11 shrink-0 rounded-xl px-5 text-base sm:hidden"
           disabled={aiView.status === "thinking" || (aiView.status !== "review" && !(aiMode ? text.trim() : parsed.title))}
           onClick={() => {
             if (aiView.status === "review") void addDrafts(keepOpen);
@@ -478,6 +495,7 @@ function QuickAddForm({
           {aiMode && aiView.status !== "review" ? <Sparkles /> : null}
           {t("add")}
         </Button>
+        </div>
       </div>
 
       <AnimatePresence initial={false}>
@@ -546,7 +564,7 @@ function QuickAddForm({
         !aiMode && <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} />
       )}
 
-      <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground max-sm:order-[95]">
         <button
           type="button"
           onClick={() => setCheatOpen((o) => !o)}
@@ -575,6 +593,9 @@ function QuickAddForm({
                   <Shortcut keys="enter" /> {t("ai.keys.interpret")}
                 </span>
                 <span className="flex items-center gap-1">
+                  <Shortcut keys="shift+enter" /> {t("ai.keys.newLine")}
+                </span>
+                <span className="flex items-center gap-1">
                   <Shortcut keys="mod+enter" /> {t("ai.keys.addPlain")}
                 </span>
               </>
@@ -596,7 +617,9 @@ function QuickAddForm({
           </span>
         )}
       </div>
-      <AnimatePresence initial={false}>{cheatOpen && <CheatSheet />}</AnimatePresence>
+      <div className="max-sm:order-[96]">
+        <AnimatePresence initial={false}>{cheatOpen && <CheatSheet />}</AnimatePresence>
+      </div>
     </div>
   );
 }
