@@ -18,6 +18,8 @@ export type BuddySceneProps = {
   pets: number;
   dark: boolean;
   reduced: boolean;
+  /** Pointer is over the buddy: it leans in and waves. */
+  hover: boolean;
 };
 
 type Pose = {
@@ -43,8 +45,8 @@ const POSES: Record<Mood, Pose> = {
 };
 
 const PALETTE = {
-  light: { body: "#9fcfa7", cheek: "#f4a7a3", ink: "#26332a", phones: "#5b8f68", cups: "#3f6b4b", sparkle: "#f3c969" },
-  dark: { body: "#86bf91", cheek: "#e8908c", ink: "#16201a", phones: "#d7efdb", cups: "#f2a6a1", sparkle: "#f3c969" },
+  light: { body: "#9fcfa7", outline: "#6f9f78", shadow: "#2c3a30", cheek: "#f4a7a3", ink: "#26332a", phones: "#5b8f68", cups: "#f2a6a1", sparkle: "#f0b84a" },
+  dark: { body: "#86bf91", outline: "#4d7a57", shadow: "#000000", cheek: "#e8908c", ink: "#16201a", phones: "#d7efdb", cups: "#f2a6a1", sparkle: "#f3c969" },
 };
 
 function useToonGradient() {
@@ -73,7 +75,7 @@ const CHEEK = { x: 0.55, y: -0.06 };
 const MOUTH = { y: -0.1 };
 const SPARKS = 10;
 
-function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
 
@@ -88,6 +90,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
   const armR = useRef<THREE.Group>(null);
   const dots = useRef<THREE.Mesh[]>([]);
   const sparks = useRef<THREE.Mesh[]>([]);
+  const shadow = useRef<THREE.Mesh>(null);
 
   const pose = useRef<Pose>({ ...POSES[mood] });
   const pointer = useRef({ x: 0, y: 0 });
@@ -95,11 +98,19 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
   const cheer = useRef({ at: -10, big: false });
   const pet = useRef(-10);
   const clock = useRef(0);
+  // Transitions: a stretch and yawn when waking up, a small "pop" on other mood changes.
+  const wake = useRef(-10);
+  const pop = useRef(-10);
+  const lastMood = useRef(mood);
+  // When the cursor rests, the buddy glances around on its own now and then.
+  const pointerMovedAt = useRef(0);
+  const glance = useRef({ next: 4, until: 0, dir: 1 });
 
   // Eyes follow the cursor anywhere on the page.
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       pointer.current = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -((e.clientY / window.innerHeight) * 2 - 1) };
+      pointerMovedAt.current = performance.now();
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => window.removeEventListener("pointermove", onMove);
@@ -117,7 +128,14 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
     invalidate();
   }, [pets]);
 
-  useEffect(() => invalidate(), [mood, focus, dark]);
+  useEffect(() => {
+    if (lastMood.current === mood) return;
+    if (lastMood.current === "sleeping") wake.current = clock.current;
+    else pop.current = clock.current;
+    lastMood.current = mood;
+  }, [mood]);
+
+  useEffect(() => invalidate(), [mood, focus, dark, hover]);
 
   useFrame((_, delta) => {
     const dt = reduced ? 0 : Math.min(delta, 0.05);
@@ -133,6 +151,10 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
     const cheering = !reduced && sinceCheer < (cheer.current.big ? 1.8 : 1.1);
     const sincePet = t - pet.current;
     const petting = !reduced && sincePet < 1.2;
+    const sinceWake = t - wake.current;
+    const waking = !reduced && sinceWake < 1.3;
+    const wakePhase = Math.min(1, sinceWake / 1.3);
+    const sincePop = t - pop.current;
 
     // Body: bob, breathe, squash on hops and pets.
     let y = Math.sin(t * p.bobSpeed * Math.PI) * p.bobAmp;
@@ -146,6 +168,21 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
       sy += hop * 0.08;
       sx -= hop * 0.05;
     }
+    if (waking) {
+      // Big stretch: tall and thin, then settle.
+      const stretch = Math.sin(wakePhase * Math.PI);
+      sy += stretch * 0.14;
+      sx -= stretch * 0.07;
+    }
+    if (!reduced && sincePop < 0.4) {
+      const squash = Math.sin((sincePop / 0.4) * Math.PI) * 0.06;
+      sx += squash;
+      sy -= squash;
+    }
+    if (hover && !reduced) {
+      sx *= 1.04;
+      sy *= 1.04;
+    }
     if (petting) {
       const squish = Math.sin(Math.min(1, sincePet / 0.5) * Math.PI) * Math.exp(-sincePet * 2);
       sy -= squish * 0.22;
@@ -155,6 +192,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
       body.current.position.y = y;
       body.current.scale.set(sx, sy, sx);
       body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5;
+    }
+    if (shadow.current) {
+      // The shadow stays on the ground and shrinks while the buddy is in the air.
+      const lift = Math.max(0, y);
+      shadow.current.scale.set(sx * (1 - lift * 0.7), 1, 1 - lift * 0.7);
+      (shadow.current.material as THREE.MeshBasicMaterial).opacity = (dark ? 0.4 : 0.16) * (1 - lift * 0.8);
     }
     if (root.current) {
       // Turn a little toward the cursor.
@@ -169,20 +212,28 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
     }
     const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
     const happy = petting || cheering;
-    const open = blinking ? 0.08 : p.eyeOpen;
+    const open = waking ? Math.min(p.eyeOpen, 0.1 + wakePhase * 1.2) : blinking ? 0.08 : p.eyeOpen;
     for (const eye of eyes.current) {
       if (!eye) continue;
       eye.visible = !happy;
       eye.scale.y = Math.max(0.05, open);
     }
     for (const arc of happyEyes.current) if (arc) arc.visible = happy;
-    const lx = THREE.MathUtils.clamp(p.lookX + pointer.current.x * 0.05, -0.07, 0.07);
+    // Glance left or right when the cursor has been still for a while.
+    const still = performance.now() - pointerMovedAt.current > 3000;
+    if (t > glance.current.next) {
+      glance.current = { next: t + 4 + Math.random() * 4, until: t + 0.9, dir: Math.random() < 0.5 ? -1 : 1 };
+    }
+    const glancing = still && !reduced && t < glance.current.until && (mood === "resting" || mood === "working");
+    const lookX = glancing ? glance.current.dir * 0.07 : p.lookX + pointer.current.x * 0.05;
+    const lx = THREE.MathUtils.clamp(lookX, -0.07, 0.07);
     const ly = THREE.MathUtils.clamp(p.lookY + pointer.current.y * 0.04, -0.06, 0.07);
     for (const pupil of pupils.current) if (pupil) pupil.position.set(lx, ly, EYE.r * 0.7 - 0.02);
 
     // Mouth: a smile, or an "o" that opens and closes while talking.
     const talking = p.mouthOpen > 0.6 ? 0.45 + Math.abs(Math.sin(t * 13)) * 0.55 : 1;
-    const o = happy ? 0 : p.mouthOpen * talking;
+    const yawn = waking && wakePhase < 0.7 ? Math.sin((wakePhase / 0.7) * Math.PI) : 0;
+    const o = happy ? 0 : Math.max(p.mouthOpen * talking, yawn);
     if (mouthOpen.current) {
       mouthOpen.current.visible = o > 0.08;
       mouthOpen.current.scale.set(0.8 + o * 0.3, Math.max(0.2, o), 1);
@@ -195,9 +246,10 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
     // Arms: typing while working, waving while talking, up when cheering.
     const typing = mood === "working" ? Math.sin(t * 14) * 0.35 : 0;
     const wave = mood === "talking" ? Math.sin(t * 6) * 0.45 : 0;
-    const up = cheering || petting ? 2.3 : 0;
+    const up = cheering || petting ? 2.3 : waking ? 2.4 * Math.sin(wakePhase * Math.PI) : 0;
+    const hi = hover && !cheering && !petting && !waking ? 2 + Math.sin(t * 9) * 0.35 : 0;
     if (armL.current) armL.current.rotation.z = -(up || p.armL + typing + wave);
-    if (armR.current) armR.current.rotation.z = up || p.armR - typing;
+    if (armR.current) armR.current.rotation.z = up || hi || p.armR - typing;
 
     // Thought dots float up while thinking.
     dots.current.forEach((dot, i) => {
@@ -226,14 +278,24 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
   });
 
   const toon = (color: string) => <meshToonMaterial color={color} gradientMap={gradient} />;
+  const outline = <meshBasicMaterial color={colors.outline} side={THREE.BackSide} />;
 
   return (
     <group ref={root}>
+      {/* Soft contact shadow */}
+      <mesh ref={shadow} position={[0, -1.02, 0.1]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
+        <circleGeometry args={[0.72, 32]} />
+        <meshBasicMaterial color={colors.shadow} transparent opacity={0.2} depthWrite={false} />
+      </mesh>
       <group ref={body}>
-        {/* Body */}
+        {/* Body with a soft toon outline (a slightly larger back-face shell) */}
         <mesh scale={BODY}>
           <sphereGeometry args={[1, 48, 32]} />
           {toon(colors.body)}
+        </mesh>
+        <mesh scale={[BODY[0] * 1.035, BODY[1] * 1.035, BODY[2] * 1.035]}>
+          <sphereGeometry args={[1, 48, 32]} />
+          {outline}
         </mesh>
 
         {/* Eyes */}
@@ -301,20 +363,34 @@ function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps
             <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
             {toon(colors.body)}
           </mesh>
+          <mesh position={[-0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.13, 0.18, 6, 12]} />
+            {outline}
+          </mesh>
         </group>
         <group ref={armR} position={[0.88, -0.22, 0.1]}>
           <mesh position={[0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
             {toon(colors.body)}
           </mesh>
+          <mesh position={[0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.13, 0.18, 6, 12]} />
+            {outline}
+          </mesh>
         </group>
 
         {/* Feet */}
         {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.36, -0.86, 0.22]} scale={[1.2, 0.6, 1.4]}>
-            <sphereGeometry args={[0.15, 16, 12]} />
-            {toon(colors.body)}
-          </mesh>
+          <group key={side} position={[side * 0.36, -0.86, 0.22]} scale={[1.2, 0.6, 1.4]}>
+            <mesh>
+              <sphereGeometry args={[0.15, 16, 12]} />
+              {toon(colors.body)}
+            </mesh>
+            <mesh>
+              <sphereGeometry args={[0.17, 16, 12]} />
+              {outline}
+            </mesh>
+          </group>
         ))}
 
         {/* Headphones in focus mode */}
