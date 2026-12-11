@@ -23,6 +23,7 @@
 export { TaskList, useResolvedTasks, COMPLETE_DELAY_MS } from "./components/task-list";
 export type { TaskListProps, UseResolvedTasksOptions } from "./components/task-list";
 export { TaskRow } from "./components/task-row";
+export { InboxTriage } from "./components/inbox-triage";
 export type { TaskRowProps } from "./components/task-row";
 export { TaskCheckbox } from "./components/task-checkbox";
 export { TaskMeta, useDayLabel, useDuration, useRecurrenceLabel } from "./components/task-meta";

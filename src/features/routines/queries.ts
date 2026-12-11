@@ -11,6 +11,7 @@ import type { UserContext } from "@/server/context";
 import { getCompletedOn, getInboxTasks, getSomedayTasks, getTodayTasks, listTasks, type TaskView } from "@/server/tasks/queries";
 import { runState, type RhythmState } from "./lib/rhythm";
 import { isBuiltinKey, isRoutineKey, type BuiltinKey } from "./lib/steps";
+import { hasAiKey } from "@/server/ai/config";
 
 export type RunSnapshot = { id: string; currentStep: number; data: Record<string, unknown> };
 
@@ -28,6 +29,8 @@ export type RunnerData = {
     capacityMin: number;
   };
   firstName: string;
+  /** The user saved an Anthropic key (AI helpers can be offered). */
+  ai: boolean;
   tasks: TaskView[];
   projects: ProjectSummary[];
   log: { intention: string | null; energy: number | null; wentWell: string | null; gotInWay: string | null };
@@ -200,6 +203,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
       capacityMin: ctx.settings.dailyCapacityMin,
     },
     firstName: ctx.user.name.split(" ")[0] ?? "",
+    ai: await hasAiKey(ctx.userId),
     tasks: pool,
     projects: projectList,
     log: {

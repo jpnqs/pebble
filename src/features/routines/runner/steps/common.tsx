@@ -3,7 +3,7 @@
 import { CalendarRange, Check, Cloud, Hourglass, Inbox, Layers, PanelRight, Sun, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { taskDetail, useDayLabel, type TaskView } from "@/features/tasks";
+import { InboxTriage, taskDetail, useDayLabel, type TaskView } from "@/features/tasks";
 import { addDaysISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { setTaskPeople } from "@/server/tasks/actions";
@@ -36,9 +36,11 @@ export function InboxSorter() {
 
 export function InboxStep({ variant }: { variant: "inbox" | "sort" }) {
   const t = useTranslations("routines.steps");
+  const { data, tasks, ctx } = useRunner();
   return (
     <div className="space-y-8">
       <StepHeading title={t(`${variant}.title`)} body={t(`${variant}.body`)} />
+      {data.ai && <InboxTriage tasks={tasks.filter(isInbox)} ctx={ctx} />}
       <InboxSorter />
     </div>
   );

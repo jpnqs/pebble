@@ -172,5 +172,17 @@
     "example": "Plan the week ahead today ~30m",
     "gotIt": "Got it",
     "dismiss": "Dismiss"
+  },
+  "triage": {
+    "sort": "Sort with Claude",
+    "thinking": "{count, plural, one {Claude is sorting # item…} other {Claude is sorting # items…}}",
+    "suggests": "{count, plural, one {Claude suggests a place for # item} other {Claude suggests places for # items}}",
+    "nothing": "Claude had nothing to suggest. These need your call.",
+    "apply": "{count, plural, =0 {Apply} one {Apply # suggestion} other {Apply # suggestions}}",
+    "applied": "{count, plural, one {Sorted # item} other {Sorted # items}}",
+    "dismiss": "Dismiss",
+    "undo": "Undo",
+    "undone": "Back in the inbox",
+    "error": "Couldn't apply every suggestion. Try again."
   }
 }
