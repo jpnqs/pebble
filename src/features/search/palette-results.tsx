@@ -1,12 +1,36 @@
 "use client";
 
-import { CircleCheck, Circle, User, Users } from "lucide-react";
+import { CircleCheck, Circle, Loader2, User, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { taskDetail } from "@/features/tasks/use-task-detail";
 import { projectColor } from "@/features/tasks/lib/project-color";
 import type { PaletteResults } from "./actions";
+import { usePaletteQuery } from "./query-store";
+import { usePaletteSearch } from "./use-palette-search";
+
+/**
+ * Everything in the palette that depends on what's typed: the search results, a quiet "Searching…"
+ * line while they load, and the empty state. Only this re-renders per keystroke.
+ */
+export function PaletteSearch({ commandIds, onPick }: { commandIds: ReadonlySet<string>; onPick: () => void }) {
+  const t = useTranslations("palette");
+  const search = usePaletteSearch(usePaletteQuery());
+  return (
+    <>
+      {search.loading && (
+        // Not an item: it never takes the selection, and cmdk always shows it.
+        <div role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" />
+          {t("searching")}
+        </div>
+      )}
+      <CommandEmpty>{search.loading ? null : t("empty")}</CommandEmpty>
+      <PaletteResultGroups results={search.results} commandIds={commandIds} onPick={onPick} />
+    </>
+  );
+}
 
 /**
  * Search results in the Ctrl/⌘ K palette. A task opens in the detail panel right where you are;

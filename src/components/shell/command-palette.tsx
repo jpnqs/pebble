@@ -4,12 +4,11 @@ import { Focus, Keyboard, LogOut, Mic, Monitor, Moon, Plus, Settings, Sun, SunMo
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Shortcut } from "@/components/shortcut";
 import {
   Command,
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -22,8 +21,8 @@ import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
 import { useQuickAddCommands } from "@/features/quick-add/commands";
 import { useRoutinesCommands } from "@/features/routines/commands";
-import { PaletteResultGroups } from "@/features/search/palette-results";
-import { usePaletteSearch } from "@/features/search/use-palette-search";
+import { PaletteSearch } from "@/features/search/palette-results";
+import { setPaletteQuery } from "@/features/search/query-store";
 import { useSettingsCommands } from "@/features/settings/commands";
 import { useTasksCommands } from "@/features/tasks/commands";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
@@ -136,15 +135,13 @@ function useShellCommands(): PaletteCommand[] {
 export function CommandPalette() {
   const t = useTranslations("palette");
   const { paletteOpen, setPaletteOpen } = useShell();
-  // Tasks, projects and people come from the server as you type.
-  const [query, setQuery] = useState("");
-  const search = usePaletteSearch(query);
-  // Start empty every time it opens (cleared on open, not on close, so the closing animation keeps
-  // showing what was there).
+  // What's typed lives in cmdk and a small store (features/search/query-store.ts), not in this
+  // component's state: a keystroke re-renders only the search results, not every command.
+  // The dialog unmounts its content when closed, so it always opens empty.
   const [wasOpen, setWasOpen] = useState(paletteOpen);
   if (wasOpen !== paletteOpen) {
     setWasOpen(paletteOpen);
-    if (paletteOpen) setQuery("");
+    if (paletteOpen) setPaletteQuery("");
   }
   const setOpen = setPaletteOpen;
 
@@ -161,6 +158,9 @@ export function CommandPalette() {
     ...useBuddyCommands(),
   ];
 
+  const commandIdKey = commands.map((c) => c.id).join("|");
+  const commandIds = useMemo(() => new Set(commandIdKey.split("|")), [commandIdKey]);
+
   const headings: Record<Group, string> = {
     create: t("groupCreate"),
     actions: t("groupActions"),
@@ -176,14 +176,9 @@ export function CommandPalette() {
   return (
     <CommandDialog open={paletteOpen} onOpenChange={setOpen} title={t("placeholder")} description={t("placeholder")}>
       <Command loop filter={paletteScore}>
-        <CommandInput placeholder={t("placeholder")} value={query} onValueChange={setQuery} />
+        <CommandInput placeholder={t("placeholder")} onValueChange={setPaletteQuery} />
         <CommandList>
-          <CommandEmpty>{search.loading ? t("searching") : t("empty")}</CommandEmpty>
-          <PaletteResultGroups
-            results={search.results}
-            commandIds={new Set(commands.map((c) => c.id))}
-            onPick={() => setOpen(false)}
-          />
+          <PaletteSearch commandIds={commandIds} onPick={() => setOpen(false)} />
           {groups.map(({ g, items }, i) => (
             <Fragment key={g}>
               {i > 0 && <CommandSeparator />}
