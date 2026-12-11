@@ -113,6 +113,88 @@ export async function askClaude<S extends z.ZodType>(opts: {
   }
 }
 
+// ── Conversations with tools (buddy chat) ───────────────────────────────────
+
+export type ChatTool = {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+};
+export type ChatTurn = { role: "user" | "assistant"; text: string };
+/** What a tool hands back. `stop` ends the turn without asking Claude again (saves a request). */
+export type ToolOutcome = { content: string; isError?: boolean; stop?: boolean };
+export type ChatUsage = { calls: number; input: number; output: number; cacheRead: number; cacheWrite: number };
+
+/**
+ * A conversation turn where Claude may call tools. Tool calls and results stay inside this one
+ * turn: the caller keeps only plain text between turns, so earlier tool output is never paid for
+ * again. Every request reuses the cached prefix (tools, system, history) from the one before.
+ */
+export async function chatWithTools(opts: {
+  apiKey: string;
+  model: AiModelChoice;
+  effort: Effort;
+  system: string;
+  /** Plain text turns, oldest first, ending with the user's message. */
+  history: ChatTurn[];
+  tools: ChatTool[];
+  runTool: (name: string, input: unknown) => Promise<ToolOutcome>;
+  /** Per request (thinking included). */
+  maxTokens: number;
+  /** Most requests per turn; the last one may not call tools, so it has to answer. */
+  maxCalls: number;
+}): Promise<AiResult<{ text: string; stopped: boolean; usage: ChatUsage }>> {
+  const model = await pickModel(opts.apiKey, opts.model);
+  if (!model.ok) return model;
+  const api = client(opts.apiKey);
+  const usage: ChatUsage = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const messages: Anthropic.Beta.BetaMessageParam[] = opts.history.map((t) => ({ role: t.role, content: t.text }));
+  const said: string[] = [];
+  try {
+    for (let call = 1; call <= opts.maxCalls; call++) {
+      const last = call === opts.maxCalls;
+      const response = await api.beta.messages.create({
+        model: model.data.id,
+        max_tokens: opts.maxTokens,
+        ...(supportsFallbacks(model.data.line) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+        // Automatic caching: the breakpoint follows the end of the conversation, so the next
+        // request in this turn (and the next turn, within a few minutes) reads the prefix cheaply.
+        cache_control: { type: "ephemeral" },
+        system: opts.system,
+        tools: opts.tools,
+        ...(last && { tool_choice: { type: "none" as const } }),
+        messages,
+        output_config: { effort: opts.effort },
+      });
+      usage.calls++;
+      usage.input += response.usage.input_tokens;
+      usage.output += response.usage.output_tokens;
+      usage.cacheRead += response.usage.cache_read_input_tokens ?? 0;
+      usage.cacheWrite += response.usage.cache_creation_input_tokens ?? 0;
+      if (response.stop_reason === "refusal") return { ok: false, error: "refused" };
+
+      for (const block of response.content) if (block.type === "text" && block.text.trim()) said.push(block.text.trim());
+      const calls = response.content.filter((b) => b.type === "tool_use");
+      if (response.stop_reason !== "tool_use" || calls.length === 0) {
+        const text = said.join("\n\n");
+        return text ? { ok: true, data: { text, stopped: false, usage } } : { ok: false, error: "empty" };
+      }
+
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const block of calls) {
+        const outcome = await opts.runTool(block.name, block.input);
+        if (outcome.stop) return { ok: true, data: { text: [...said, outcome.content].join("\n\n"), stopped: true, usage } };
+        results.push({ type: "tool_result", tool_use_id: block.id, content: outcome.content, is_error: outcome.isError });
+      }
+      // The assistant turn goes back unchanged (thinking blocks included), then the results.
+      messages.push({ role: "assistant", content: response.content }, { role: "user", content: results });
+    }
+    return { ok: false, error: "empty" };
+  } catch (error) {
+    return { ok: false, error: errorCode(error) };
+  }
+}
+
 /** Checks a key without spending tokens (lists one model). */
 export async function checkApiKey(apiKey: string): Promise<{ ok: true } | { ok: false; error: AiErrorCode }> {
   try {
