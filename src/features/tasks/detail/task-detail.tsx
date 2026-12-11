@@ -70,12 +70,15 @@ function useDraft(value: string, save: (next: string) => void) {
 export function TaskDetailBody({
   task,
   subtasks,
+  ai = false,
   ctx,
   focus,
   onClose,
 }: {
   task: TaskView;
   subtasks: Subtask[] | null;
+  /** The user has an Anthropic key: offer "Suggest steps". */
+  ai?: boolean;
   ctx: TaskListCtx;
   focus: DetailFocus | null;
   onClose: () => void;
@@ -384,7 +387,7 @@ export function TaskDetailBody({
       {/* Subtasks */}
       <Section label={t("detail.subtasks")}>
         {subtasks ? (
-          <Subtasks parentId={task.id} initial={subtasks} />
+          <Subtasks parentId={task.id} initial={subtasks} ai={ai} />
         ) : (
           <div className="h-9 animate-pulse rounded-lg bg-muted/60" />
         )}

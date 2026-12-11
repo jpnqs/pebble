@@ -1,21 +1,65 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ListPlus, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useAiErrorToast } from "@/components/ai/use-ai-error";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { createTask, deleteTask, restoreTask, setTaskStatus } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
+import { suggestSteps } from "../ai-actions";
 import { TaskCheckbox } from "../components/task-checkbox";
 import { optimistic } from "../lib/optimistic-store";
+
+let tempSeq = 0;
+/** Placeholder id for a subtask the server hasn't confirmed yet. */
+const tempId = () => `temp-sub-${++tempSeq}`;
 
 export type Subtask = { id: string; title: string; status: "open" | "done" | "cancelled" };
 
 /** Checklist of subtasks: Enter adds, checkbox toggles, × deletes (with undo). */
-export function Subtasks({ parentId, initial }: { parentId: string; initial: Subtask[] }) {
+export function Subtasks({ parentId, initial, ai = false }: { parentId: string; initial: Subtask[]; ai?: boolean }) {
   const t = useTranslations("tasks.detail");
   const [items, setItems] = useState<Subtask[]>(initial);
   const [title, setTitle] = useState("");
+  // Claude's suggested steps (nothing is added until you pick them).
+  const aiError = useAiErrorToast();
+  const [thinking, setThinking] = useState(false);
+  const [ideas, setIdeas] = useState<string[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+
+  async function suggest() {
+    setThinking(true);
+    const res = await suggestSteps(parentId).catch(() => ({ ok: false as const, error: "failed" as const }));
+    setThinking(false);
+    if (!res.ok) return aiError(res.error);
+    setIdeas(res.data);
+    setPicked(new Set(res.data.map((_, i) => i)));
+  }
+
+  async function addIdeas() {
+    if (!ideas) return;
+    const chosen = ideas.filter((_, i) => picked.has(i));
+    setIdeas(null);
+    const temps = chosen.map((value) => ({ id: tempId(), title: value, status: "open" as const }));
+    const settle = update([...items, ...temps]);
+    for (const temp of temps) {
+      const res = await createTask({ title: temp.title, parentId });
+      setItems((list) =>
+        res.ok
+          ? list.map((s) => (s.id === temp.id ? { id: res.data.id, title: temp.title, status: "open" } : s))
+          : list.filter((s) => s.id !== temp.id),
+      );
+      if (!res.ok) {
+        toast.error(t("error"));
+        break;
+      }
+    }
+    settle();
+  }
 
   /** Keep the parent's "2/5" chip in lists in sync. */
   function syncParent(next: Subtask[]) {
@@ -36,15 +80,15 @@ export function Subtasks({ parentId, initial }: { parentId: string; initial: Sub
     const value = title.trim();
     if (!value) return;
     setTitle("");
-    const tempId = `temp-sub-${Date.now()}`;
-    const next = [...items, { id: tempId, title: value, status: "open" as const }];
+    const temp = tempId();
+    const next = [...items, { id: temp, title: value, status: "open" as const }];
     const settle = update(next);
     const res = await createTask({ title: value, parentId });
     if (!res.ok) {
       toast.error(t("error"));
-      setItems((list) => list.filter((s) => s.id !== tempId));
+      setItems((list) => list.filter((s) => s.id !== temp));
     } else {
-      setItems((list) => list.map((s) => (s.id === tempId ? { id: res.data.id, title: value, status: "open" } : s)));
+      setItems((list) => list.map((s) => (s.id === temp ? { id: res.data.id, title: value, status: "open" } : s)));
     }
     settle();
   }
@@ -123,7 +167,65 @@ export function Subtasks({ parentId, initial }: { parentId: string; initial: Sub
           aria-label={t("addSubtask")}
           className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
         />
+        {ai && !ideas && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 shrink-0 font-normal text-muted-foreground max-sm:h-9"
+            onClick={suggest}
+            disabled={thinking}
+          >
+            {thinking ? <Loader2 className="animate-spin" /> : <Sparkles className="text-primary" />}
+            {thinking ? t("suggesting") : t("suggestSteps")}
+          </Button>
+        )}
       </div>
+      <AnimatePresence initial={false}>
+        {ideas && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-1 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-1.5">
+              <ul>
+                {ideas.map((idea, i) => {
+                  const id = `step-idea-${i}`;
+                  return (
+                    <li key={id}>
+                      <label htmlFor={id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 hover:bg-background/60">
+                        <Checkbox
+                          id={id}
+                          checked={picked.has(i)}
+                          onCheckedChange={(checked) =>
+                            setPicked((prev) => {
+                              const next = new Set(prev);
+                              if (checked) next.add(i);
+                              else next.delete(i);
+                              return next;
+                            })
+                          }
+                        />
+                        <span className={cn("text-sm", !picked.has(i) && "text-muted-foreground line-through")}>{idea}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex justify-end gap-1.5 pt-1">
+                <Button variant="ghost" size="sm" className="h-7" onClick={() => setIdeas(null)}>
+                  {t("dismissSteps")}
+                </Button>
+                <Button size="sm" className="h-7" onClick={addIdeas} disabled={picked.size === 0}>
+                  <ListPlus />
+                  {t("addSteps", { count: picked.size })}
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

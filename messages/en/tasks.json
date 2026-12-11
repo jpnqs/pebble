@@ -80,6 +80,10 @@
     "nothingToUndo": "Nothing to undo"
   },
   "detail": {
+    "suggestSteps": "Suggest steps",
+    "suggesting": "Thinking…",
+    "addSteps": "{count, plural, =0 {Add steps} one {Add # step} other {Add # steps}}",
+    "dismissSteps": "Dismiss",
     "heading": "Task details",
     "description": "Edit the task. Changes save automatically.",
     "title": "Title",

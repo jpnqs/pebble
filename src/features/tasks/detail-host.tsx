@@ -108,6 +108,7 @@ export function TaskDetailHost() {
               key={`${task.id}-${nonce}`}
               task={task}
               subtasks={isTempId(task.id) ? [] : subtasks}
+              ai={Boolean(detail?.ai) && !isTempId(task.id)}
               ctx={ctx}
               focus={focus}
               onClose={close}
