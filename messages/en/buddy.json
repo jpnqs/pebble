@@ -61,16 +61,19 @@
     "greeting": "Hi! Ask me about your plan, or tell me what to change. I suggest, you decide.",
     "noKey": "Add your Anthropic key in Settings → AI assistant, and I can answer questions about your plan.",
     "suggestions": {
+      "planDay": "Help me plan my day",
       "today": "What's on today?",
+      "leftToday": "What's left for today?",
+      "doneToday": "What did I get done today?",
+      "tomorrow": "What's on tomorrow?",
       "waiting": "Who am I waiting on?",
-      "overdue": "What's overdue?",
-      "plan": "Help me plan tomorrow"
+      "overdue": "What's overdue?"
     },
     "placeholder": "Ask or tell me something…",
     "send": "Send",
     "clear": "Start over",
     "thinking": "Thinking…",
-    "tokens": "{count, plural, one {# token} other {# tokens}}",
+    "tokens": "{short} tokens",
     "tokensDetail": "{calls, plural, one {# request} other {# requests}} · {input} in · {output} out · {cached} from cache",
     "apply": "Apply",
     "applyAll": "Apply all {count}",
@@ -98,6 +101,19 @@
       "rename": "Rename to “{title}”",
       "noDue": "No due date",
       "priority": "Priority {value}"
+    },
+    "applySome": "Apply {count}",
+    "tapToSkip": "Uncheck what you don't want",
+    "retry": "Try again",
+    "cleared": "Chat cleared",
+    "replyCost": "{tokens} tokens · ≈ {cost}",
+    "cost": {
+      "total": "This chat ≈ {cost}",
+      "replies": "{count, plural, one {# reply} other {# replies}} · {tokens} tokens",
+      "projection": "≈ {avg} each · {hundred} per 100",
+      "tokensOnly": "This chat: {tokens} tokens (no price known for this model)",
+      "hint": "Estimated from Anthropic's list prices ({asOf}) for {models}. Billed to your own Anthropic key.",
+      "unknownHint": "No list price known for {models}, so only tokens are shown."
     }
   }
 }

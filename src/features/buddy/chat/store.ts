@@ -15,6 +15,8 @@ export type ChatMessage = {
   refs?: Record<string, ChatRef>;
   changes?: ChatChange[];
   changeState?: "open" | "applied" | "dismissed" | "undone";
+  /** Indexes of suggested changes the user left out. */
+  skipped?: number[];
   usage?: ChatUsage;
   today?: string;
   /** A reply that failed: shown, but never sent back to Claude. */
@@ -70,7 +72,12 @@ export const buddyChat = {
   update(id: string, patch: Partial<ChatMessage>) {
     set({ messages: state.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) });
   },
+  remove(ids: string[]) {
+    set({ messages: state.messages.filter((m) => !ids.includes(m.id)) });
+  },
   clear: () => set({ messages: [], draft: "" }),
+  /** Undo for "start over". */
+  restore: (messages: ChatMessage[]) => set({ messages }),
   get: () => {
     load();
     return state;
@@ -90,6 +97,14 @@ export function useBuddyChat() {
 
 const STATE_NOTE = { open: "not applied yet", applied: "applied", dismissed: "skipped", undone: "undone" } as const;
 
+function changeNote(m: ChatMessage) {
+  const total = m.changes!.length;
+  const left = m.skipped?.length ?? 0;
+  const state = STATE_NOTE[m.changeState ?? "open"];
+  const which = left > 0 && m.changeState === "applied" ? ` (${total - left} of ${total}; skipped: ${m.skipped!.map((i) => i + 1).join(", ")})` : "";
+  return `${total} suggested change${total === 1 ? "" : "s"}: ${state}${which}`;
+}
+
 /**
  * What Claude gets back of earlier turns: plain text only, plus one short note on suggested changes
  * so "undo that" or "yes, do it" make sense. Failed replies are left out.
@@ -99,8 +114,6 @@ export function historyOf(messages: ChatMessage[]) {
     .filter((m) => !m.failed)
     .map((m) => ({
       role: m.role,
-      text: m.changes?.length
-        ? `${m.text}\n(${m.changes.length} suggested change${m.changes.length === 1 ? "" : "s"}: ${STATE_NOTE[m.changeState ?? "open"]})`
-        : m.text,
+      text: m.changes?.length ? `${m.text}\n(${changeNote(m)})` : m.text,
     }));
 }

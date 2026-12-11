@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  AlertCircle,
   ArrowUp,
   CalendarClock,
   Check,
   CircleCheck,
+  Circle,
   CircleDot,
   FolderOpen,
   NotebookPen,
@@ -28,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NARROW_QUERY, useHydrated, useMediaQuery } from "@/features/tasks/lib/use-media-query";
 import { taskDetail } from "@/features/tasks/use-task-detail";
+import { costOf, formatCost, PRICES_AS_OF } from "@/lib/ai/pricing";
 import { formatDay } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
@@ -38,7 +41,14 @@ import type { ChatChange, ChatRef } from "./lib";
 import { MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, newMessageId, useBuddyChat, type ChatMessage } from "./store";
 
-const SUGGESTIONS = ["today", "waiting", "overdue", "plan"] as const;
+/** Starters that fit the time of day (keys under `buddy.chat.suggestions`). */
+function suggestionsFor(hour: number) {
+  if (hour >= 5 && hour < 11) return ["planDay", "today", "waiting", "overdue"] as const;
+  if (hour >= 17 || hour < 5) return ["doneToday", "tomorrow", "waiting", "overdue"] as const;
+  return ["leftToday", "waiting", "overdue", "tomorrow"] as const;
+}
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 /** Undo for changes applied in this page visit, by message id. */
 const undos = new Map<string, () => Promise<void>>();
 
@@ -59,8 +69,27 @@ export function BuddyChat() {
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) end.current?.scrollIntoView({ block: "end" });
+    if (!open) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    end.current?.scrollIntoView({ block: "end", behavior: smooth ? "smooth" : "auto" });
   }, [open, messages.length, pending]);
+
+  function clear() {
+    const previous = buddyChat.get().messages;
+    buddyChat.clear();
+    toast(t("cleared"), { action: { label: t("undo"), onClick: () => buddyChat.restore(previous) } });
+    input.current?.focus();
+  }
+
+  /** Sends the question again that a failed reply belongs to. */
+  function retry(failedId: string) {
+    const list = buddyChat.get().messages;
+    const at = list.findIndex((m) => m.id === failedId);
+    const question = list[at - 1];
+    if (at < 1 || question?.role !== "user") return;
+    buddyChat.remove([question.id, failedId]);
+    void send(question.text);
+  }
 
   async function send(raw: string) {
     const text = raw.trim().slice(0, MESSAGE_CHARS);
@@ -113,7 +142,7 @@ export function BuddyChat() {
           <SheetTitle className="flex-1 text-base">{t("title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("description")}</SheetDescription>
           {messages.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 text-muted-foreground" onClick={buddyChat.clear} disabled={pending}>
+            <Button variant="ghost" size="sm" className="h-7 text-muted-foreground" onClick={clear} disabled={pending}>
               <RotateCcw />
               {t("clear")}
             </Button>
@@ -138,7 +167,7 @@ export function BuddyChat() {
               )}
               {ai !== false && (
                 <div className="flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((s) => (
+                  {suggestionsFor(new Date().getHours()).map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -155,7 +184,11 @@ export function BuddyChat() {
             <ul className="space-y-4">
               {messages.map((m) => (
                 <li key={m.id}>
-                  <Message message={m} onNavigate={() => !desktop && buddyChat.close()} />
+                  <Message
+                    message={m}
+                    onNavigate={() => !desktop && buddyChat.close()}
+                    onRetry={m.failed && m === messages.at(-1) && !pending ? () => retry(m.id) : undefined}
+                  />
                 </li>
               ))}
               {pending && (
@@ -216,12 +249,53 @@ export function BuddyChat() {
             <span className="sr-only">{t("send")}</span>
           </Button>
         </form>
+        <ChatCost messages={messages} />
       </SheetContent>
     </Sheet>
   );
 }
 
-function Message({ message, onNavigate }: { message: ChatMessage; onNavigate: () => void }) {
+/**
+ * What this conversation has cost on the user's key, estimated from list prices, plus what a
+ * hundred more messages like these would cost. Hidden until there's a reply to price.
+ */
+function ChatCost({ messages }: { messages: ChatMessage[] }) {
+  const t = useTranslations("buddy.chat.cost");
+  const priced = messages.flatMap((m) => (m.usage ? [m.usage] : []));
+  if (priced.length === 0) return null;
+  const tokens = priced.reduce((n, u) => n + u.input + u.output + u.cacheRead + u.cacheWrite, 0);
+  const costs = priced.map((u) => costOf(u, u.model));
+  const models = [...new Set(priced.map((u) => u.model).filter(Boolean))].join(", ");
+  const known = costs.every((c) => c !== null);
+  const total = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+  const avg = total / priced.length;
+  return (
+    <div
+      className="flex items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums flex-wrap"
+      title={known ? t("hint", { asOf: PRICES_AS_OF, models }) : t("unknownHint", { models })}
+    >
+      {known ? (
+        <>
+          <span className="font-medium text-foreground/80">{t("total", { cost: formatCost(total) })}</span>
+          <span>{t("replies", { count: priced.length, tokens: compact.format(tokens) })}</span>
+          <span className="ml-auto">{t("projection", { avg: formatCost(avg), hundred: formatCost(avg * 100) })}</span>
+        </>
+      ) : (
+        <span>{t("tokensOnly", { tokens: compact.format(tokens) })}</span>
+      )}
+    </div>
+  );
+}
+
+function Message({
+  message,
+  onNavigate,
+  onRetry,
+}: {
+  message: ChatMessage;
+  onNavigate: () => void;
+  onRetry?: () => void;
+}) {
   const t = useTranslations("buddy.chat");
   if (message.role === "user") {
     return (
@@ -230,23 +304,37 @@ function Message({ message, onNavigate }: { message: ChatMessage; onNavigate: ()
       </div>
     );
   }
+  if (message.failed) {
+    return (
+      <div className="mr-6 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive/80" />
+        <p className="flex-1">{message.text}</p>
+        {onRetry && (
+          <Button size="sm" variant="ghost" className="-my-1 h-7 text-foreground" onClick={onRetry}>
+            <RotateCcw />
+            {t("retry")}
+          </Button>
+        )}
+      </div>
+    );
+  }
   const u = message.usage;
   const total = u ? u.input + u.output + u.cacheRead + u.cacheWrite : 0;
   return (
     <div className="mr-6 space-y-2">
-      <RichText
-        text={message.text}
-        refs={message.refs ?? {}}
-        onNavigate={onNavigate}
-        className={message.failed ? "text-destructive" : undefined}
-      />
+      <RichText text={message.text} refs={message.refs ?? {}} onNavigate={onNavigate} />
       {message.changes && message.changes.length > 0 && <ChangeCard message={message} />}
       {u && (
         <p
           className="text-[11px] text-muted-foreground/70 tabular-nums"
           title={t("tokensDetail", { calls: u.calls, input: u.input, output: u.output, cached: u.cacheRead })}
         >
-          {t("tokens", { count: total })}
+          {(() => {
+            const cost = costOf(u, u.model);
+            return cost === null
+              ? t("tokens", { count: total, short: compact.format(total) })
+              : t("replyCost", { tokens: compact.format(total), cost: formatCost(cost) });
+          })()}
         </p>
       )}
     </div>
@@ -352,15 +440,20 @@ function ChangeCard({ message }: { message: ChatMessage }) {
   const [busy, setBusy] = useState(false);
   const changes = message.changes!;
   const state = message.changeState ?? "open";
+  const skipped = new Set(message.skipped ?? []);
+  const chosen = changes.filter((_, i) => !skipped.has(i));
+  const choosable = state === "open" && changes.length > 1;
+  const toggle = (i: number) =>
+    buddyChat.update(message.id, { skipped: skipped.has(i) ? [...skipped].filter((n) => n !== i) : [...skipped, i] });
 
   async function apply() {
     setBusy(true);
-    const result = await applyChanges(changes);
+    const result = await applyChanges(chosen);
     setBusy(false);
     if (result.applied > 0) {
       undos.set(message.id, result.undo);
       buddyChat.update(message.id, { changeState: "applied" });
-      if (changes.some((c) => c.kind === "status" && c.status === "done")) buddy.celebrate();
+      if (chosen.some((c) => c.kind === "status" && c.status === "done")) buddy.celebrate();
       toast.success(t("appliedToast", { count: result.applied }), {
         action: { label: t("undo"), onClick: () => void undo() },
       });
@@ -380,15 +473,25 @@ function ChangeCard({ message }: { message: ChatMessage }) {
     <div className={cn("rounded-xl border bg-background p-2", state !== "open" && "opacity-80")}>
       <ul className="space-y-0.5">
         {changes.map((c, i) => (
-          <ChangeRow key={i} change={c} today={message.today} />
+          <ChangeRow
+            key={i}
+            change={c}
+            today={message.today}
+            off={skipped.has(i)}
+            onToggle={choosable && !busy ? () => toggle(i) : undefined}
+          />
         ))}
       </ul>
       <div className="mt-2 flex items-center gap-2 px-1">
         {state === "open" ? (
           <>
-            <Button size="sm" className="h-7" onClick={apply} disabled={busy}>
+            <Button size="sm" className="h-7" onClick={apply} disabled={busy || chosen.length === 0}>
               <Check />
-              {changes.length > 1 ? t("applyAll", { count: changes.length }) : t("apply")}
+              {changes.length === 1
+                ? t("apply")
+                : chosen.length === changes.length
+                  ? t("applyAll", { count: changes.length })
+                  : t("applySome", { count: chosen.length })}
             </Button>
             <Button
               size="sm"
@@ -399,6 +502,7 @@ function ChangeCard({ message }: { message: ChatMessage }) {
             >
               {t("skip")}
             </Button>
+            {choosable && <span className="ml-auto text-[11px] text-muted-foreground/70">{t("tapToSkip")}</span>}
           </>
         ) : (
           <>
@@ -425,7 +529,19 @@ const CHANGE_ICON: Record<string, LucideIcon> = {
   edit: SquarePen,
 };
 
-function ChangeRow({ change, today }: { change: ChatChange; today?: string }) {
+function ChangeRow({
+  change,
+  today,
+  off,
+  onToggle,
+}: {
+  change: ChatChange;
+  today?: string;
+  /** Left out by the user: not applied. */
+  off: boolean;
+  /** Set while the user can still pick which changes to apply. */
+  onToggle?: () => void;
+}) {
   const t = useTranslations("buddy.chat.change");
   const tt = useTranslations("tasks");
   const day = (d: string) =>
@@ -495,13 +611,37 @@ function ChangeRow({ change, today }: { change: ChatChange; today?: string }) {
     }
   }
   const Icon = CHANGE_ICON[key] ?? Pencil;
-  return (
-    <li className="flex items-start gap-2 rounded-lg px-1.5 py-1 text-sm">
-      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
-      <div className="min-w-0">
-        <p className="leading-snug">{t(key as "create", { title })}</p>
+  const body = (
+    <>
+      <Icon className={cn("mt-0.5 size-4 shrink-0", off ? "text-muted-foreground" : "text-primary")} />
+      <div className="min-w-0 flex-1">
+        <p className={cn("leading-snug", off && "text-muted-foreground line-through decoration-muted-foreground/50")}>
+          {t(key as "create", { title })}
+        </p>
         {details.length > 0 && <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>}
       </div>
+    </>
+  );
+  return (
+    <li>
+      {onToggle ? (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={!off}
+          onClick={onToggle}
+          className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left text-sm hover:bg-accent/60"
+        >
+          {body}
+          {off ? (
+            <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground/60" />
+          ) : (
+            <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+          )}
+        </button>
+      ) : (
+        <div className={cn("flex items-start gap-2 px-1.5 py-1 text-sm", off && "opacity-70")}>{body}</div>
+      )}
     </li>
   );
 }
