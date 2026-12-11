@@ -13,18 +13,23 @@ const HOUR_PX = 44;
 /** How far outside the planned hours the timeline still stretches to show the "now" line. */
 const NOW_REACH_MIN = 180;
 
-/** Minutes since midnight on the device clock, ticking every minute; null until mounted. */
-function useNowMinutes() {
+/**
+ * Minutes since midnight in the given timezone (the user's setting; device clock when absent),
+ * ticking every minute; null until mounted.
+ */
+function useNowMinutes(timeZone?: string) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    const fmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
     const read = () => {
-      const d = new Date();
-      setNow(d.getHours() * 60 + d.getMinutes());
+      const parts = fmt.formatToParts(new Date());
+      const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+      setNow(get("hour") * 60 + get("minute"));
     };
     read();
     const id = setInterval(read, 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [timeZone]);
   return now;
 }
 
@@ -32,10 +37,10 @@ function useNowMinutes() {
  * Slim timeline of today's tasks that have a start time. Owned by the week feature;
  * rendered by the Today view (receives the same tasks the list shows).
  */
-export function TodayTimeline({ tasks }: { tasks: TaskView[] }) {
+export function TodayTimeline({ tasks, timeZone }: { tasks: TaskView[]; timeZone?: string }) {
   const t = useTranslations("week.timeline");
   const detail = useTaskDetail();
-  const now = useNowMinutes();
+  const now = useNowMinutes(timeZone);
   // `tasks` are already resolved by the Today view (optimistic edits included). Don't register
   // them in the page pool again: that array changes with every optimistic update.
   const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);

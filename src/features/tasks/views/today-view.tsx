@@ -21,11 +21,13 @@ export type TodayViewProps = {
   done: TaskView[];
   ctx: TaskListCtx;
   capacityMin: number;
+  /** The user's timezone setting, for the timeline's "now" line. */
+  timeZone?: string;
   /** The routines feature's card (server component), rendered at the top. */
   routineCard?: React.ReactNode;
 };
 
-export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCard }: TodayViewProps) {
+export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, routineCard }: TodayViewProps) {
   const t = useTranslations("tasks.today");
   const actions = useTaskActions(ctx);
   const duration = useDuration();
@@ -143,7 +145,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, routineCar
       )}
 
       <div className="empty:hidden focus-mode:hidden">
-        <TodayTimeline tasks={open} />
+        <TodayTimeline tasks={open} timeZone={timeZone} />
       </div>
 
       {left.length > 0 && !focusMode && (

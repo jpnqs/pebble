@@ -100,6 +100,7 @@ async function TodayData() {
       done={done}
       ctx={listCtx(ctx)}
       capacityMin={ctx.settings.dailyCapacityMin}
+      timeZone={ctx.settings.timezone}
       routineCard={
         <Suspense fallback={null}>
           <TodayRoutineCard />
