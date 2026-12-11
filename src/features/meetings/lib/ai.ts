@@ -70,3 +70,17 @@ export function summaryMarkdown(s: z.infer<typeof summarySchema>, labels: { deci
     items.length ? `\n\n**${title}**\n${items.map((i) => `- ${i.trim()}`).join("\n")}` : "";
   return `${s.overview.trim()}${section(labels.decisions, s.decisions)}${section(labels.open, s.openQuestions)}`;
 }
+
+/**
+ * Short fingerprint of meeting notes (FNV-1a over the trimmed text), saved with a summary so the
+ * page can tell when the notes have changed since. Not for security: only equality matters.
+ */
+export function notesFingerprint(notes: string) {
+  let hash = 0x811c9dc5;
+  const text = notes.trim();
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}

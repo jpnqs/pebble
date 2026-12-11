@@ -15,7 +15,7 @@ import type { AiErrorCode } from "@/lib/ai/models";
 import { cn } from "@/lib/utils";
 import { createTask, deleteTask } from "@/server/tasks/actions";
 import { setMeetingSummary, suggestActionItems, summarizeMeeting } from "../actions";
-import type { ActionItemSuggestion } from "../lib/ai";
+import { notesFingerprint, type ActionItemSuggestion } from "../lib/ai";
 import { setMeetingAiActions } from "../lib/ai-store";
 import { MARKDOWN } from "./notes-editor";
 
@@ -29,12 +29,18 @@ export function MeetingAi({
   meetingId,
   projectId,
   initialSummary,
+  initialNotesHash,
+  notes,
   getNotes,
   ctx,
 }: {
   meetingId: string;
   projectId: string | null;
   initialSummary: string | null;
+  /** Fingerprint of the notes the saved summary was made from (null for older summaries). */
+  initialNotesHash: string | null;
+  /** The notes, updated after a pause in typing (for the "out of date" hint). */
+  notes: string;
   /** The editor's current notes (may not be saved yet). */
   getNotes: () => string;
   ctx: TaskListCtx;
@@ -44,6 +50,7 @@ export function MeetingAi({
   const router = useRouter();
   const dayLabel = useDayLabel(ctx.today);
   const [summary, setSummary] = useState(initialSummary);
+  const [summaryHash, setSummaryHash] = useState(initialNotesHash);
   const [busy, setBusy] = useState<Busy>(null);
   const [suggestions, setSuggestions] = useState<ActionItemSuggestion[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -72,6 +79,7 @@ export function MeetingAi({
     setBusy(null);
     if (!res.ok) return showError(res.error);
     setSummary(res.data.summary);
+    setSummaryHash(res.data.notesHash);
   }
 
   async function findActionItems() {
@@ -91,6 +99,7 @@ export function MeetingAi({
 
   function removeSummary() {
     const previous = summary;
+    const previousHash = summaryHash;
     setSummary(null);
     void setMeetingSummary(meetingId, null).then((res) => {
       if (!res.ok) {
@@ -102,7 +111,8 @@ export function MeetingAi({
           label: t("undo"),
           onClick: () => {
             setSummary(previous);
-            void setMeetingSummary(meetingId, previous);
+            setSummaryHash(previousHash);
+            void setMeetingSummary(meetingId, previous, previousHash);
           },
         },
       });
@@ -158,6 +168,8 @@ export function MeetingAi({
   }, []);
 
   const pickedCount = picked.size;
+  // Saved summaries are reused as they are; this tells you when a refresh would be worth its tokens.
+  const stale = Boolean(summary && summaryHash && busy !== "summary" && notesFingerprint(notes) !== summaryHash);
 
   return (
     <section className="mt-6 space-y-3" aria-label={t("label")}>
@@ -173,11 +185,23 @@ export function MeetingAi({
             <div className="mb-1 flex items-center gap-2">
               <Sparkles className="size-3.5 text-primary" />
               <h2 className="text-sm font-medium">{t("summaryTitle")}</h2>
+              <AnimatePresence>
+                {stale && (
+                  <motion.span
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="truncate text-xs text-muted-foreground"
+                  >
+                    {t("stale")}
+                  </motion.span>
+                )}
+              </AnimatePresence>
               <div className="ml-auto flex items-center gap-1">
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 text-muted-foreground"
+                  className={cn("h-7 transition-colors", stale ? "text-primary" : "text-muted-foreground")}
                   onClick={summarize}
                   disabled={busy !== null}
                   aria-label={t("refresh")}

@@ -88,6 +88,7 @@
     "decisions": "Decisions",
     "openQuestions": "Open questions",
     "refresh": "Refresh",
+    "stale": "Notes changed since",
     "remove": "Remove summary",
     "summaryRemoved": "Summary removed",
     "undo": "Undo",

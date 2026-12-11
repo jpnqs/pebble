@@ -20,6 +20,7 @@ import {
   actionItemsSchema,
   MEETING_SYSTEM,
   meetingPrompt,
+  notesFingerprint,
   summaryMarkdown,
   summarySchema,
   type ActionItemSuggestion,
@@ -371,7 +372,7 @@ export async function summarizeMeeting(
   meetingId: string,
   notesNow?: string,
   labels: { decisions: string; open: string } = { decisions: "Decisions", open: "Open questions" },
-): Promise<AiResult<{ summary: string }>> {
+): Promise<AiResult<{ summary: string; notesHash: string }>> {
   const { ctx, ai, prompt } = await meetingContext(meetingId, notesNow, false);
   if (!ai.apiKey) return { ok: false, error: "no_key" };
   if (!prompt.notes.trim()) return { ok: false, error: "empty" };
@@ -388,23 +389,29 @@ export async function summarizeMeeting(
     decisions: labels.decisions.slice(0, 60),
     open: labels.open.slice(0, 60),
   }).slice(0, 20_000);
+  const notesHash = notesFingerprint(prompt.notes);
   await db
     .update(meetings)
-    .set({ summary })
+    .set({ summary, summaryNotesHash: notesHash })
     .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
   revalidatePath("/", "layout");
-  return { ok: true, data: { summary } };
+  return { ok: true, data: { summary, notesHash } };
 }
 
 /** Sets or clears the saved summary (used for "Remove" and its undo). */
-export async function setMeetingSummary(meetingId: string, summary: string | null): Promise<ActionResult> {
+export async function setMeetingSummary(
+  meetingId: string,
+  summary: string | null,
+  notesHash: string | null = null,
+): Promise<ActionResult> {
   try {
     const ctx = await getUserContext();
     const value = summary === null ? null : z.string().max(20_000).parse(summary);
+    const hash = value === null ? null : z.string().max(40).nullable().parse(notesHash);
     await ownedMeeting(ctx.userId, meetingId);
     await db
       .update(meetings)
-      .set({ summary: value })
+      .set({ summary: value, summaryNotesHash: hash })
       .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
     return ok(null);
   } catch (error) {

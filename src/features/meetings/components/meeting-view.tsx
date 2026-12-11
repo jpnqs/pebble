@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuickAddDefaults } from "@/features/quick-add/use-quick-add";
 import type { TaskListCtx, TaskView } from "@/features/tasks";
 import type { MeetingDetail } from "../queries";
@@ -25,10 +25,17 @@ export function MeetingView({
     meeting.project ? { projectId: meeting.project.id, projectName: meeting.project.name } : {},
   );
 
+  // Latest notes for the AI buttons right away; a calmer copy (after a pause in typing) for the
+  // "notes changed since this summary" hint, so typing doesn't re-render the whole page.
   const notesRef = useRef(meeting.notes);
+  const [settledNotes, setSettledNotes] = useState(meeting.notes);
+  const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onNotesChange = useCallback((notes: string) => {
     notesRef.current = notes;
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => setSettledNotes(notes), 500);
   }, []);
+  useEffect(() => () => clearTimeout(settleTimer.current), []);
 
   return (
     <article>
@@ -38,6 +45,8 @@ export function MeetingView({
         meetingId={meeting.id}
         projectId={meeting.project?.id ?? null}
         initialSummary={meeting.summary}
+        initialNotesHash={meeting.summaryNotesHash}
+        notes={settledNotes}
         getNotes={() => notesRef.current}
         ctx={ctx}
       />
