@@ -331,7 +331,7 @@ function AiButton({
     <Button
       variant="outline"
       size="sm"
-      className="rounded-full font-normal text-muted-foreground hover:text-foreground"
+      className="rounded-full font-normal text-muted-foreground hover:text-foreground max-sm:h-10 max-sm:px-4 max-sm:text-sm"
       disabled={disabled}
       onClick={onClick}
     >

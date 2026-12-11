@@ -90,7 +90,7 @@ export function AiReview({
               exit={{ opacity: 0, height: 0 }}
               className="group relative rounded-xl border bg-card px-3 py-2"
             >
-              <p className="pr-7 text-sm font-medium">{draft.input.title}</p>
+              <p className="pr-7 text-sm font-medium max-sm:pr-10">{draft.input.title}</p>
               {draft.input.notes && (
                 <p className="mt-0.5 line-clamp-2 pr-7 text-xs whitespace-pre-line text-muted-foreground">{draft.input.notes}</p>
               )}
@@ -109,9 +109,9 @@ export function AiReview({
                   type="button"
                   onClick={() => onRemove(i)}
                   aria-label={t("ai.remove", { title: draft.input.title })}
-                  className="absolute top-2 right-2 rounded-md p-1 text-muted-foreground opacity-60 hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute top-2 right-2 rounded-md p-1 text-muted-foreground opacity-60 hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:opacity-100 max-sm:top-1 max-sm:right-1 max-sm:p-2.5 max-sm:opacity-80"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-3.5 max-sm:size-4" />
                 </button>
               )}
             </motion.li>

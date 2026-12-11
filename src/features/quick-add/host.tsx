@@ -536,7 +536,7 @@ function QuickAddForm({
                 }}
                 onMouseMove={() => setActive(i)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm",
+                  "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm max-sm:py-2.5 max-sm:text-base",
                   i === activeIndex && "bg-accent text-accent-foreground",
                 )}
               >
