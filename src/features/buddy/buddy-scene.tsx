@@ -226,7 +226,11 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     const shut = !happy && open < 0.15;
     for (const eye of eyes.current) if (eye) eye.visible = !happy && !shut;
     for (const arc of closedEyes.current) if (arc) arc.visible = shut;
-    for (const lid of lids.current) if (lid) lid.rotation.x = lidAngle;
+    for (const lid of lids.current) {
+      if (!lid) continue;
+      lid.visible = open < 0.95;
+      lid.rotation.x = lidAngle;
+    }
     for (const arc of happyEyes.current) if (arc) arc.visible = happy;
     // Glance left or right when the cursor has been still for a while.
     const still = performance.now() - pointerMovedAt.current > 3000;
@@ -323,11 +327,6 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
                 if (g) eyes.current[i] = g;
               }}
             >
-              {/* thin dark rim, then the white */}
-              <mesh scale={[1.09, 1.12 * 1.08, EYE.depth * 0.9]}>
-                <sphereGeometry args={[EYE.r, 32, 20]} />
-                <meshBasicMaterial color={colors.ink} />
-              </mesh>
               <mesh scale={[1, 1.12, EYE.depth]}>
                 <sphereGeometry args={[EYE.r, 32, 20]} />
                 <meshBasicMaterial color="#ffffff" />
@@ -352,20 +351,21 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
                 </mesh>
               </group>
               {/* Eyelid: a body-coloured cap with a lash line that rotates down over the eye */}
-              <group scale={[1.1, 1.12 * 1.1, EYE.depth * 1.3]}>
+              <group scale={[1.025, 1.12 * 1.025, EYE.depth * 1.3]}>
                 <group
                   ref={(g) => {
                     if (g) lids.current[i] = g;
                   }}
                   rotation={[-Math.PI / 2, 0, 0]}
+                  visible={false}
                 >
                   <mesh>
                     <sphereGeometry args={[EYE.r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
                     <meshToonMaterial color={colors.body} gradientMap={gradient} side={THREE.DoubleSide} />
                   </mesh>
                   <mesh rotation={[Math.PI / 2, 0, 0]}>
-                    <torusGeometry args={[EYE.r, 0.022, 8, 40]} />
-                    <meshBasicMaterial color={colors.ink} />
+                    <torusGeometry args={[EYE.r, 0.016, 8, 32, Math.PI]} />
+                    <meshBasicMaterial color={colors.outline} />
                   </mesh>
                 </group>
               </group>
