@@ -1,0 +1,399 @@
+"use client";
+
+/**
+ * The buddy in 3D: a soft sage blob built from a few primitives with toon shading.
+ * One `useFrame` drives everything; mood changes blend over a few frames instead of snapping.
+ * Loaded lazily (three.js is heavy) and only rendered while the tab is visible.
+ */
+import { Canvas, invalidate, useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import type { Mood } from "./mood";
+
+export type BuddySceneProps = {
+  mood: Mood;
+  focus: boolean;
+  celebration: { n: number; big: boolean };
+  /** Bumped when the user pets the buddy (click / tap / Enter). */
+  pets: number;
+  dark: boolean;
+  reduced: boolean;
+};
+
+type Pose = {
+  eyeOpen: number;
+  lookX: number;
+  lookY: number;
+  mouthOpen: number;
+  smile: number;
+  bobAmp: number;
+  bobSpeed: number;
+  tilt: number;
+  armL: number;
+  armR: number;
+  dots: number;
+};
+
+const POSES: Record<Mood, Pose> = {
+  working: { eyeOpen: 1, lookX: 0, lookY: -0.035, mouthOpen: 0, smile: 0.8, bobAmp: 0.035, bobSpeed: 2.4, tilt: 0, armL: 0.5, armR: 0.5, dots: 0 },
+  thinking: { eyeOpen: 1, lookX: 0.045, lookY: 0.06, mouthOpen: 0.35, smile: 0, bobAmp: 0.02, bobSpeed: 1, tilt: 0.08, armL: 0.25, armR: 1.9, dots: 1 },
+  talking: { eyeOpen: 1, lookX: 0, lookY: 0, mouthOpen: 1, smile: 0.4, bobAmp: 0.04, bobSpeed: 2, tilt: 0, armL: 1.2, armR: 0.35, dots: 0 },
+  resting: { eyeOpen: 0.55, lookX: 0, lookY: -0.01, mouthOpen: 0, smile: 0.6, bobAmp: 0.025, bobSpeed: 0.8, tilt: 0.04, armL: 0.2, armR: 0.2, dots: 0 },
+  sleeping: { eyeOpen: 0.06, lookX: 0, lookY: 0, mouthOpen: 0.25, smile: 0, bobAmp: 0.03, bobSpeed: 0.55, tilt: 0.16, armL: 0.15, armR: 0.15, dots: 0 },
+};
+
+const PALETTE = {
+  light: { body: "#9fcfa7", cheek: "#f4a7a3", ink: "#26332a", phones: "#5b8f68", cups: "#3f6b4b", sparkle: "#f3c969" },
+  dark: { body: "#86bf91", cheek: "#e8908c", ink: "#16201a", phones: "#d7efdb", cups: "#f2a6a1", sparkle: "#f3c969" },
+};
+
+function useToonGradient() {
+  return useMemo(() => {
+    const data = new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
+    const texture = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+    texture.minFilter = THREE.NearestFilter;
+    texture.magFilter = THREE.NearestFilter;
+    texture.needsUpdate = true;
+    return texture;
+  }, []);
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** The body is a sphere scaled to this; face parts sit on its surface. */
+const BODY: [number, number, number] = [1, 0.92, 0.95];
+const surfaceZ = (x: number, y: number) => BODY[2] * Math.sqrt(Math.max(0, 1 - x * x - (y / BODY[1]) ** 2));
+/** Rotation that makes a flat part face outwards at (x, y) on the body. */
+const facing = (x: number, y: number): [number, number, number] => {
+  const z = surfaceZ(x, y);
+  return [-Math.atan2(y, z), Math.atan2(x, z), 0];
+};
+const EYE = { x: 0.31, y: 0.14, r: 0.19 };
+const CHEEK = { x: 0.55, y: -0.06 };
+const MOUTH = { y: -0.1 };
+const SPARKS = 10;
+
+function Blob({ mood, focus, celebration, pets, dark, reduced }: BuddySceneProps) {
+  const colors = dark ? PALETTE.dark : PALETTE.light;
+  const gradient = useToonGradient();
+
+  const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const eyes = useRef<THREE.Group[]>([]);
+  const happyEyes = useRef<THREE.Mesh[]>([]);
+  const pupils = useRef<THREE.Group[]>([]);
+  const mouthSmile = useRef<THREE.Mesh>(null);
+  const mouthOpen = useRef<THREE.Mesh>(null);
+  const armL = useRef<THREE.Group>(null);
+  const armR = useRef<THREE.Group>(null);
+  const dots = useRef<THREE.Mesh[]>([]);
+  const sparks = useRef<THREE.Mesh[]>([]);
+
+  const pose = useRef<Pose>({ ...POSES[mood] });
+  const pointer = useRef({ x: 0, y: 0 });
+  const blink = useRef({ next: 2.5, until: 0 });
+  const cheer = useRef({ at: -10, big: false });
+  const pet = useRef(-10);
+  const clock = useRef(0);
+
+  // Eyes follow the cursor anywhere on the page.
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      pointer.current = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -((e.clientY / window.innerHeight) * 2 - 1) };
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+
+  useEffect(() => {
+    if (celebration.n === 0) return;
+    cheer.current = { at: clock.current, big: celebration.big };
+    invalidate();
+  }, [celebration.n, celebration.big]);
+
+  useEffect(() => {
+    if (pets === 0) return;
+    pet.current = clock.current;
+    invalidate();
+  }, [pets]);
+
+  useEffect(() => invalidate(), [mood, focus, dark]);
+
+  useFrame((_, delta) => {
+    const dt = reduced ? 0 : Math.min(delta, 0.05);
+    clock.current += dt;
+    const t = clock.current;
+    const target = POSES[mood];
+    const p = pose.current;
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 6);
+    for (const key of Object.keys(target) as (keyof Pose)[]) p[key] = lerp(p[key], target[key], k);
+
+    // Reactions on top of the mood.
+    const sinceCheer = t - cheer.current.at;
+    const cheering = !reduced && sinceCheer < (cheer.current.big ? 1.8 : 1.1);
+    const sincePet = t - pet.current;
+    const petting = !reduced && sincePet < 1.2;
+
+    // Body: bob, breathe, squash on hops and pets.
+    let y = Math.sin(t * p.bobSpeed * Math.PI) * p.bobAmp;
+    let sx = 1 + Math.sin(t * p.bobSpeed * Math.PI + 1) * p.bobAmp * 0.6;
+    let sy = 2 - sx;
+    if (cheering) {
+      const hops = cheer.current.big ? 2 : 1;
+      const phase = Math.min(1, sinceCheer / (cheer.current.big ? 1.6 : 0.9));
+      const hop = Math.abs(Math.sin(phase * Math.PI * hops));
+      y += hop * (cheer.current.big ? 0.55 : 0.4);
+      sy += hop * 0.08;
+      sx -= hop * 0.05;
+    }
+    if (petting) {
+      const squish = Math.sin(Math.min(1, sincePet / 0.5) * Math.PI) * Math.exp(-sincePet * 2);
+      sy -= squish * 0.22;
+      sx += squish * 0.16;
+    }
+    if (body.current) {
+      body.current.position.y = y;
+      body.current.scale.set(sx, sy, sx);
+      body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5;
+    }
+    if (root.current) {
+      // Turn a little toward the cursor.
+      root.current.rotation.y = lerp(root.current.rotation.y, pointer.current.x * 0.35, reduced ? 1 : 0.06);
+      root.current.rotation.x = lerp(root.current.rotation.x, -pointer.current.y * 0.12, reduced ? 1 : 0.06);
+    }
+
+    // Eyes: blink now and then, close when sleepy, ^^ when happy.
+    if (t > blink.current.next) {
+      blink.current.until = t + 0.12;
+      blink.current.next = t + 2.5 + Math.random() * 3;
+    }
+    const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
+    const happy = petting || cheering;
+    const open = blinking ? 0.08 : p.eyeOpen;
+    for (const eye of eyes.current) {
+      if (!eye) continue;
+      eye.visible = !happy;
+      eye.scale.y = Math.max(0.05, open);
+    }
+    for (const arc of happyEyes.current) if (arc) arc.visible = happy;
+    const lx = THREE.MathUtils.clamp(p.lookX + pointer.current.x * 0.05, -0.07, 0.07);
+    const ly = THREE.MathUtils.clamp(p.lookY + pointer.current.y * 0.04, -0.06, 0.07);
+    for (const pupil of pupils.current) if (pupil) pupil.position.set(lx, ly, EYE.r * 0.7 - 0.02);
+
+    // Mouth: a smile, or an "o" that opens and closes while talking.
+    const talking = p.mouthOpen > 0.6 ? 0.45 + Math.abs(Math.sin(t * 13)) * 0.55 : 1;
+    const o = happy ? 0 : p.mouthOpen * talking;
+    if (mouthOpen.current) {
+      mouthOpen.current.visible = o > 0.08;
+      mouthOpen.current.scale.set(0.8 + o * 0.3, Math.max(0.2, o), 1);
+    }
+    if (mouthSmile.current) {
+      mouthSmile.current.visible = o <= 0.08;
+      mouthSmile.current.scale.setScalar(happy ? 1.35 : 0.8 + p.smile * 0.4);
+    }
+
+    // Arms: typing while working, waving while talking, up when cheering.
+    const typing = mood === "working" ? Math.sin(t * 14) * 0.35 : 0;
+    const wave = mood === "talking" ? Math.sin(t * 6) * 0.45 : 0;
+    const up = cheering || petting ? 2.3 : 0;
+    if (armL.current) armL.current.rotation.z = -(up || p.armL + typing + wave);
+    if (armR.current) armR.current.rotation.z = up || p.armR - typing;
+
+    // Thought dots float up while thinking.
+    dots.current.forEach((dot, i) => {
+      if (!dot) return;
+      const s = Math.max(0, p.dots) * (0.6 + 0.4 * Math.sin(t * 3 - i * 0.9));
+      dot.scale.setScalar(s * (0.6 + i * 0.25));
+      dot.position.y = 0.95 + i * 0.24 + Math.sin(t * 2 + i) * 0.03;
+      dot.visible = s > 0.02;
+    });
+
+    // Sparkles burst out on celebrations and pets.
+    const burst = cheering ? sinceCheer : petting ? sincePet : -1;
+    sparks.current.forEach((spark, i) => {
+      if (!spark) return;
+      if (burst < 0) {
+        spark.visible = false;
+        return;
+      }
+      const angle = (i / SPARKS) * Math.PI * 2;
+      const r = 0.9 + burst * (cheer.current.big ? 2.2 : 1.6);
+      spark.visible = true;
+      spark.position.set(Math.cos(angle) * r, 0.2 + Math.sin(angle) * r * 0.8, 0.3);
+      spark.rotation.z = t * 4 + i;
+      spark.scale.setScalar(Math.max(0, 1 - burst / 1.2) * (cheering && cheer.current.big ? 1.3 : 1));
+    });
+  });
+
+  const toon = (color: string) => <meshToonMaterial color={color} gradientMap={gradient} />;
+
+  return (
+    <group ref={root}>
+      <group ref={body}>
+        {/* Body */}
+        <mesh scale={BODY}>
+          <sphereGeometry args={[1, 48, 32]} />
+          {toon(colors.body)}
+        </mesh>
+
+        {/* Eyes */}
+        {[-1, 1].map((side, i) => (
+          <group key={side} position={[side * EYE.x, EYE.y, surfaceZ(EYE.x, EYE.y) - 0.04]} rotation={facing(side * EYE.x, EYE.y)}>
+            <group
+              ref={(g) => {
+                if (g) eyes.current[i] = g;
+              }}
+            >
+              <mesh scale={[1, 1.15, 0.7]}>
+                <sphereGeometry args={[EYE.r, 24, 16]} />
+                <meshBasicMaterial color="#ffffff" />
+              </mesh>
+              <group
+                ref={(g) => {
+                  if (g) pupils.current[i] = g;
+                }}
+              >
+                <mesh scale={[1, 1.1, 0.5]}>
+                  <sphereGeometry args={[0.115, 20, 14]} />
+                  <meshBasicMaterial color={colors.ink} />
+                </mesh>
+                <mesh position={[0.04, 0.05, 0.05]}>
+                  <sphereGeometry args={[0.035, 10, 8]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+              </group>
+            </group>
+            {/* ^ ^ when happy */}
+            <mesh
+              ref={(m) => {
+                if (m) happyEyes.current[i] = m;
+              }}
+              position={[0, -0.03, EYE.r * 0.55]}
+              visible={false}
+            >
+              <torusGeometry args={[0.1, 0.03, 8, 20, Math.PI]} />
+              <meshBasicMaterial color={colors.ink} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Cheeks */}
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * CHEEK.x, CHEEK.y, surfaceZ(CHEEK.x, CHEEK.y) + 0.006]} rotation={facing(side * CHEEK.x, CHEEK.y)}>
+            <circleGeometry args={[0.11, 24]} />
+            <meshBasicMaterial color={colors.cheek} transparent opacity={0.7} />
+          </mesh>
+        ))}
+
+        {/* Mouth */}
+        <mesh ref={mouthSmile} position={[0, MOUTH.y, surfaceZ(0, MOUTH.y) + 0.005]} rotation={[facing(0, MOUTH.y)[0], 0, Math.PI]}>
+          <torusGeometry args={[0.09, 0.022, 8, 20, Math.PI]} />
+          <meshBasicMaterial color={colors.ink} />
+        </mesh>
+        <mesh ref={mouthOpen} position={[0, MOUTH.y - 0.02, surfaceZ(0, MOUTH.y - 0.02) + 0.006]} rotation={facing(0, MOUTH.y - 0.02)} visible={false}>
+          <circleGeometry args={[0.07, 20]} />
+          <meshBasicMaterial color={colors.ink} />
+        </mesh>
+
+        {/* Arms */}
+        <group ref={armL} position={[-0.88, -0.22, 0.1]}>
+          <mesh position={[-0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
+            {toon(colors.body)}
+          </mesh>
+        </group>
+        <group ref={armR} position={[0.88, -0.22, 0.1]}>
+          <mesh position={[0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
+            {toon(colors.body)}
+          </mesh>
+        </group>
+
+        {/* Feet */}
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.36, -0.86, 0.22]} scale={[1.2, 0.6, 1.4]}>
+            <sphereGeometry args={[0.15, 16, 12]} />
+            {toon(colors.body)}
+          </mesh>
+        ))}
+
+        {/* Headphones in focus mode */}
+        {focus && (
+          <group>
+            <mesh position={[0, 0.05, 0]} rotation={[0, 0, 0]}>
+              <torusGeometry args={[0.98, 0.055, 10, 40, Math.PI]} />
+              {toon(colors.phones)}
+            </mesh>
+            {[-1, 1].map((side) => (
+              <group key={side} position={[side * 0.98, 0.1, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <mesh>
+                  <cylinderGeometry args={[0.25, 0.25, 0.2, 28]} />
+                  {toon(colors.cups)}
+                </mesh>
+                <mesh position={[0, side * -0.11, 0]}>
+                  <cylinderGeometry args={[0.17, 0.17, 0.04, 24]} />
+                  {toon(colors.phones)}
+                </mesh>
+              </group>
+            ))}
+          </group>
+        )}
+      </group>
+
+      {/* Thought dots */}
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[0.75 + i * 0.22, 1.05, 0.2]}
+          ref={(m) => {
+            if (m) dots.current[i] = m;
+          }}
+          visible={false}
+        >
+          <sphereGeometry args={[0.09, 14, 10]} />
+          <meshBasicMaterial color={dark ? "#e8f2ea" : "#ffffff"} />
+        </mesh>
+      ))}
+
+      {/* Sparkles */}
+      {Array.from({ length: SPARKS }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            if (m) sparks.current[i] = m;
+          }}
+          visible={false}
+        >
+          <octahedronGeometry args={[0.08, 0]} />
+          <meshBasicMaterial color={i % 3 === 0 ? colors.cheek : colors.sparkle} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export default function BuddyScene(props: BuddySceneProps) {
+  // Stop rendering while the tab is in the background.
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === "visible");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  return (
+    <Canvas
+      frameloop={!visible ? "never" : props.reduced ? "demand" : "always"}
+      dpr={[1, 2]}
+      camera={{ position: [0, 0.15, 6.2], fov: 32 }}
+      gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
+      style={{ pointerEvents: "none" }}
+      aria-hidden
+    >
+      <ambientLight intensity={1.1} />
+      <directionalLight position={[2.5, 3, 4]} intensity={1.6} />
+      <Blob {...props} />
+    </Canvas>
+  );
+}

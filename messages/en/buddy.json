@@ -1,0 +1,17 @@
+{
+  "label": "Your buddy is {mood}. Click to pet it.",
+  "moods": {
+    "thinking": "thinking",
+    "talking": "listening",
+    "working": "working with you",
+    "resting": "resting",
+    "sleeping": "sleeping"
+  },
+  "commands": {
+    "hide": "Hide the buddy",
+    "show": "Show the buddy",
+    "group": "Buddy"
+  },
+  "hidden": "Buddy hidden. Bring it back from the command palette.",
+  "shown": "Hi again!"
+}

@@ -168,3 +168,14 @@ html:has([data-runner-footer]) [data-sonner-toaster] {
   --offset-bottom: 6rem !important;
   --mobile-offset-bottom: calc(env(safe-area-inset-bottom) + 5.5rem) !important;
 }
+
+/* Buddy: the little "z z z" floating up while it sleeps. */
+@keyframes buddy-z {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.8); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(6px, -14px) scale(1.15); }
+}
+.buddy-z { animation: buddy-z 2.4s ease-out infinite; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .buddy-z { animation: none; opacity: 0.8; }
+}
