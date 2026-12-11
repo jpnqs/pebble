@@ -34,6 +34,18 @@ const PRICES: Record<string, Price> = {
   "claude-haiku-4-5": { input: 1, output: 5 },
 };
 
+/**
+ * For models newer than this table (a "newest of" choice picks them up the day they ship): price
+ * them like the newest listed model of the same line, and say so.
+ */
+const LINE_STAND_IN: Record<string, string> = {
+  haiku: "claude-haiku-5-5",
+  sonnet: "claude-sonnet-5-5",
+  opus: "claude-opus-5-5",
+  fable: "claude-fable-5-2",
+  mythos: "claude-mythos-5-2",
+};
+
 /** Cache writes (5-minute cache) cost 1.25× input. */
 const CACHE_WRITE = 1.25;
 
@@ -64,9 +76,22 @@ export function priceOf(model: string | null | undefined): Price | null {
   return prefix ? PRICES[prefix]! : null;
 }
 
-/** Estimated USD for some usage, or null when the model's price isn't known. */
-export function costOf(usage: TokenUsage, model: string | null | undefined): number | null {
-  const p = priceOf(model);
+/**
+ * The model whose list price applies: the model itself, or for an unlisted one the newest listed
+ * model of its line (`line` from the Models API, else read from the id). Null when nothing fits.
+ */
+export function pricedAs(model: string | null | undefined, line?: string | null): { id: string; standIn: boolean } | null {
+  if (!model) return null;
+  if (priceOf(model)) return { id: model, standIn: false };
+  const family = line ?? baseModelId(model).match(/^claude-([a-z]+)/)?.[1] ?? null;
+  const standIn = family ? LINE_STAND_IN[family] : undefined;
+  return standIn ? { id: standIn, standIn: true } : null;
+}
+
+/** Estimated USD for some usage, or null when no price applies. */
+export function costOf(usage: TokenUsage, model: string | null | undefined, line?: string | null): number | null {
+  const as = pricedAs(model, line);
+  const p = as && priceOf(as.id);
   if (!p) return null;
   const read = p.cacheRead ?? p.input / 10;
   return (

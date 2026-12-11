@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costOf, formatCost, priceOf } from "./pricing";
+import { costOf, formatCost, priceOf, pricedAs } from "./pricing";
 
 describe("costOf", () => {
   it("prices input, output and cache by the model that answered", () => {
@@ -19,6 +19,18 @@ describe("costOf", () => {
     expect(priceOf("claude-opus-5-5-preview")).toEqual(priceOf("claude-opus-5-5"));
     expect(costOf({ input: 10, output: 10, cacheRead: 0, cacheWrite: 0 }, "claude-future-9")).toBeNull();
     expect(costOf({ input: 10, output: 10, cacheRead: 0, cacheWrite: 0 }, undefined)).toBeNull();
+  });
+});
+
+describe("models newer than the table", () => {
+  it("are priced like the newest listed model of their line", () => {
+    const usage = { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 };
+    expect(pricedAs("claude-haiku-5-6", "haiku")).toEqual({ id: "claude-haiku-5-5", standIn: true });
+    expect(costOf(usage, "claude-haiku-5-6", "haiku")).toBeCloseTo(0.1);
+    // Without a line from the API, the id tells.
+    expect(costOf(usage, "claude-sonnet-6")).toBeCloseTo(2);
+    expect(pricedAs("claude-haiku-5-5")).toEqual({ id: "claude-haiku-5-5", standIn: false });
+    expect(pricedAs("gpt-9")).toBeNull();
   });
 });
 

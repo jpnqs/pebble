@@ -131,6 +131,8 @@ export type ChatUsage = {
   cacheWrite: number;
   /** The model that answered (a fallback may differ from the one asked for), for pricing. */
   model: string;
+  /** Its line from the Models API (haiku, sonnet, …), to estimate models newer than the price list. */
+  line: string | null;
 };
 
 /**
@@ -155,7 +157,7 @@ export async function chatWithTools(opts: {
   const model = await pickModel(opts.apiKey, opts.model);
   if (!model.ok) return model;
   const api = client(opts.apiKey);
-  const usage: ChatUsage = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, model: model.data.id };
+  const usage: ChatUsage = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, model: model.data.id, line: model.data.line };
   const messages: Anthropic.Beta.BetaMessageParam[] = opts.history.map((t) => ({ role: t.role, content: t.text }));
   const said: string[] = [];
   try {
@@ -175,7 +177,11 @@ export async function chatWithTools(opts: {
         output_config: { effort: opts.effort },
       });
       usage.calls++;
-      if (response.model) usage.model = response.model;
+      if (response.model && response.model !== usage.model) {
+        // A fallback answered: its line is unknown here, so pricing reads it from the id.
+        usage.model = response.model;
+        usage.line = null;
+      }
       usage.input += response.usage.input_tokens;
       usage.output += response.usage.output_tokens;
       usage.cacheRead += response.usage.cache_read_input_tokens ?? 0;

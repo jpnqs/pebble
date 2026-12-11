@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NARROW_QUERY, useHydrated, useMediaQuery } from "@/features/tasks/lib/use-media-query";
 import { taskDetail } from "@/features/tasks/use-task-detail";
-import { costOf, formatCost, PRICES_AS_OF } from "@/lib/ai/pricing";
+import { costOf, formatCost, pricedAs, PRICES_AS_OF } from "@/lib/ai/pricing";
 import { formatDay } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
@@ -264,7 +264,8 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
   const priced = messages.flatMap((m) => (m.usage ? [m.usage] : []));
   if (priced.length === 0) return null;
   const tokens = priced.reduce((n, u) => n + u.input + u.output + u.cacheRead + u.cacheWrite, 0);
-  const costs = priced.map((u) => ({ model: u.model || "?", cost: costOf(u, u.model) }));
+  const costs = priced.map((u) => ({ model: u.model || "?", cost: costOf(u, u.model, u.line), as: pricedAs(u.model, u.line) }));
+  const standIns = [...new Set(costs.filter((c) => c.as?.standIn).map((c) => `${c.model} → ${c.as!.id}`))];
   const known = costs.filter((c) => c.cost !== null);
   const unknownModels = [...new Set(costs.filter((c) => c.cost === null).map((c) => c.model))];
   const total = known.reduce((n, c) => n + c.cost!, 0);
@@ -273,9 +274,14 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
   return (
     <div
       className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums"
-      title={t("hint", { asOf: PRICES_AS_OF, models })}
+      title={[t("hint", { asOf: PRICES_AS_OF, models }), ...standIns.map((pair) => t("standIn", { pair }))].join("\n")}
     >
-      {known.length > 0 && <span className="font-medium text-foreground/80">{t("total", { cost: formatCost(total) })}</span>}
+      {known.length > 0 && (
+        <span className="font-medium text-foreground/80">
+          {t("total", { cost: formatCost(total) })}
+          {standIns.length > 0 && <span className="font-normal text-muted-foreground">{t("estimated")}</span>}
+        </span>
+      )}
       <span>{t("replies", { count: priced.length, tokens: compact.format(tokens) })}</span>
       {unknownModels.length > 0 && <span>{t("unknown", { models: unknownModels.join(", ") })}</span>}
       {known.length > 0 && (
@@ -328,7 +334,7 @@ function Message({
           title={t("tokensDetail", { calls: u.calls, input: u.input, output: u.output, cached: u.cacheRead })}
         >
           {(() => {
-            const cost = costOf(u, u.model);
+            const cost = costOf(u, u.model, u.line);
             return cost === null
               ? t("tokens", { count: total, short: compact.format(total) })
               : t("replyCost", { tokens: compact.format(total), cost: formatCost(cost) });

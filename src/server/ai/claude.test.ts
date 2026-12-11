@@ -65,7 +65,7 @@ describe("chatWithTools", () => {
 
     expect(result).toEqual({
       ok: true,
-      data: { text: "Two things today.", stopped: false, usage: { calls: 2, input: 130, output: 35, cacheRead: 90, cacheWrite: 0, model: "claude-test" } },
+      data: { text: "Two things today.", stopped: false, usage: { calls: 2, input: 130, output: 35, cacheRead: 90, cacheWrite: 0, model: "claude-test", line: "haiku" } },
     });
     expect(runTool).toHaveBeenCalledWith("tasks", { view: "today" });
     const [first, second] = create.mock.calls.map((c) => c[0]);

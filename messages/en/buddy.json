@@ -112,7 +112,9 @@
       "replies": "{count, plural, one {# reply} other {# replies}} · {tokens} tokens",
       "projection": "≈ {avg} each · {hundred} per 100",
       "hint": "Estimated from Anthropic's list prices ({asOf}) for {models}. Billed to your own Anthropic key.",
-      "unknown": "no price known for {models}"
+      "unknown": "no price known for {models}",
+      "estimated": " (est.)",
+      "standIn": "{pair}: newer than the price list, so priced like the newest listed model of its line."
     }
   }
 }
