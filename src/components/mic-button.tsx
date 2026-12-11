@@ -41,7 +41,8 @@ export function MicButton({
   /** Start listening as soon as it mounts (e.g. quick add opened by voice). */
   autoStart?: boolean;
   showLanguage?: boolean;
-  size?: "sm" | "md";
+  /** `touch`: big tap targets on phones, `md` from the sm breakpoint up. */
+  size?: "sm" | "md" | "touch";
   className?: string;
 }) {
   const t = useTranslations("shell.voice");
@@ -69,7 +70,7 @@ export function MicButton({
   const nextLang = VOICE_LANGS[(VOICE_LANGS.indexOf(lang) + 1) % VOICE_LANGS.length];
 
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-0.5", className)}>
+    <span className={cn("inline-flex shrink-0 items-center gap-0.5", size === "touch" && "max-sm:gap-2", className)}>
       {showLanguage && (
         <button
           type="button"
@@ -77,7 +78,11 @@ export function MicButton({
           disabled={listening}
           title={t("language", { lang: short })}
           aria-label={t("language", { lang: short })}
-          className="rounded-md px-1 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground hover:text-foreground disabled:opacity-50"
+          className={cn(
+            "rounded-md px-1 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground hover:text-foreground disabled:opacity-50",
+            size === "touch" &&
+              "max-sm:h-11 max-sm:min-w-11 max-sm:rounded-xl max-sm:bg-muted/60 max-sm:px-3 max-sm:text-xs max-sm:active:scale-95",
+          )}
         >
           {short}
         </button>
@@ -90,7 +95,8 @@ export function MicButton({
         title={listening ? t("stop") : t("start")}
         className={cn(
           "relative grid place-items-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          size === "md" ? "size-9 md:size-8" : "size-8 md:size-7",
+          size === "md" ? "size-9 md:size-8" : size === "touch" ? "size-12 sm:size-8" : "size-8 md:size-7",
+          size === "touch" && !listening && "max-sm:bg-muted/60 max-sm:active:scale-95",
           listening
             ? "bg-primary text-primary-foreground"
             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
@@ -108,7 +114,7 @@ export function MicButton({
             />
           )}
         </AnimatePresence>
-        <Mic className="relative size-4" />
+        <Mic className={cn("relative size-4", size === "touch" && "max-sm:size-5")} />
       </button>
     </span>
   );
