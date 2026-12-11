@@ -36,7 +36,8 @@ type SaveState = "saved" | "dirty" | "saving" | "error";
 export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; initialNotes: string }) {
   const t = useTranslations("meetings");
   const [value, setValue] = useState(initialNotes);
-  const [mode, setMode] = useState<"edit" | "preview">("edit");
+  // Existing notes open as readable text; a click anywhere in them switches to writing.
+  const [mode, setMode] = useState<"edit" | "preview">(initialNotes.trim() ? "preview" : "edit");
   const [status, setStatus] = useState<SaveState>("saved");
   const [lineTop, setLineTop] = useState<number | null>(null);
   const [canConvert, setCanConvert] = useState(false);
@@ -335,11 +336,12 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
         </div>
       ) : (
         <div
-          onDoubleClick={() => {
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a, input")) return;
             setMode("edit");
             requestAnimationFrame(() => ref.current?.focus());
           }}
-          className="min-h-40 rounded-xl px-4 py-3 md:px-5"
+          className="min-h-40 cursor-text rounded-xl px-4 py-3 transition-colors hover:bg-muted/30 md:px-5"
         >
           {value.trim() ? (
             <div className={MARKDOWN}>
@@ -350,10 +352,12 @@ export function NotesEditor({ meetingId, initialNotes }: { meetingId: string; in
           )}
         </div>
       )}
-      <p className="hidden px-1 text-xs text-muted-foreground/80 md:flex md:items-center md:gap-1.5">
-        <Shortcut keys={LINE_TO_TASK_KEY} />
-        {t("notes.toTaskFooter")}
-      </p>
+      {mode === "edit" && (
+        <p className="hidden px-1 text-xs text-muted-foreground/80 md:flex md:items-center md:gap-1.5">
+          <Shortcut keys={LINE_TO_TASK_KEY} />
+          {t("notes.toTaskFooter")}
+        </p>
+      )}
     </section>
   );
 }
