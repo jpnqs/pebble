@@ -78,13 +78,16 @@ export function useSpeechToText({
   onFinal,
   onEnd,
   continuous = false,
+  silenceMs,
 }: {
   /** Called with each finished phrase. */
   onFinal: (text: string) => void;
   /** Called when listening stops (silence, stop() or an error). */
   onEnd?: () => void;
-  /** Keep listening across pauses until stopped. */
+  /** Keep listening across pauses until stopped (restarting if the browser ends the session early). */
   continuous?: boolean;
+  /** With `continuous`: stop on its own after this much silence. */
+  silenceMs?: number;
 }) {
   const lang = useVoiceLang();
   const supported = useSpeechSupported();
@@ -92,6 +95,12 @@ export function useSpeechToText({
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<SpeechError | null>(null);
   const recRef = useRef<Recognition | null>(null);
+  // Whether the current session was meant to end (stop(), silence, an error), vs. the browser
+  // cutting a continuous session short, which we quietly restart.
+  const endingRef = useRef(false);
+  const silenceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const restartsRef = useRef<number[]>([]);
+  const restartRef = useRef<() => void>(() => {});
   const onFinalRef = useRef(onFinal);
   const onEndRef = useRef(onEnd);
   useEffect(() => {
@@ -100,64 +109,104 @@ export function useSpeechToText({
   });
 
   const stop = useCallback(() => {
+    endingRef.current = true;
+    clearTimeout(silenceRef.current);
     recRef.current?.stop();
   }, []);
 
-  const start = useCallback(() => {
-    const Ctor = getCtor();
-    if (!Ctor || recRef.current) return;
-    const rec = new Ctor();
-    rec.lang = lang;
-    rec.continuous = continuous;
-    rec.interimResults = true;
-    rec.onresult = (e) => {
-      let pending = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        const text = r[0].transcript;
-        if (r.isFinal) {
-          const clean = text.trim();
-          if (clean) onFinalRef.current(clean);
-        } else {
-          pending += text;
-        }
-      }
-      setInterim(pending.trim());
-    };
-    rec.onerror = (e) => {
-      if (e.error === "aborted") return;
-      setError(
-        e.error === "not-allowed" || e.error === "service-not-allowed"
-          ? "not-allowed"
-          : e.error === "no-speech"
-            ? "no-speech"
-            : e.error === "network"
-              ? "network"
-              : "other",
-      );
-    };
-    rec.onend = () => {
-      recRef.current = null;
-      setListening(false);
-      setInterim("");
-      onEndRef.current?.();
-    };
-    recRef.current = rec;
-    setError(null);
-    setListening(true);
-    try {
-      rec.start();
-    } catch {
-      recRef.current = null;
-      setListening(false);
-      setError("other");
-    }
-  }, [lang, continuous]);
+  const armSilence = useCallback(() => {
+    if (!continuous || !silenceMs) return;
+    clearTimeout(silenceRef.current);
+    silenceRef.current = setTimeout(stop, silenceMs);
+  }, [continuous, silenceMs, stop]);
 
+  const begin = useCallback(
+    (fresh: boolean) => {
+      const Ctor = getCtor();
+      if (!Ctor || recRef.current) return;
+      if (fresh) {
+        endingRef.current = false;
+        restartsRef.current = [];
+      }
+      const rec = new Ctor();
+      rec.lang = lang;
+      rec.continuous = continuous;
+      rec.interimResults = true;
+      rec.onresult = (e) => {
+        armSilence();
+        let pending = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          const text = r[0].transcript;
+          if (r.isFinal) {
+            const clean = text.trim();
+            if (clean) onFinalRef.current(clean);
+          } else {
+            pending += text;
+          }
+        }
+        setInterim(pending.trim());
+      };
+      rec.onerror = (e) => {
+        if (e.error === "aborted") return;
+        endingRef.current = true;
+        setError(
+          e.error === "not-allowed" || e.error === "service-not-allowed"
+            ? "not-allowed"
+            : e.error === "no-speech"
+              ? "no-speech"
+              : e.error === "network"
+                ? "network"
+                : "other",
+        );
+      };
+      rec.onend = () => {
+        recRef.current = null;
+        setInterim("");
+        if (continuous && !endingRef.current) {
+          // The browser ended early (some do after each phrase or a minute): carry on listening,
+          // unless that keeps happening, which means something is wrong.
+          const now = Date.now();
+          restartsRef.current = [...restartsRef.current.filter((t) => now - t < 10_000), now];
+          if (restartsRef.current.length <= 5) {
+            restartRef.current();
+            return;
+          }
+        }
+        clearTimeout(silenceRef.current);
+        setListening(false);
+        onEndRef.current?.();
+      };
+      recRef.current = rec;
+      if (fresh) setError(null);
+      setListening(true);
+      try {
+        rec.start();
+        armSilence();
+      } catch {
+        recRef.current = null;
+        setListening(false);
+        setError("other");
+      }
+    },
+    [lang, continuous, armSilence],
+  );
+
+  useEffect(() => {
+    restartRef.current = () => begin(false);
+  });
+  const start = useCallback(() => begin(true), [begin]);
   const toggle = useCallback(() => (recRef.current ? stop() : start()), [start, stop]);
 
   // Never keep the mic open after the component goes away.
-  useEffect(() => () => recRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      endingRef.current = true;
+      clearTimeout(silenceRef.current);
+      recRef.current?.abort();
+    },
+    [],
+  );
 
   return { supported, listening, interim, error, start, stop, toggle, lang };
 }

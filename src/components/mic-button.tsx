@@ -29,6 +29,7 @@ export function MicButton({
   onInterim,
   onEnd,
   continuous = false,
+  silenceMs,
   autoStart = false,
   showLanguage = true,
   size = "md",
@@ -38,6 +39,8 @@ export function MicButton({
   onInterim?: (text: string) => void;
   onEnd?: () => void;
   continuous?: boolean;
+  /** With `continuous`: stop on its own after this much silence. */
+  silenceMs?: number;
   /** Start listening as soon as it mounts (e.g. quick add opened by voice). */
   autoStart?: boolean;
   showLanguage?: boolean;
@@ -46,7 +49,7 @@ export function MicButton({
   className?: string;
 }) {
   const t = useTranslations("shell.voice");
-  const speech = useSpeechToText({ onFinal, onEnd, continuous });
+  const speech = useSpeechToText({ onFinal, onEnd, continuous, silenceMs });
   const { supported, listening, interim, error, start, toggle, lang } = speech;
 
   useEffect(() => {

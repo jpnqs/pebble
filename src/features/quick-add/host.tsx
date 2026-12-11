@@ -51,6 +51,9 @@ function useOptions(open: boolean) {
 }
 
 const AI_PREF_KEY = "taskify:quick-add-ai";
+/** Quiet time before dictation stops: opened by voice (then adds on its own) / mic tapped. */
+const VOICE_SILENCE_MS = 2500;
+const DICTATION_SILENCE_MS = 6000;
 
 /** Per-device choice to let Claude interpret quick add (on by default once a key is saved). */
 function useAiPreference() {
@@ -482,7 +485,17 @@ function QuickAddForm({
             <span className="sm:hidden">{t("ai.short")}</span>
           </button>
         )}
-        <MicButton onFinal={appendSpoken} onInterim={setInterim} onEnd={onSpeechEnd} autoStart={voice} size="touch" />
+        {/* Keeps listening through pauses; stops after a few quiet seconds (sooner when opened by voice,
+            which then adds or asks Claude on its own). */}
+        <MicButton
+          onFinal={appendSpoken}
+          onInterim={setInterim}
+          onEnd={onSpeechEnd}
+          autoStart={voice}
+          continuous
+          silenceMs={voice ? VOICE_SILENCE_MS : DICTATION_SILENCE_MS}
+          size="touch"
+        />
         <Button
           className="ml-auto h-11 shrink-0 rounded-xl px-5 text-base sm:hidden"
           disabled={aiView.status === "thinking" || (aiView.status !== "review" && !(aiMode ? text.trim() : parsed.title))}
