@@ -192,16 +192,19 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
           ) : (
             <div className="space-y-6">
               <TrayList weekStart={weekStart} isThisWeek={isThisWeek} tasks={byPlace.get("tray") ?? EMPTY} ctx={ctx} layout="stack" />
-              {days.map((day) => (
-                <DayList
-                  key={day.date}
-                  day={day}
-                  tasks={byPlace.get(day.date) ?? EMPTY}
-                  ctx={ctx}
-                  capacityMin={capacityMin}
-                  layout="stack"
-                />
-              ))}
+              {/* On phones, empty past days are just noise above today. */}
+              {days
+                .filter((day) => !day.isPast || (byPlace.get(day.date)?.length ?? 0) > 0)
+                .map((day) => (
+                  <DayList
+                    key={day.date}
+                    day={day}
+                    tasks={byPlace.get(day.date) ?? EMPTY}
+                    ctx={ctx}
+                    capacityMin={capacityMin}
+                    layout="stack"
+                  />
+                ))}
             </div>
           )}
         </WeekDnd>
