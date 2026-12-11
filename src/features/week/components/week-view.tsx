@@ -107,7 +107,7 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
             {isThisWeek ? t("title") : t("otherWeek")}
           </p>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{formatWeekRange(weekStart)}</h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm text-muted-foreground">
             <span>{t("summary.open", { count: planned.length })}</span>
             {planned.length > 0 && (
               <span className="flex items-center gap-2" title={t("summary.capacityHint")}>
