@@ -1,13 +1,12 @@
 {
   "models": {
-    "claude-opus-5-5": "Claude Opus 5.5",
-    "claude-sonnet-5-5": "Claude Sonnet 5.5",
-    "claude-haiku-5-5": "Claude Haiku 5.5"
-  },
-  "modelHints": {
-    "claude-opus-5-5": "Most capable",
-    "claude-sonnet-5-5": "Balanced",
-    "claude-haiku-5-5": "Fastest, lowest cost"
+    "newest": "Newest {line}",
+    "lines": "Always the newest",
+    "exact": "A specific model",
+    "retiring": "retiring",
+    "unavailable": "No longer offered",
+    "loading": "Loading models…",
+    "none": "Couldn't load models. Check your key."
   },
   "errors": {
     "no_key": "Add your Anthropic API key in Settings to use AI.",

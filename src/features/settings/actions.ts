@@ -10,10 +10,10 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { userSettings } from "@/db/schema";
-import { AI_MODELS } from "@/lib/ai/models";
+import { isModelChoice, type AiModelInfo, type AiResult } from "@/lib/ai/models";
 import { auth } from "@/lib/auth";
-import { checkApiKey } from "@/server/ai/claude";
-import { hasAiKey, writeAiSettings } from "@/server/ai/config";
+import { checkApiKey, listModels } from "@/server/ai/claude";
+import { getAiConfig, hasAiKey, writeAiSettings } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -105,6 +105,14 @@ export async function aiAvailable(): Promise<boolean> {
   return hasAiKey(userId);
 }
 
+/** Models the user's key can use (from Anthropic's Models API; no tokens spent). */
+export async function listAiModels(): Promise<AiResult<AiModelInfo[]>> {
+  const { userId } = await getUserContext();
+  const { apiKey } = await getAiConfig(userId);
+  if (!apiKey) return { ok: false, error: "no_key" };
+  return listModels(apiKey);
+}
+
 export async function removeAiKey(): Promise<ActionResult> {
   const { userId } = await getUserContext();
   await writeAiSettings(userId, { apiKey: null });
@@ -112,7 +120,7 @@ export async function removeAiKey(): Promise<ActionResult> {
   return { ok: true };
 }
 
-const aiModel = z.enum(AI_MODELS);
+const aiModel = z.string().refine(isModelChoice);
 const aiPatch = z
   .object({
     quickAddEnabled: z.boolean(),

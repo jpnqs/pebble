@@ -2,16 +2,25 @@
 
 import { ExternalLink, KeyRound, Loader2, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { setAiAvailable } from "@/components/ai/use-ai-available";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { AI_MODELS, type AiModelId } from "@/lib/ai/models";
+import { lineOf, modelLines, NEWEST, newestOfLine, type AiModelChoice, type AiModelInfo } from "@/lib/ai/models";
 import type { AiSettingsView } from "@/server/ai/config";
-import { removeAiKey, saveAiKey, updateAiSettings, type AiSettingsPatch } from "./actions";
+import { listAiModels, removeAiKey, saveAiKey, updateAiSettings, type AiSettingsPatch } from "./actions";
 import { Row, Section } from "./section";
 
 const CONSOLE_KEYS_URL = "https://console.anthropic.com/settings/keys";
@@ -25,6 +34,21 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
   const [key, setKey] = useState("");
   const [checking, startCheck] = useTransition();
   const [, startTransition] = useTransition();
+  // Models come from Anthropic's Models API (per key), so new releases appear without an update.
+  const [models, setModels] = useState<{ hint: string | null; list: AiModelInfo[] | null }>({ hint: null, list: null });
+  useEffect(() => {
+    if (!settings.hasKey || models.hint === settings.keyHint) return;
+    let cancelled = false;
+    void listAiModels()
+      .catch(() => ({ ok: false as const }))
+      .then((res) => {
+        if (!cancelled) setModels({ hint: settings.keyHint, list: res.ok ? res.data : [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.hasKey, settings.keyHint, models.hint]);
+  const modelList = settings.hasKey && models.hint === settings.keyHint ? models.list : null;
 
   function submitKey(e: React.FormEvent) {
     e.preventDefault();
@@ -139,6 +163,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
         <ModelSelect
           id="ai-quick-add-model"
           value={settings.quickAddModel}
+          models={modelList}
           disabled={!settings.hasKey}
           onChange={(quickAddModel) => save({ quickAddModel })}
         />
@@ -148,6 +173,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
         <ModelSelect
           id="ai-meetings-model"
           value={settings.meetingsModel}
+          models={modelList}
           disabled={!settings.hasKey}
           onChange={(meetingsModel) => save({ meetingsModel })}
         />
@@ -157,6 +183,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
         <ModelSelect
           id="ai-tasks-model"
           value={settings.tasksModel}
+          models={modelList}
           disabled={!settings.hasKey}
           onChange={(tasksModel) => save({ tasksModel })}
         />
@@ -166,6 +193,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
         <ModelSelect
           id="ai-projects-model"
           value={settings.projectsModel}
+          models={modelList}
           disabled={!settings.hasKey}
           onChange={(projectsModel) => save({ projectsModel })}
         />
@@ -177,27 +205,66 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
 function ModelSelect({
   id,
   value,
+  models,
   disabled,
   onChange,
 }: {
   id: string;
-  value: AiModelId;
+  value: AiModelChoice;
+  /** Null while loading (or without a key). */
+  models: AiModelInfo[] | null;
   disabled?: boolean;
-  onChange: (model: AiModelId) => void;
+  onChange: (model: AiModelChoice) => void;
 }) {
-  const t = useTranslations("ai");
+  const t = useTranslations("ai.models");
+  const cap = (line: string) => line.charAt(0).toUpperCase() + line.slice(1);
+  const label = (choice: AiModelChoice) => {
+    const line = lineOf(choice);
+    return line ? t("newest", { line: cap(line) }) : (models?.find((m) => m.id === choice)?.name ?? choice);
+  };
+  const lines = models ? modelLines(models) : [];
+  const known = models !== null && (lines.some((l) => `${NEWEST}${l}` === value) || models.some((m) => m.id === value));
+
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as AiModelId)} disabled={disabled}>
+    <Select value={value} onValueChange={onChange} disabled={disabled || models === null}>
       <SelectTrigger id={id} className="h-10! w-full sm:w-56">
-        <SelectValue />
+        <SelectValue>{models === null && !disabled ? t("loading") : label(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {AI_MODELS.map((model) => (
-          <SelectItem key={model} value={model}>
-            <span>{t(`models.${model}`)}</span>
-            <span className="text-xs text-muted-foreground">{t(`modelHints.${model}`)}</span>
+        {models !== null && !known && (
+          <SelectItem value={value}>
+            <span>{label(value)}</span>
+            <span className="text-xs text-destructive">{t("unavailable")}</span>
           </SelectItem>
-        ))}
+        )}
+        {lines.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>{t("lines")}</SelectLabel>
+            {lines.map((line) => (
+              <SelectItem key={line} value={`${NEWEST}${line}`}>
+                <span>{t("newest", { line: cap(line) })}</span>
+                <span className="text-xs text-muted-foreground">{newestOfLine(models!, line)?.name}</span>
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        )}
+        {lines.length > 0 && <SelectSeparator />}
+        {models && models.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>{t("exact")}</SelectLabel>
+            {models.map((m) => (
+              <SelectItem key={m.id} value={m.id}>
+                <span>{m.name}</span>
+                {m.deprecated && <span className="text-xs text-muted-foreground">{t("retiring")}</span>}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        )}
+        {models?.length === 0 && (
+          <SelectItem value="__none" disabled>
+            {t("none")}
+          </SelectItem>
+        )}
       </SelectContent>
     </Select>
   );
