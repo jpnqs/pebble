@@ -96,5 +96,15 @@
     "openPerson": "Open person: {name}",
     "followUpsDue": "Show follow-ups due",
     "followUpsDueCount": "Show follow-ups due ({count})"
+  },
+  "nudge": {
+    "short": "Nudge",
+    "open": "Draft a nudge to {name}",
+    "title": "Message to {name}",
+    "writing": "Claude is writing…",
+    "again": "Try again",
+    "copy": "Copy",
+    "copied": "Copied. Paste it wherever you talk to them.",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself."
   }
 }

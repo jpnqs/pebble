@@ -33,6 +33,7 @@ import {
 } from "../lib/waiting";
 import { refreshPeople } from "../store";
 import { FollowUpPicker } from "./follow-up-picker";
+import { NudgeDraft } from "./nudge-draft";
 import { PersonAvatar } from "./person-avatar";
 
 type Mode =
@@ -325,9 +326,11 @@ function WaitingActions({
     .sort()[0];
   const due = links.some((l) => isFollowUpDue(l, ctx.today));
   const days = since ? daysWaiting(since, ctx.today) : null;
+  const nudgee = links.find((l) => l.role === "waiting_on") ?? links[0];
 
   return (
     <>
+      {nudgee && <NudgeDraft taskId={task.id} personId={nudgee.id} personName={nudgee.name} daysWaiting={days} />}
       {days !== null && (
         <span
           className="hidden items-center gap-1 px-1.5 text-xs text-muted-foreground tabular-nums sm:inline-flex"
