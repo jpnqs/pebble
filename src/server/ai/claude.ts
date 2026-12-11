@@ -123,7 +123,15 @@ export type ChatTool = {
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 /** What a tool hands back. `stop` ends the turn without asking Claude again (saves a request). */
 export type ToolOutcome = { content: string; isError?: boolean; stop?: boolean };
-export type ChatUsage = { calls: number; input: number; output: number; cacheRead: number; cacheWrite: number };
+export type ChatUsage = {
+  calls: number;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  /** The model that answered (a fallback may differ from the one asked for), for pricing. */
+  model: string;
+};
 
 /**
  * A conversation turn where Claude may call tools. Tool calls and results stay inside this one
@@ -147,7 +155,7 @@ export async function chatWithTools(opts: {
   const model = await pickModel(opts.apiKey, opts.model);
   if (!model.ok) return model;
   const api = client(opts.apiKey);
-  const usage: ChatUsage = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const usage: ChatUsage = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, model: model.data.id };
   const messages: Anthropic.Beta.BetaMessageParam[] = opts.history.map((t) => ({ role: t.role, content: t.text }));
   const said: string[] = [];
   try {
@@ -167,6 +175,7 @@ export async function chatWithTools(opts: {
         output_config: { effort: opts.effort },
       });
       usage.calls++;
+      if (response.model) usage.model = response.model;
       usage.input += response.usage.input_tokens;
       usage.output += response.usage.output_tokens;
       usage.cacheRead += response.usage.cache_read_input_tokens ?? 0;
