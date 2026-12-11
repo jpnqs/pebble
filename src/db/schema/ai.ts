@@ -18,6 +18,10 @@ export const aiSettings = pgTable("ai_settings", {
   quickAddEnabled: boolean().notNull().default(true),
   quickAddModel: text().notNull().default("claude-opus-5-5"),
   meetingsModel: text().notNull().default("claude-opus-5-5"),
+  /** Small task helpers (inbox triage, steps, nudge drafts): a fast, cheap model is enough. */
+  tasksModel: text().notNull().default("claude-haiku-5-5"),
+  /** Project notes summaries and decisions. */
+  projectsModel: text().notNull().default("claude-sonnet-5-5"),
   ...timestamps,
 });
 

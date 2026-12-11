@@ -1,0 +1,2 @@
+ALTER TABLE "ai_settings" ADD COLUMN "tasks_model" text DEFAULT 'claude-haiku-5-5' NOT NULL;--> statement-breakpoint
+ALTER TABLE "ai_settings" ADD COLUMN "projects_model" text DEFAULT 'claude-sonnet-5-5' NOT NULL;
