@@ -47,14 +47,18 @@ export function MeetingRow({
         {day}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        {showProject && meeting.project && (
-          <span
-            aria-label={meeting.project.name}
-            title={meeting.project.name}
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: projectColor(meeting.project.color) }}
-          />
-        )}
+        {showProject &&
+          (meeting.project ? (
+            <span
+              aria-label={meeting.project.name}
+              title={meeting.project.name}
+              className="size-2 shrink-0 rounded-full"
+              style={{ backgroundColor: projectColor(meeting.project.color) }}
+            />
+          ) : (
+            // Keeps titles aligned with rows that have a project dot.
+            <span aria-hidden className="size-2 shrink-0" />
+          ))}
         <span className="truncate text-sm">{meeting.title}</span>
       </span>
       {shown.length > 0 && (
