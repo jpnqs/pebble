@@ -3,6 +3,7 @@
  * encrypted key never travels with the settings row that client components receive.
  */
 import { boolean, pgTable, text } from "drizzle-orm/pg-core";
+import { DEFAULT_MODELS } from "../../lib/ai/models";
 import { users } from "./auth";
 import { timestamps } from "./_shared";
 
@@ -16,12 +17,12 @@ export const aiSettings = pgTable("ai_settings", {
   apiKeyHint: text(),
   /** Let quick add interpret free text with Claude. */
   quickAddEnabled: boolean().notNull().default(true),
-  quickAddModel: text().notNull().default("claude-opus-5-5"),
-  meetingsModel: text().notNull().default("claude-opus-5-5"),
+  quickAddModel: text().notNull().default(DEFAULT_MODELS.quickAdd),
+  meetingsModel: text().notNull().default(DEFAULT_MODELS.meetings),
   /** Small task helpers (inbox triage, steps, nudge drafts): a fast, cheap model is enough. */
-  tasksModel: text().notNull().default("claude-haiku-5-5"),
+  tasksModel: text().notNull().default(DEFAULT_MODELS.tasks),
   /** Project notes summaries and decisions. */
-  projectsModel: text().notNull().default("claude-sonnet-5-5"),
+  projectsModel: text().notNull().default(DEFAULT_MODELS.projects),
   ...timestamps,
 });
 

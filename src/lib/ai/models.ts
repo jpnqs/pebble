@@ -1,17 +1,60 @@
-/** Claude models a user can pick per AI feature. Client-safe. Labels live in messages (settings.ai.models). */
-export const AI_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+/**
+ * Model choices. Nothing here names a specific model: the list comes from Anthropic's Models API
+ * (with the user's own key), and a choice is either an exact model id or `newest:<line>`, which
+ * always means the newest model of that line (haiku, sonnet, opus, …). Client-safe and pure.
+ */
 
-export type AiModelId = (typeof AI_MODELS)[number];
+/** A model from the Models API that can run our requests (structured outputs + effort). */
+export type AiModelInfo = {
+  id: string;
+  name: string;
+  /** Model line from the API (`haiku`, `sonnet`, `opus`, …), null when it belongs to none. */
+  line: string | null;
+  createdAt: string;
+  deprecated: boolean;
+};
 
-export const DEFAULT_AI_MODEL: AiModelId = "claude-opus-5-5";
+export type AiModelChoice = string;
+export const NEWEST = "newest:";
 
-/** Models that accept server-side refusal fallbacks (Haiku has none). */
-export function supportsFallbacks(model: AiModelId) {
-  return model !== "claude-haiku-5-5";
+/** Defaults per feature: cheap and fast for small helpers, stronger for summaries. */
+export const DEFAULT_MODELS = {
+  quickAdd: `${NEWEST}haiku`,
+  meetings: `${NEWEST}opus`,
+  tasks: `${NEWEST}haiku`,
+  projects: `${NEWEST}sonnet`,
+} as const satisfies Record<string, AiModelChoice>;
+
+const CHOICE = /^(newest:[a-z][a-z0-9-]{0,30}|[a-z0-9][a-z0-9._:-]{0,99})$/;
+export const isModelChoice = (value: string): value is AiModelChoice => CHOICE.test(value);
+
+export const lineOf = (choice: AiModelChoice) => (choice.startsWith(NEWEST) ? choice.slice(NEWEST.length) : null);
+
+/** The newest model of a line, preferring ones that aren't being retired. */
+export function newestOfLine(models: AiModelInfo[], line: string): AiModelInfo | null {
+  const of = models.filter((m) => m.line === line);
+  const pool = of.some((m) => !m.deprecated) ? of.filter((m) => !m.deprecated) : of;
+  return pool.reduce<AiModelInfo | null>((best, m) => (!best || m.createdAt > best.createdAt ? m : best), null);
 }
 
-export function isAiModel(value: string): value is AiModelId {
-  return (AI_MODELS as readonly string[]).includes(value);
+/** Turns a choice into a model from the list; null when it isn't (or is no longer) offered. */
+export function resolveModel(choice: AiModelChoice, models: AiModelInfo[]): AiModelInfo | null {
+  const line = lineOf(choice);
+  if (line) return newestOfLine(models, line);
+  return models.find((m) => m.id === choice) ?? null;
+}
+
+/** Lines present in the list, cheapest first where known, then the rest in API order. */
+export function modelLines(models: AiModelInfo[]): string[] {
+  const order = ["haiku", "sonnet", "opus"];
+  const lines = [...new Set(models.map((m) => m.line).filter((l): l is string => Boolean(l)))];
+  const rank = (l: string) => (order.includes(l) ? order.indexOf(l) : order.length);
+  return lines.sort((a, b) => rank(a) - rank(b));
+}
+
+/** Haiku has no server-side refusal fallback; other lines accept `fallbacks: "default"`. */
+export function supportsFallbacks(line: string | null) {
+  return line !== null && line !== "haiku";
 }
 
 /** Why an AI request did not produce a result (shown to the user via messages `ai.errors`). */

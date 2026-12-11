@@ -7,16 +7,16 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { aiSettings } from "@/db/schema";
 import { env } from "@/env";
-import { DEFAULT_AI_MODEL, isAiModel, type AiModelId } from "@/lib/ai/models";
+import { DEFAULT_MODELS, isModelChoice, type AiModelChoice } from "@/lib/ai/models";
 import { openSecret, sealSecret } from "@/lib/secret";
 
 export type AiConfig = {
   apiKey: string | null;
   quickAddEnabled: boolean;
-  quickAddModel: AiModelId;
-  meetingsModel: AiModelId;
-  tasksModel: AiModelId;
-  projectsModel: AiModelId;
+  quickAddModel: AiModelChoice;
+  meetingsModel: AiModelChoice;
+  tasksModel: AiModelChoice;
+  projectsModel: AiModelChoice;
 };
 
 /** What the settings page may show: never the key itself. */
@@ -24,20 +24,19 @@ export type AiSettingsView = {
   hasKey: boolean;
   keyHint: string | null;
   quickAddEnabled: boolean;
-  quickAddModel: AiModelId;
-  meetingsModel: AiModelId;
-  tasksModel: AiModelId;
-  projectsModel: AiModelId;
+  quickAddModel: AiModelChoice;
+  meetingsModel: AiModelChoice;
+  tasksModel: AiModelChoice;
+  projectsModel: AiModelChoice;
 };
 
-const model = (value: string | undefined, fallback: AiModelId = DEFAULT_AI_MODEL) =>
-  value && isAiModel(value) ? value : fallback;
+const model = (value: string | undefined, fallback: AiModelChoice) => (value && isModelChoice(value) ? value : fallback);
 
 const models = (r: Awaited<ReturnType<typeof row>>) => ({
-  quickAddModel: model(r?.quickAddModel),
-  meetingsModel: model(r?.meetingsModel),
-  tasksModel: model(r?.tasksModel, "claude-haiku-5-5"),
-  projectsModel: model(r?.projectsModel, "claude-sonnet-5-5"),
+  quickAddModel: model(r?.quickAddModel, DEFAULT_MODELS.quickAdd),
+  meetingsModel: model(r?.meetingsModel, DEFAULT_MODELS.meetings),
+  tasksModel: model(r?.tasksModel, DEFAULT_MODELS.tasks),
+  projectsModel: model(r?.projectsModel, DEFAULT_MODELS.projects),
 });
 
 async function row(userId: string) {
@@ -70,10 +69,10 @@ export async function writeAiSettings(
   patch: Partial<{
     apiKey: string | null;
     quickAddEnabled: boolean;
-    quickAddModel: AiModelId;
-    meetingsModel: AiModelId;
-    tasksModel: AiModelId;
-    projectsModel: AiModelId;
+    quickAddModel: AiModelChoice;
+    meetingsModel: AiModelChoice;
+    tasksModel: AiModelChoice;
+    projectsModel: AiModelChoice;
   }>,
 ) {
   const { apiKey, ...rest } = patch;
