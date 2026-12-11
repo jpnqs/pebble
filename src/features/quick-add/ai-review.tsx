@@ -27,9 +27,10 @@ export function withViewDefaults(draft: AiDraft, defaults: QuickAddDefaults): Ai
   return { ...draft, input, projectName };
 }
 
-type Chip = { key: string; kind: TokenKind; label: string };
+export type Chip = { key: string; kind: TokenKind; label: string };
 
-function chipsOf(draft: AiDraft, labels: ReturnType<typeof useQuickAddLabels>, t: ReturnType<typeof useTranslations<"quickAdd">>) {
+/** The chips shown for a suggested task (also used by inbox triage). */
+export function draftChips(draft: AiDraft, labels: ReturnType<typeof useQuickAddLabels>, t: ReturnType<typeof useTranslations<"quickAdd">>) {
   const { input } = draft;
   const chips: Chip[] = [{ key: "place", kind: "date", label: labels.place(input.placement) }];
   if (input.scheduledTime) chips.push({ key: "time", kind: "time", label: input.scheduledTime });
@@ -95,7 +96,7 @@ export function AiReview({
                 <p className="mt-0.5 line-clamp-2 pr-7 text-xs whitespace-pre-line text-muted-foreground">{draft.input.notes}</p>
               )}
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {chipsOf(draft, labels, t).map((c) => (
+                {draftChips(draft, labels, t).map((c) => (
                   <span
                     key={c.key}
                     className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium text-foreground/80", TOKEN_BG[c.kind])}
