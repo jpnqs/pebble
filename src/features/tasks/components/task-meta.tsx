@@ -61,12 +61,15 @@ export function TaskMeta({
   ctx,
   showDate = true,
   showProject = true,
+  hidePeople,
   className,
 }: {
   task: TaskView;
   ctx: TaskListCtx;
   showDate?: boolean;
   showProject?: boolean;
+  /** People not to list (e.g. the person whose group the row is in). */
+  hidePeople?: readonly string[];
   className?: string;
 }) {
   const t = useTranslations("tasks");
@@ -78,8 +81,9 @@ export function TaskMeta({
   const showScheduled = showDate && task.scheduledDate && task.scheduledDate !== ctx.today;
   const overdue = task.scheduledDate && task.scheduledDate < ctx.today && task.status === "open";
   const dueSoon = task.dueDate && task.dueDate <= ctx.today && task.status === "open";
-  const waiting = task.people.filter((p) => p.role === "waiting_on");
-  const related = task.people.filter((p) => p.role !== "waiting_on");
+  const people = hidePeople?.length ? task.people.filter((p) => !hidePeople.includes(p.id)) : task.people;
+  const waiting = people.filter((p) => p.role === "waiting_on");
+  const related = people.filter((p) => p.role !== "waiting_on");
 
   const chips = [
     showProject && task.project && (

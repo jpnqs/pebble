@@ -198,6 +198,7 @@ export function WaitingBoard({
               id={`${idPrefix}:p:${person.id}`}
               tasks={list}
               personIdsFor={() => [person.id]}
+              hidePeople={[person.id]}
             />
           </section>
         ))}
@@ -220,6 +221,7 @@ export function WaitingBoard({
       id={`${idPrefix}:list`}
       tasks={list}
       personIdsFor={(task) => (mode === "person" && personId ? [personId] : waitingLinks(task).map((l) => l.id))}
+      hidePeople={mode === "person" && personId ? [personId] : undefined}
       emptyState={emptyState}
     />
   );
@@ -246,6 +248,7 @@ function WaitingTaskList({
   since,
   ops,
   personIdsFor,
+  hidePeople,
   emptyState,
 }: {
   id: string;
@@ -254,6 +257,7 @@ function WaitingTaskList({
   since: Record<string, ISODate>;
   ops: Ops;
   personIdsFor: (task: TaskView) => string[];
+  hidePeople?: readonly string[];
   emptyState?: React.ReactNode;
 }) {
   const ids = useMemo(() => new Set(tasks.map((task) => task.id)), [tasks]);
@@ -283,6 +287,7 @@ function WaitingTaskList({
       sort="none"
       sortable={false}
       focusToggle={false}
+      hidePeople={hidePeople}
       emptyState={emptyState}
       renderActions={(task) => (
         <WaitingActions task={task} personIds={personIdsFor(task)} since={since[task.id]} ctx={ctx} ops={ops} />

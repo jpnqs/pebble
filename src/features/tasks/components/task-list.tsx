@@ -89,6 +89,8 @@ export type TaskListProps = {
   showDate?: boolean;
   /** Show the project chip. Default true (turn off inside a project). */
   showProject?: boolean;
+  /** People left out of each row's meta line (e.g. the person whose page this is). */
+  hidePeople?: readonly string[];
   /** Renders an inline "Add task" row that creates tasks in this placement. */
   addPlacement?: Placement;
   /** Extra fields for tasks created from the add row (e.g. `{ projectId }`). */
@@ -120,6 +122,7 @@ export function TaskList({
   emptyState,
   showDate = true,
   showProject = true,
+  hidePeople,
   addPlacement,
   addDefaults,
   addLabel,
@@ -313,6 +316,7 @@ export function TaskList({
                 completing={completing.has(task.id)}
                 showDate={showDate}
                 showProject={showProject}
+                hidePeople={hidePeople}
                 onToggle={() => toggle(task)}
                 onOpen={() => taskDetail.open(task.id)}
                 onSelect={() => select(id, task.id, index)}

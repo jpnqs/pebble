@@ -38,6 +38,8 @@ export type TaskRowProps = {
   completing?: boolean;
   showDate?: boolean;
   showProject?: boolean;
+  /** People left out of the meta line. */
+  hidePeople?: readonly string[];
   /** Called when the checkbox is toggled (complete or reopen). */
   onToggle: () => void;
   /** Open the detail panel. */
@@ -66,6 +68,7 @@ export function TaskRow({
   completing,
   showDate,
   showProject,
+  hidePeople,
   onToggle,
   onOpen,
   onSelect,
@@ -209,7 +212,7 @@ export function TaskRow({
               >
                 {task.title}
               </div>
-              <TaskMeta task={task} ctx={ctx} showDate={showDate} showProject={showProject} className="mt-0.5" />
+              <TaskMeta task={task} ctx={ctx} showDate={showDate} showProject={showProject} hidePeople={hidePeople} className="mt-0.5" />
             </div>
 
             {focused && !onToggleFocus && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-hidden />}

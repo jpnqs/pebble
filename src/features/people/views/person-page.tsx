@@ -53,6 +53,7 @@ async function PersonData({ id }: { id: string }) {
               tasks={agenda}
               ctx={listCtx}
               sortable={false}
+              hidePeople={[person.id]}
               addPlacement={{ kind: "anytime" }}
               addDefaults={{ people: [{ personId: person.id, role: "related" }] }}
               addLabel={t("agendaAdd")}
