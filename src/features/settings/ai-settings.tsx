@@ -4,6 +4,7 @@ import { ExternalLink, KeyRound, Loader2, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { setAiAvailable } from "@/components/ai/use-ai-available";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -38,6 +39,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
       setKey("");
       setEditing(false);
       setSettings((s) => ({ ...s, hasKey: true, keyHint: res.hint }));
+      setAiAvailable(true);
       toast.success(t("toastKeySaved"));
     });
   }
@@ -47,6 +49,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
       const res = await removeAiKey().catch(() => ({ ok: false as const }));
       if (!res.ok) return void toast.error(ts("saveError"));
       setSettings((s) => ({ ...s, hasKey: false, keyHint: null }));
+      setAiAvailable(false);
       setEditing(true);
       toast(t("toastKeyRemoved"));
     });

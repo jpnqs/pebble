@@ -13,7 +13,7 @@ import { userSettings } from "@/db/schema";
 import { AI_MODELS } from "@/lib/ai/models";
 import { auth } from "@/lib/auth";
 import { checkApiKey } from "@/server/ai/claude";
-import { writeAiSettings } from "@/server/ai/config";
+import { hasAiKey, writeAiSettings } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -97,6 +97,12 @@ export async function saveAiKey(key: string): Promise<AiKeyResult> {
   await writeAiSettings(userId, { apiKey: parsed.data });
   revalidatePath("/", "layout");
   return { ok: true, hint: parsed.data.slice(-4) };
+}
+
+/** Whether the signed-in user saved an Anthropic key (for showing AI buttons). */
+export async function aiAvailable(): Promise<boolean> {
+  const { userId } = await getUserContext();
+  return hasAiKey(userId);
 }
 
 export async function removeAiKey(): Promise<ActionResult> {
