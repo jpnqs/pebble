@@ -70,7 +70,7 @@
     "toastResolved": "No longer waiting on {name}",
     "undo": "Undo",
     "error": "Couldn't save. Please try again.",
-    "keysHint": "{followUp} followed up · {resolve} got it · {complete} done · {open} open",
+    "keysHint": "<followUp></followUp> followed up · <resolve></resolve> got it · <complete></complete> done · <open></open> open",
     "openPerson": "Open {name}"
   },
   "project": {
