@@ -28,6 +28,9 @@ We follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 - Work phase by phase as listed in PLAN.md; tick off what's done there.
 - Before committing: `npm run lint` and `npm run typecheck`.
 - Update this file when you add a convention, script or important folder.
+- **Parallel agents in git worktrees:** Turbopack refuses a `node_modules` junction that points outside the worktree
+  ("Could not find the Next.js package"). Copy `node_modules` into the worktree instead (e.g. `robocopy /E`), never run
+  dev servers on port 3000, and stop them when done.
 
 ## Setup & commands
 

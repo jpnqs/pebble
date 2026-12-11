@@ -99,10 +99,14 @@ Tables:
 ## Phases
 
 1. ✅ **Foundation:** scaffold, Drizzle + Postgres (local Docker), Better Auth sign-up/login, app shell, theme, i18n setup, command palette skeleton
-2. **Core loop:** Inbox/Today/Someday, quick add with parser, keyboard navigation, complete/undo, detail panel, settings
-3. **Planning:** Week view with drag and drop, optional times + Today timeline
-4. **Projects & people:** projects, notes, decisions log, people, waiting-on view
-5. **Meetings:** meeting notes, line → task, people links, 1:1 agenda on a person's page
-6. **Routines:** morning plan, evening wrap-up, weekly review, reset, inbox zero, custom checklists
-7. **Mobile polish & deploy:** PWA, swipe gestures, recurring tasks, Railway deployment
-8. **Later:** read-only Outlook/M365 overlay, focus session, light stats, German translation
+2. ✅ **Core loop:** Inbox/Today/Someday, quick add with parser, keyboard navigation, complete/undo, detail panel, settings
+3. ✅ **Planning:** Week view with drag and drop, optional times + Today timeline
+4. ✅ **Projects & people:** projects, notes, decisions log, people, waiting-on view
+5. ✅ **Meetings:** meeting notes, line → task, people links, 1:1 agenda on a person's page
+6. ✅ **Routines:** morning plan, evening wrap-up, weekly review, reset, inbox zero, custom checklists
+7. **Mobile polish & deploy:** ✅ PWA, ✅ swipe gestures, ✅ recurring tasks, ⏳ Railway deployment (config ready,
+   needs an email provider in `src/lib/email.ts` before inviting others)
+   - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
+8. **Later:** read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
+   German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
+   `created_at` on `task_people` for an exact "waiting since"
