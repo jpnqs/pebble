@@ -149,6 +149,7 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   wrap Claude calls in `buddy.think(promise)`, call `buddy.listen()` while recording (MicButton does) and
   `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
+  Right-click opens a help bubble (`buddy-help.tsx`); what it suggests first is decided in `help.ts` (pure, tested).
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

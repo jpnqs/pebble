@@ -31,5 +31,26 @@
     "pet1": "Hehe",
     "pet2": "That tickles!",
     "pet3": "♥"
+  },
+  "help": {
+    "intro": {
+      "morning": "Morning! Shall we plan your day together?",
+      "evening": "Long day? Let's wrap it up calmly.",
+      "inbox": "Lots to sort? I can walk you through it.",
+      "default": "Need a hand? Here's what I can help with."
+    },
+    "items": {
+      "planDay": "Plan my day",
+      "wrapUp": "Wrap up the day",
+      "sortInbox": "Sort my inbox",
+      "quickAdd": "Add a task",
+      "voiceAdd": "Add a task by voice",
+      "search": "Find anything",
+      "focus": "Focus mode",
+      "shortcuts": "Keyboard shortcuts",
+      "hide": "Hide me for now"
+    },
+    "undo": "Undo",
+    "hint": "Right-click me for help"
   }
 }

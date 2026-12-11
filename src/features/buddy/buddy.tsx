@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
+import { BuddyHelp } from "./buddy-help";
 import { spotFromDrop, spotPosition, type Insets } from "./spot";
 import { getBuddySignals, setBuddySpot, subscribeBuddySignals, useBuddyHidden, useBuddySignals, useBuddySpot } from "./store";
 
@@ -150,6 +151,13 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const [dragging, setDragging] = useState(false);
+  // Right-click (or the context-menu key, or a long press) opens the help bubble.
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpSide = !spot
+    ? viewport.width >= 768
+      ? "right"
+      : "bottom"
+    : ({ left: "right", right: "left", top: "bottom", bottom: "top" } as const)[spot.side];
   const justDragged = useRef(false);
   /** Where it was let go (top-left, px), when the drop moved it from its corner. */
   const droppedAt = useRef<{ left: number; top: number } | null>(null);
@@ -297,10 +305,15 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
       <button
         type="button"
         onClick={petIt}
+        onContextMenu={(e) => {
+          if (!draggable) return;
+          e.preventDefault();
+          setHelpOpen(true);
+        }}
         onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
         onPointerLeave={() => setHover(false)}
         aria-label={t("label", { mood: t(`moods.${mood}`) })}
-        title={t(`moods.${mood}`)}
+        title={draggable ? `${t(`moods.${mood}`)} · ${t("help.hint")}` : t(`moods.${mood}`)}
         className="group size-full rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
       >
         <BuddyScene
@@ -310,7 +323,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           pets={pets}
           dark={resolvedTheme === "dark"}
           reduced={reduced}
-          hover={hover || dragging}
+          hover={hover || dragging || helpOpen}
         />
         {mood === "sleeping" && (
           <span aria-hidden className="pointer-events-none absolute top-1 right-1 text-xs font-semibold text-muted-foreground md:top-3 md:right-3 md:text-sm">
@@ -320,6 +333,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           </span>
         )}
       </button>
+      {draggable && <BuddyHelp open={helpOpen} onOpenChange={setHelpOpen} side={helpSide} />}
     </motion.div>
   );
 }
