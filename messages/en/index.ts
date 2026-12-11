@@ -13,6 +13,7 @@ import people from "./people.json";
 import meetings from "./meetings.json";
 import routines from "./routines.json";
 import settings from "./settings.json";
+import ai from "./ai.json";
 
-const messages = { common, auth, nav, shell, palette, shortcuts, tasks, quickAdd, week, projects, people, meetings, routines, settings };
+const messages = { common, auth, nav, shell, palette, shortcuts, tasks, quickAdd, week, projects, people, meetings, routines, settings, ai };
 export default messages;

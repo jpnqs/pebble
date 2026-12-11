@@ -1,0 +1,24 @@
+{
+  "models": {
+    "claude-opus-5-5": "Claude Opus 5.5",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5",
+    "claude-haiku-5-5": "Claude Haiku 5.5"
+  },
+  "modelHints": {
+    "claude-opus-5-5": "Most capable",
+    "claude-sonnet-5-5": "Balanced",
+    "claude-haiku-5-5": "Fastest, lowest cost"
+  },
+  "errors": {
+    "no_key": "Add your Anthropic API key in Settings to use AI.",
+    "disabled": "AI for quick add is turned off in Settings.",
+    "invalid_key": "Your Anthropic API key was rejected. Check it in Settings.",
+    "rate_limited": "Your Anthropic account hit a rate limit. Try again in a moment.",
+    "overloaded": "Claude is busy right now. Try again in a moment.",
+    "model_unavailable": "Your key can't use the chosen model. Pick another one in Settings.",
+    "refused": "Claude declined this one. Try rephrasing it.",
+    "empty": "Claude didn't come back with anything usable. Try again.",
+    "failed": "Couldn't reach Claude. Check your connection and try again."
+  },
+  "openSettings": "Settings"
+}

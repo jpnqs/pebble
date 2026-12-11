@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsView } from "@/features/settings/settings-view";
+import { getAiSettingsView } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -22,7 +23,8 @@ export default async function Page() {
 
 /** Reads the session + settings at request time. */
 async function SettingsLoader() {
-  const { user, settings } = await getUserContext();
+  const { user, settings, userId } = await getUserContext();
+  const ai = await getAiSettingsView(userId);
   return (
     <SettingsView
       user={{ name: user.name, email: user.email }}
@@ -34,6 +36,7 @@ async function SettingsLoader() {
         eveningRoutineTime: settings.eveningRoutineTime,
         weeklyReviewDay: settings.weeklyReviewDay,
       }}
+      ai={ai}
     />
   );
 }

@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { AiSettingsView } from "@/server/ai/config";
 import { updateProfile, updateSettings, type SettingsPatch } from "./actions";
+import { AiSettings } from "./ai-settings";
 import { DeleteAccount } from "./delete-account";
 import { PasswordForm } from "./password-form";
 import { Row, Section } from "./section";
@@ -36,9 +38,11 @@ const noopSubscribe = () => () => {};
 export function SettingsView({
   user,
   settings: initial,
+  ai,
 }: {
   user: { name: string; email: string };
   settings: SettingsValues;
+  ai: AiSettingsView;
 }) {
   const t = useTranslations("settings");
   const { setHelpOpen } = useShell();
@@ -268,6 +272,8 @@ export function SettingsView({
           </ToggleGroup>
         </Row>
       </Section>
+
+      <AiSettings initial={ai} />
 
       <Section id="keyboard" title={t("keyboard.title")} description={t("keyboard.description")}>
         <div>

@@ -10,7 +10,10 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { userSettings } from "@/db/schema";
+import { AI_MODELS } from "@/lib/ai/models";
 import { auth } from "@/lib/auth";
+import { checkApiKey } from "@/server/ai/claude";
+import { writeAiSettings } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -76,4 +79,45 @@ export async function updateProfile(patch: { name: string }): Promise<ActionResu
 export async function getSavedTimezone(): Promise<string> {
   const { settings } = await getUserContext();
   return settings.timezone;
+}
+
+// ── AI (bring your own key) ──────────────────────────────────────────────────
+
+export type AiKeyResult = { ok: true; hint: string } | { ok: false; error: "invalid" | "invalid_key" | "unreachable" };
+
+const apiKeySchema = z.string().trim().min(20).max(400).regex(/^\S+$/);
+
+/** Checks the key with Anthropic (no tokens spent), then stores it encrypted. */
+export async function saveAiKey(key: string): Promise<AiKeyResult> {
+  const parsed = apiKeySchema.safeParse(key);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { userId } = await getUserContext();
+  const check = await checkApiKey(parsed.data);
+  if (!check.ok) return { ok: false, error: check.error === "invalid_key" ? "invalid_key" : "unreachable" };
+  await writeAiSettings(userId, { apiKey: parsed.data });
+  revalidatePath("/", "layout");
+  return { ok: true, hint: parsed.data.slice(-4) };
+}
+
+export async function removeAiKey(): Promise<ActionResult> {
+  const { userId } = await getUserContext();
+  await writeAiSettings(userId, { apiKey: null });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const aiModel = z.enum(AI_MODELS);
+const aiPatch = z
+  .object({ quickAddEnabled: z.boolean(), quickAddModel: aiModel, meetingsModel: aiModel })
+  .partial()
+  .strict();
+
+export type AiSettingsPatch = z.input<typeof aiPatch>;
+
+export async function updateAiSettings(patch: AiSettingsPatch): Promise<ActionResult> {
+  const parsed = aiPatch.safeParse(patch);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { userId } = await getUserContext();
+  await writeAiSettings(userId, parsed.data);
+  return { ok: true };
 }
