@@ -57,6 +57,8 @@ export type WaitingBoardProps = {
   emptyState?: React.ReactNode;
   /** Show the keyboard hint line under the lists. */
   showKeysHint?: boolean;
+  /** Show the project chip on rows. Default true (turn off inside a project). */
+  showProject?: boolean;
 };
 
 type Ops = {
@@ -84,6 +86,7 @@ export function WaitingBoard({
   idPrefix,
   emptyState,
   showKeysHint = false,
+  showProject = true,
 }: WaitingBoardProps) {
   const t = useTranslations("people.waiting");
   const dayLabel = useDayLabel(ctx.today);
@@ -156,7 +159,7 @@ export function WaitingBoard({
     return { followUp: (task, ids, date) => followUp(task, ids, date), resolve, complete: (task) => void taskActions.complete(task) };
   }, [t, dayLabel, patchLinks, taskActions]);
 
-  const listProps = { ctx, since, ops };
+  const listProps = { ctx, since, ops, showProject };
 
   if (mode === "board") {
     const board = buildWaitingBoard(view, ctx.today, meta);
@@ -249,6 +252,7 @@ function WaitingTaskList({
   ops,
   personIdsFor,
   hidePeople,
+  showProject,
   emptyState,
 }: {
   id: string;
@@ -258,6 +262,7 @@ function WaitingTaskList({
   ops: Ops;
   personIdsFor: (task: TaskView) => string[];
   hidePeople?: readonly string[];
+  showProject: boolean;
   emptyState?: React.ReactNode;
 }) {
   const ids = useMemo(() => new Set(tasks.map((task) => task.id)), [tasks]);
@@ -288,6 +293,7 @@ function WaitingTaskList({
       sortable={false}
       focusToggle={false}
       hidePeople={hidePeople}
+      showProject={showProject}
       emptyState={emptyState}
       renderActions={(task) => (
         <WaitingActions task={task} personIds={personIdsFor(task)} since={since[task.id]} ctx={ctx} ops={ops} />

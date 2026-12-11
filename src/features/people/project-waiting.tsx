@@ -20,6 +20,7 @@ export async function ProjectWaitingOn({ projectId }: { projectId: string }) {
     <ListSection title={t("title")} icon={<Hourglass className="size-4" />} count={list.length}>
       <WaitingBoard
         mode="compact"
+        showProject={false}
         idPrefix={`project:${projectId}:waiting`}
         tasks={list}
         since={waitingSince(list, ctx.settings.timezone)}
