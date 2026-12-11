@@ -1,0 +1,75 @@
+import "server-only";
+/**
+ * Per-user AI configuration (bring your own Anthropic key). Server-only reads, never a server action:
+ * the decrypted key must not leave the server.
+ */
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { aiSettings } from "@/db/schema";
+import { env } from "@/env";
+import { DEFAULT_AI_MODEL, isAiModel, type AiModelId } from "@/lib/ai/models";
+import { openSecret, sealSecret } from "@/lib/secret";
+
+export type AiConfig = {
+  apiKey: string | null;
+  quickAddEnabled: boolean;
+  quickAddModel: AiModelId;
+  meetingsModel: AiModelId;
+};
+
+/** What the settings page may show: never the key itself. */
+export type AiSettingsView = {
+  hasKey: boolean;
+  keyHint: string | null;
+  quickAddEnabled: boolean;
+  quickAddModel: AiModelId;
+  meetingsModel: AiModelId;
+};
+
+const model = (value: string | undefined) => (value && isAiModel(value) ? value : DEFAULT_AI_MODEL);
+
+async function row(userId: string) {
+  return (await db.query.aiSettings.findFirst({ where: eq(aiSettings.userId, userId) })) ?? null;
+}
+
+export async function getAiConfig(userId: string): Promise<AiConfig> {
+  const r = await row(userId);
+  return {
+    apiKey: r?.apiKeyEnc ? openSecret(r.apiKeyEnc, env.BETTER_AUTH_SECRET) : null,
+    quickAddEnabled: r?.quickAddEnabled ?? true,
+    quickAddModel: model(r?.quickAddModel),
+    meetingsModel: model(r?.meetingsModel),
+  };
+}
+
+export async function getAiSettingsView(userId: string): Promise<AiSettingsView> {
+  const r = await row(userId);
+  // A key sealed with an older app secret can't be used: treat it as missing.
+  const usable = Boolean(r?.apiKeyEnc && openSecret(r.apiKeyEnc, env.BETTER_AUTH_SECRET));
+  return {
+    hasKey: usable,
+    keyHint: usable ? (r?.apiKeyHint ?? null) : null,
+    quickAddEnabled: r?.quickAddEnabled ?? true,
+    quickAddModel: model(r?.quickAddModel),
+    meetingsModel: model(r?.meetingsModel),
+  };
+}
+
+export async function writeAiSettings(
+  userId: string,
+  patch: Partial<{ apiKey: string | null; quickAddEnabled: boolean; quickAddModel: AiModelId; meetingsModel: AiModelId }>,
+) {
+  const { apiKey, ...rest } = patch;
+  const values = {
+    ...rest,
+    ...(apiKey !== undefined && {
+      apiKeyEnc: apiKey ? sealSecret(apiKey, env.BETTER_AUTH_SECRET) : null,
+      apiKeyHint: apiKey ? apiKey.slice(-4) : null,
+    }),
+  };
+  if (Object.keys(values).length === 0) return;
+  await db
+    .insert(aiSettings)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: aiSettings.userId, set: values });
+}
