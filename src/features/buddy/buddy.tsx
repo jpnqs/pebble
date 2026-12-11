@@ -146,16 +146,19 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   return (
     <div
       className={cn(
-        "fixed z-20",
+        "fixed",
         placement === "shell"
           ? [
-              // Phones: small, above the tab bar on the left (quick add sits on the right).
-              "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0.5 size-16 focus-mode:bottom-3",
+              // Phones: in the middle of the top bar, so it never covers the list; in focus mode (no top
+              // bar) it sits in the bottom corner.
+              "top-0.5 left-1/2 z-40 size-[3.25rem] -translate-x-1/2",
+              "focus-mode:top-auto focus-mode:bottom-3 focus-mode:left-2 focus-mode:size-16 focus-mode:translate-x-0",
               // Desktop: in the sidebar corner, above the account menu; floats in the corner in focus mode.
-              "md:bottom-16 md:left-[3.75rem] md:size-32 md:focus-mode:bottom-5 md:focus-mode:left-5",
+              "md:top-auto md:bottom-16 md:left-[3.75rem] md:z-20 md:size-32 md:translate-x-0",
+              "md:focus-mode:bottom-5 md:focus-mode:left-5 md:focus-mode:size-32",
             ]
           : // Routines: top right, out of the way of the step controls.
-            "top-2 right-2 size-[4.5rem] md:top-4 md:right-4 md:size-24",
+            "top-2 right-2 z-20 size-[4.5rem] md:top-4 md:right-4 md:size-24",
       )}
     >
       <AnimatePresence>
@@ -170,7 +173,13 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
             className={cn(
               "pointer-events-none absolute z-10 rounded-2xl border border-border/70 bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground shadow-md",
               placement === "shell"
-                ? "bottom-[80%] left-[70%] origin-bottom-left md:bottom-[88%] md:left-1/2 md:-translate-x-1/2 md:origin-bottom"
+                ? [
+                    // Phones: below it (it lives in the top bar); above it in focus mode and on desktop.
+                    "top-[105%] left-1/2 origin-top -translate-x-1/2",
+                    "focus-mode:top-auto focus-mode:bottom-[80%] focus-mode:left-[70%] focus-mode:origin-bottom-left focus-mode:translate-x-0",
+                    "md:top-auto md:bottom-[88%] md:left-1/2 md:origin-bottom md:-translate-x-1/2",
+                    "md:focus-mode:bottom-[88%] md:focus-mode:left-1/2 md:focus-mode:-translate-x-1/2",
+                  ]
                 : "top-[70%] right-[85%] origin-top-right",
             )}
           >
