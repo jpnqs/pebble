@@ -15,6 +15,8 @@ export type ChatMessage = {
   refs?: Record<string, ChatRef>;
   changes?: ChatChange[];
   changeState?: "open" | "applied" | "dismissed" | "undone";
+  /** The user stopped this reply while it was being written. */
+  stopped?: boolean;
   /** Indexes of suggested changes the user left out. */
   skipped?: number[];
   usage?: ChatUsage;

@@ -150,7 +150,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
   Right-click opens a help bubble (`buddy-help.tsx`); what it suggests first is decided in `help.ts` (pure, tested).
-- **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one `sendBuddyMessage` call, where
+- **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one streamed POST to `/api/buddy/chat`
+  (`app/api/buddy/chat/route.ts` → `runBuddyTurn()` in `chat/turn.ts`, newline-delimited JSON events read by
+  `chat/stream.ts`; aborting stops the request at Anthropic), where
   `chatWithTools()` (`server/ai/claude.ts`) lets Claude call four tools: `tasks`, `find`, `details` (read, in
   `chat/server.ts`, scoped by `userId`) and `propose` (suggested changes, applied on the client via
   `chat/apply.ts` with undo; nothing changes unconfirmed). Keep it cheap: tools answer in short lines with

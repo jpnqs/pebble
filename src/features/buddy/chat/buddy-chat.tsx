@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Star,
   StarOff,
+  Square,
   SquarePen,
   User,
   type LucideIcon,
@@ -35,10 +36,10 @@ import { formatDay } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import { buddy } from "../store";
-import { sendBuddyMessage } from "./actions";
+import { streamBuddyMessage } from "./stream";
 import { applyChanges } from "./apply";
 import type { ChatChange, ChatRef } from "./lib";
-import { MESSAGE_CHARS } from "./lib";
+import { liveText, MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, newMessageId, useBuddyChat, type ChatMessage } from "./store";
 
 /** Starters that fit the time of day (keys under `buddy.chat.suggestions`). */
@@ -47,6 +48,9 @@ function suggestionsFor(hour: number) {
   if (hour >= 17 || hour < 5) return ["doneToday", "tomorrow", "waiting", "overdue"] as const;
   return ["leftToday", "waiting", "overdue", "tomorrow"] as const;
 }
+
+/** Tools with a status line under `buddy.chat.using`. */
+const TOOL_STATUS = new Set(["tasks", "find", "details", "propose"]);
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 /** Undo for changes applied in this page visit, by message id. */
@@ -67,12 +71,15 @@ export function BuddyChat() {
   const desktop = !useMediaQuery(NARROW_QUERY, true);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  /** The reply being written: shown as it streams, saved to the chat when it's finished. */
+  const [live, setLive] = useState<{ text: string; tool: string | null } | null>(null);
+  const stopper = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     end.current?.scrollIntoView({ block: "end", behavior: smooth ? "smooth" : "auto" });
-  }, [open, messages.length, pending]);
+  }, [open, messages.length, pending, live?.text.length]);
 
   function clear() {
     const previous = buddyChat.get().messages;
@@ -98,10 +105,28 @@ export function BuddyChat() {
     buddyChat.add({ id: newMessageId(), role: "user", text });
     buddyChat.setDraft("");
     buddyChat.setPending(true);
-    const result = await buddy
-      .think(sendBuddyMessage(history, text))
-      .catch(() => ({ ok: false as const, error: "failed" as const }));
+    const controller = new AbortController();
+    stopper.current = controller;
+    let written = "";
+    setLive({ text: "", tool: null });
+    const result = await buddy.think(
+      streamBuddyMessage(history, text, {
+        signal: controller.signal,
+        onText: (delta) => {
+          written += delta;
+          setLive({ text: written, tool: null });
+        },
+        onTool: (tool) => setLive({ text: written, tool }),
+      }),
+    );
+    stopper.current = null;
+    setLive(null);
     buddyChat.setPending(false);
+    if (!result.ok && result.error === "stopped") {
+      // Keep what was already written; nothing else happens.
+      if (written.trim()) buddyChat.add({ id: newMessageId(), role: "assistant", text: liveText(written).trim(), stopped: true });
+      return;
+    }
     if (result.ok) {
       const { text: reply, refs, changes, usage, today } = result.data;
       buddyChat.add({
@@ -191,7 +216,12 @@ export function BuddyChat() {
                   />
                 </li>
               ))}
-              {pending && (
+              {live?.text.trim() && (
+                <li>
+                  <RichText text={liveText(live.text)} refs={{}} live onNavigate={() => {}} className="mr-6" />
+                </li>
+              )}
+              {pending && (!live?.text.trim() || live.tool) && (
                 <li className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
                   <span className="flex gap-1" aria-hidden>
                     {[0, 1, 2].map((i) => (
@@ -202,7 +232,7 @@ export function BuddyChat() {
                       />
                     ))}
                   </span>
-                  {t("thinking")}
+                  {live?.tool && TOOL_STATUS.has(live.tool) ? t(`using.${live.tool}` as "using.tasks") : t("thinking")}
                 </li>
               )}
             </ul>
@@ -244,10 +274,17 @@ export function BuddyChat() {
               }}
             />
           )}
-          <Button type="submit" size="icon" className="size-9 rounded-xl" disabled={!draft.trim() || pending || ai === false}>
-            <ArrowUp />
-            <span className="sr-only">{t("send")}</span>
-          </Button>
+          {pending ? (
+            <Button type="button" size="icon" variant="secondary" className="size-9 rounded-xl" onClick={() => stopper.current?.abort()}>
+              <Square className="size-3.5 fill-current" />
+              <span className="sr-only">{t("stop")}</span>
+            </Button>
+          ) : (
+            <Button type="submit" size="icon" className="size-9 rounded-xl" disabled={!draft.trim() || ai === false}>
+              <ArrowUp />
+              <span className="sr-only">{t("send")}</span>
+            </Button>
+          )}
         </form>
         <ChatCost messages={messages} />
       </SheetContent>
@@ -327,6 +364,7 @@ function Message({
   return (
     <div className="mr-6 space-y-2">
       <RichText text={message.text} refs={message.refs ?? {}} onNavigate={onNavigate} />
+      {message.stopped && <p className="text-[11px] text-muted-foreground/70">{t("stopped")}</p>}
       {message.changes && message.changes.length > 0 && <ChangeCard message={message} />}
       {u && (
         <p
@@ -356,17 +394,23 @@ function RichText({
   refs,
   onNavigate,
   className,
+  live,
 }: {
   text: string;
   refs: Record<string, ChatRef>;
   onNavigate: () => void;
   className?: string;
+  /** Still streaming: mentions show as placeholders until the reply resolves them. */
+  live?: boolean;
 }) {
   const inline = (line: string) =>
     line.split(TOKEN).map((part, i) => {
       if (part.startsWith("[[") && part.endsWith("]]")) {
         const ref = refs[part.slice(2, -2)];
-        return ref ? <RefChip key={i} target={ref} onNavigate={onNavigate} /> : null;
+        if (ref) return <RefChip key={i} target={ref} onNavigate={onNavigate} />;
+        return live ? (
+          <span key={i} className="inline-block h-4 w-16 animate-pulse rounded-md bg-accent align-middle motion-reduce:animate-none" />
+        ) : null;
       }
       if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
       return <Fragment key={i}>{part}</Fragment>;

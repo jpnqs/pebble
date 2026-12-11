@@ -11,7 +11,8 @@ import { toDrafts } from "@/features/quick-add/ai-draft";
 import { placementOf } from "@/features/tasks/lib/model";
 import { addDaysISO, type ISODate } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
-import type { ChatTool, ChatTurn } from "@/server/ai/claude";
+import type { AiErrorCode } from "@/lib/ai/models";
+import type { ChatTool, ChatTurn, ChatUsage } from "@/server/ai/claude";
 import type { CreateTaskInput, UpdateTaskInput } from "@/server/tasks/actions";
 
 // ── Limits ───────────────────────────────────────────────────────────────────
@@ -428,4 +429,44 @@ export function toChanges(
     }
   });
   return { changes, problems };
+}
+
+// ── Streaming (app/api/buddy/chat/route.ts → chat/stream.ts) ────────────────
+
+export type BuddyReply = {
+  text: string;
+  /** What `[[id]]` mentions in the text point to, keyed by short id. */
+  refs: Record<string, ChatRef>;
+  changes: ChatChange[];
+  usage: ChatUsage;
+  /** The user's today, for showing dates on the change card. */
+  today: string;
+};
+
+/** One line of the chat stream. */
+export type ChatEvent =
+  | { t: "text"; d: string }
+  | { t: "tool"; name: string }
+  | { t: "done"; reply: BuddyReply }
+  | { t: "error"; error: AiErrorCode };
+
+/** Splits newline-delimited JSON as it arrives: whole lines become events, the rest waits. */
+export function takeEvents(buffer: string): { events: ChatEvent[]; rest: string } {
+  const lines = buffer.split("\n");
+  const rest = lines.pop() ?? "";
+  const events: ChatEvent[] = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line) as ChatEvent);
+    } catch {
+      // A broken line is skipped; the turn still ends with done or error.
+    }
+  }
+  return { events, rest };
+}
+
+/** Text still being written: drop a half-written `[[id` at the end so it doesn't flash. */
+export function liveText(text: string) {
+  return text.replace(/\[\[[0-9a-f]{0,8}\]?$/i, "");
 }

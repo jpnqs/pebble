@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractRefs, lines, parseChanges, taskLine, toChanges, trimHistory, type ChangeTask, type LineTask } from "./lib";
+import { extractRefs, lines, liveText, takeEvents, parseChanges, taskLine, toChanges, trimHistory, type ChangeTask, type LineTask } from "./lib";
 
 const today = "2026-12-11";
 const ctx = { today, weekStartsOn: 1, projects: [{ id: "p-1", name: "Payments" }], people: [{ name: "Anna Weber" }] };
@@ -161,5 +161,23 @@ describe("toChanges", () => {
     expect(changes).toEqual([]);
     expect(problems).toHaveLength(6);
     expect(parseChanges([{ op: "explode" }]).problems).toEqual(["change 1: invalid"]);
+  });
+});
+
+describe("streaming", () => {
+  it("takes whole lines and keeps the rest for the next chunk", () => {
+    const first = takeEvents('{"t":"text","d":"Hel"}\n{"t":"text","d":"lo"}\n{"t":"to');
+    expect(first.events).toEqual([
+      { t: "text", d: "Hel" },
+      { t: "text", d: "lo" },
+    ]);
+    const second = takeEvents(`${first.rest}ol","name":"tasks"}\nnot json\n`);
+    expect(second).toEqual({ events: [{ t: "tool", name: "tasks" }], rest: "" });
+  });
+
+  it("hides a half-written mention at the end", () => {
+    expect(liveText("Start with [[1a2b")).toBe("Start with ");
+    expect(liveText("Start with [[1a2b3c4d]")).toBe("Start with ");
+    expect(liveText("Start with [[1a2b3c4d]] now")).toBe("Start with [[1a2b3c4d]] now");
   });
 });

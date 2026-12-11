@@ -115,6 +115,14 @@
       "unknown": "no price known for {models}",
       "estimated": " (est.)",
       "standIn": "{pair}: newer than the price list, so priced like the newest listed model of its line."
+    },
+    "stop": "Stop",
+    "stopped": "Stopped",
+    "using": {
+      "tasks": "Looking at your tasks…",
+      "find": "Searching…",
+      "details": "Reading the details…",
+      "propose": "Putting suggestions together…"
     }
   }
 }
