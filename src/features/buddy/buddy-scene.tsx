@@ -40,7 +40,7 @@ const POSES: Record<Mood, Pose> = {
   working: { eyeOpen: 1, lookX: 0, lookY: -0.035, mouthOpen: 0, smile: 0.8, bobAmp: 0.035, bobSpeed: 2.4, tilt: 0, armL: 0.5, armR: 0.5, dots: 0 },
   thinking: { eyeOpen: 1, lookX: 0.045, lookY: 0.06, mouthOpen: 0.35, smile: 0, bobAmp: 0.02, bobSpeed: 1, tilt: 0.08, armL: 0.25, armR: 1.9, dots: 1 },
   talking: { eyeOpen: 1, lookX: 0, lookY: 0, mouthOpen: 1, smile: 0.4, bobAmp: 0.04, bobSpeed: 2, tilt: 0, armL: 1.2, armR: 0.35, dots: 0 },
-  resting: { eyeOpen: 0.55, lookX: 0, lookY: -0.01, mouthOpen: 0, smile: 0.6, bobAmp: 0.025, bobSpeed: 0.8, tilt: 0.04, armL: 0.2, armR: 0.2, dots: 0 },
+  resting: { eyeOpen: 0.72, lookX: 0, lookY: -0.045, mouthOpen: 0, smile: 0.95, bobAmp: 0.025, bobSpeed: 0.8, tilt: 0.04, armL: 0.2, armR: 0.2, dots: 0 },
   sleeping: { eyeOpen: 0.06, lookX: 0, lookY: 0, mouthOpen: 0.25, smile: 0, bobAmp: 0.03, bobSpeed: 0.55, tilt: 0.16, armL: 0.15, armR: 0.15, dots: 0 },
 };
 
@@ -70,9 +70,14 @@ const facing = (x: number, y: number): [number, number, number] => {
   const z = surfaceZ(x, y);
   return [-Math.atan2(y, z), Math.atan2(x, z), 0];
 };
-const EYE = { x: 0.31, y: 0.14, r: 0.19 };
-const CHEEK = { x: 0.55, y: -0.06 };
-const MOUTH = { y: -0.1 };
+/** Big, low-set eyes read as cute; they sit proud of the body so turning never buries them. */
+const EYE = { x: 0.33, y: 0.08, r: 0.235, depth: 0.42, lift: 0.035 };
+const PUPIL = { r: 0.132, reach: 0.08 };
+const CHEEK = { x: 0.6, y: -0.17 };
+const MOUTH = { y: -0.17 };
+/** Where a pupil sits on the curved front of its eye white. */
+const pupilZ = (x: number, y: number) =>
+  EYE.r * EYE.depth * Math.sqrt(Math.max(0, 1 - (x / EYE.r) ** 2 - (y / (EYE.r * 1.12)) ** 2));
 const SPARKS = 10;
 
 function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySceneProps) {
@@ -84,6 +89,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   const eyes = useRef<THREE.Group[]>([]);
   const happyEyes = useRef<THREE.Mesh[]>([]);
   const pupils = useRef<THREE.Group[]>([]);
+  const lids = useRef<THREE.Group[]>([]);
+  const closedEyes = useRef<THREE.Mesh[]>([]);
   const mouthSmile = useRef<THREE.Mesh>(null);
   const mouthOpen = useRef<THREE.Mesh>(null);
   const armL = useRef<THREE.Group>(null);
@@ -201,8 +208,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     }
     if (root.current) {
       // Turn a little toward the cursor.
-      root.current.rotation.y = lerp(root.current.rotation.y, pointer.current.x * 0.35, reduced ? 1 : 0.06);
-      root.current.rotation.x = lerp(root.current.rotation.x, -pointer.current.y * 0.12, reduced ? 1 : 0.06);
+      root.current.rotation.y = lerp(root.current.rotation.y, pointer.current.x * 0.22, reduced ? 1 : 0.06);
+      root.current.rotation.x = lerp(root.current.rotation.x, -pointer.current.y * 0.07, reduced ? 1 : 0.06);
     }
 
     // Eyes: blink now and then, close when sleepy, ^^ when happy.
@@ -213,11 +220,13 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
     const happy = petting || cheering;
     const open = waking ? Math.min(p.eyeOpen, 0.1 + wakePhase * 1.2) : blinking ? 0.08 : p.eyeOpen;
-    for (const eye of eyes.current) {
-      if (!eye) continue;
-      eye.visible = !happy;
-      eye.scale.y = Math.max(0.05, open);
-    }
+    // Lids slide down over round eyes (squashing the eye would flatten the pupils).
+    const lidAngle = -Math.PI / 2 + (1 - THREE.MathUtils.clamp(open, 0, 1)) * Math.PI * 0.98;
+    // Fully shut (sleeping, mid-blink) reads best as a soft ‿ line.
+    const shut = !happy && open < 0.15;
+    for (const eye of eyes.current) if (eye) eye.visible = !happy && !shut;
+    for (const arc of closedEyes.current) if (arc) arc.visible = shut;
+    for (const lid of lids.current) if (lid) lid.rotation.x = lidAngle;
     for (const arc of happyEyes.current) if (arc) arc.visible = happy;
     // Glance left or right when the cursor has been still for a while.
     const still = performance.now() - pointerMovedAt.current > 3000;
@@ -225,10 +234,14 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
       glance.current = { next: t + 4 + Math.random() * 4, until: t + 0.9, dir: Math.random() < 0.5 ? -1 : 1 };
     }
     const glancing = still && !reduced && t < glance.current.until && (mood === "resting" || mood === "working");
-    const lookX = glancing ? glance.current.dir * 0.07 : p.lookX + pointer.current.x * 0.05;
-    const lx = THREE.MathUtils.clamp(lookX, -0.07, 0.07);
-    const ly = THREE.MathUtils.clamp(p.lookY + pointer.current.y * 0.04, -0.06, 0.07);
-    for (const pupil of pupils.current) if (pupil) pupil.position.set(lx, ly, EYE.r * 0.7 - 0.02);
+    const lookX = glancing ? glance.current.dir : (p.lookX + pointer.current.x * 0.05) / 0.07;
+    const lookY = (p.lookY + pointer.current.y * 0.04) / 0.07;
+    // Keep the pupil inside the white: clamp the look direction to a circle.
+    const len = Math.hypot(lookX, lookY);
+    const s = len > 1 ? 1 / len : 1;
+    const lx = lookX * s * PUPIL.reach;
+    const ly = lookY * s * PUPIL.reach;
+    for (const pupil of pupils.current) if (pupil) pupil.position.set(lx, ly, pupilZ(lx, ly) - 0.012);
 
     // Mouth: a smile, or an "o" that opens and closes while talking.
     const talking = p.mouthOpen > 0.6 ? 0.45 + Math.abs(Math.sin(t * 13)) * 0.55 : 1;
@@ -300,14 +313,23 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
 
         {/* Eyes */}
         {[-1, 1].map((side, i) => (
-          <group key={side} position={[side * EYE.x, EYE.y, surfaceZ(EYE.x, EYE.y) - 0.04]} rotation={facing(side * EYE.x, EYE.y)}>
+          <group
+            key={side}
+            position={[side * EYE.x, EYE.y, surfaceZ(EYE.x, EYE.y) + EYE.lift - EYE.r * EYE.depth * 0.5]}
+            rotation={facing(side * EYE.x, EYE.y)}
+          >
             <group
               ref={(g) => {
                 if (g) eyes.current[i] = g;
               }}
             >
-              <mesh scale={[1, 1.15, 0.7]}>
-                <sphereGeometry args={[EYE.r, 24, 16]} />
+              {/* thin dark rim, then the white */}
+              <mesh scale={[1.09, 1.12 * 1.08, EYE.depth * 0.9]}>
+                <sphereGeometry args={[EYE.r, 32, 20]} />
+                <meshBasicMaterial color={colors.ink} />
+              </mesh>
+              <mesh scale={[1, 1.12, EYE.depth]}>
+                <sphereGeometry args={[EYE.r, 32, 20]} />
                 <meshBasicMaterial color="#ffffff" />
               </mesh>
               <group
@@ -315,25 +337,60 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
                   if (g) pupils.current[i] = g;
                 }}
               >
-                <mesh scale={[1, 1.1, 0.5]}>
-                  <sphereGeometry args={[0.115, 20, 14]} />
+                <mesh scale={[1, 1.1, 0.18]}>
+                  <sphereGeometry args={[PUPIL.r, 24, 16]} />
                   <meshBasicMaterial color={colors.ink} />
                 </mesh>
-                <mesh position={[0.04, 0.05, 0.05]}>
-                  <sphereGeometry args={[0.035, 10, 8]} />
+                {/* two highlights: the big one makes the eyes sparkle */}
+                <mesh position={[0.05, 0.06, 0.03]}>
+                  <circleGeometry args={[0.05, 16]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+                <mesh position={[-0.045, -0.055, 0.03]}>
+                  <circleGeometry args={[0.022, 12]} />
                   <meshBasicMaterial color="#ffffff" />
                 </mesh>
               </group>
+              {/* Eyelid: a body-coloured cap with a lash line that rotates down over the eye */}
+              <group scale={[1.1, 1.12 * 1.1, EYE.depth * 1.3]}>
+                <group
+                  ref={(g) => {
+                    if (g) lids.current[i] = g;
+                  }}
+                  rotation={[-Math.PI / 2, 0, 0]}
+                >
+                  <mesh>
+                    <sphereGeometry args={[EYE.r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                    <meshToonMaterial color={colors.body} gradientMap={gradient} side={THREE.DoubleSide} />
+                  </mesh>
+                  <mesh rotation={[Math.PI / 2, 0, 0]}>
+                    <torusGeometry args={[EYE.r, 0.022, 8, 40]} />
+                    <meshBasicMaterial color={colors.ink} />
+                  </mesh>
+                </group>
+              </group>
             </group>
+            {/* ‿ ‿ when shut */}
+            <mesh
+              ref={(m) => {
+                if (m) closedEyes.current[i] = m;
+              }}
+              position={[0, 0.02, EYE.r * EYE.depth * 0.6]}
+              rotation={[0, 0, Math.PI]}
+              visible={false}
+            >
+              <torusGeometry args={[0.14, 0.03, 8, 24, Math.PI]} />
+              <meshBasicMaterial color={colors.ink} />
+            </mesh>
             {/* ^ ^ when happy */}
             <mesh
               ref={(m) => {
                 if (m) happyEyes.current[i] = m;
               }}
-              position={[0, -0.03, EYE.r * 0.55]}
+              position={[0, -0.04, EYE.r * EYE.depth * 0.6]}
               visible={false}
             >
-              <torusGeometry args={[0.1, 0.03, 8, 20, Math.PI]} />
+              <torusGeometry args={[0.13, 0.035, 8, 24, Math.PI]} />
               <meshBasicMaterial color={colors.ink} />
             </mesh>
           </group>
