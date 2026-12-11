@@ -1,10 +1,11 @@
 "use client";
 
-import { CommandIcon, EyeOff, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
+import { CommandIcon, EyeOff, MessageCircle, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { toast } from "sonner";
+import { useAiAvailable } from "@/components/ai/use-ai-available";
 import { toggleFocusMode } from "@/components/shell/focus-mode";
 import { useQuickAdd } from "@/components/shell/quick-add";
 import { useShell } from "@/components/shell/shell-context";
@@ -21,6 +22,7 @@ import {
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { useSpeechSupported } from "@/lib/speech/use-speech-to-text";
 import { cn } from "@/lib/utils";
+import { buddyChat } from "./chat/store";
 import { buddyHelp, type BuddyHelpItem } from "./help";
 import { setBuddyHidden } from "./store";
 
@@ -39,10 +41,12 @@ export function BuddyHelp({ open, onOpenChange, side }: { open: boolean; onOpenC
   const quickAdd = useQuickAdd();
   const { setPaletteOpen, setHelpOpen } = useShell();
   const voice = useSpeechSupported();
+  const ai = useAiAvailable() === true;
   // Only read the clock while the bubble is open (it's rebuilt each time it opens).
-  const help = open ? buddyHelp({ hour: new Date().getHours(), path, voice }) : null;
+  const help = open ? buddyHelp({ hour: new Date().getHours(), path, voice, ai }) : null;
 
   const actions: Record<BuddyHelpItem, { icon: LucideIcon; shortcut?: string; run: () => void }> = {
+    chat: { icon: MessageCircle, shortcut: SHORTCUTS.buddyChat, run: () => buddyChat.open() },
     planDay: { icon: Sunrise, run: () => router.push("/routines/run/morning") },
     wrapUp: { icon: Moon, run: () => router.push("/routines/run/evening") },
     sortInbox: { icon: Inbox, run: () => router.push("/routines/run/inbox") },

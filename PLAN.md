@@ -107,6 +107,8 @@ Tables:
 7. **Mobile polish & deploy:** ✅ PWA, ✅ swipe gestures, ✅ recurring tasks, ⏳ Railway deployment (config ready,
    needs an email provider in `src/lib/email.ts` before inviting others)
    - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
+   - ✅ Buddy chat (`B`): ask about the plan in plain words; Claude looks things up through tools and suggests
+     changes that the user applies (bring your own key)
 8. **Later:** read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"

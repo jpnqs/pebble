@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowLeftToLine, ArrowRightToLine, Smile, Undo2 } from "lucide-react";
+import { ArrowLeftToLine, ArrowRightToLine, MessageCircle, Smile, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { PaletteCommand } from "@/components/shell/commands";
+import { SHORTCUTS } from "@/components/shell/shortcuts";
+import { buddyChat } from "./chat/store";
 import { setBuddyHidden, setBuddySpot, useBuddyHidden, useBuddySpot } from "./store";
 
 /** Show or hide the buddy, and move it without a mouse (per device). */
@@ -30,6 +32,15 @@ export function useBuddyCommands(): PaletteCommand[] {
           : []),
       ];
   return [
+    {
+      id: "buddy-chat",
+      group: "actions",
+      label: t("commands.chat"),
+      icon: MessageCircle,
+      shortcut: SHORTCUTS.buddyChat,
+      keywords: ["buddy", "chat", "ask", "claude", "ai", "assistant", "question"],
+      run: () => buddyChat.open(),
+    },
     ...move,
     {
       id: "buddy-toggle",

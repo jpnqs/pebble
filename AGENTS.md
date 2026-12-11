@@ -135,7 +135,7 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   client or into a `"use server"` export's return value. AI suggests, the user confirms: nothing is created unreviewed.
   Keep prompt/schema/mapping code pure next to the feature (`quick-add/ai-draft.ts`, `meetings/lib/ai.ts`,
   `tasks/lib/ai.ts`, `projects/lib/ai.ts`) and test it.
-  - Models per feature: quick add, meetings, tasks (inbox triage, steps, nudges), projects. Never hardcode model ids:
+  - Models per feature: quick add, meetings, tasks (inbox triage, steps, nudges), projects, buddy chat. Never hardcode model ids:
     the list comes from Anthropic's Models API with the user's key (`listModels()` in `server/ai/claude.ts`, cached),
     and a choice is an exact id or `newest:<line>` (`DEFAULT_MODELS` in `lib/ai/models.ts`), resolved per request.
   - Show AI buttons only when a key exists: `hasAiKey(userId)` on the server (no decryption), or
@@ -150,6 +150,14 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
   Right-click opens a help bubble (`buddy-help.tsx`); what it suggests first is decided in `help.ts` (pure, tested).
+- **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one `sendBuddyMessage` call, where
+  `chatWithTools()` (`server/ai/claude.ts`) lets Claude call four tools: `tasks`, `find`, `details` (read, in
+  `chat/server.ts`, scoped by `userId`) and `propose` (suggested changes, applied on the client via
+  `chat/apply.ts` with undo; nothing changes unconfirmed). Keep it cheap: tools answer in short lines with
+  8-character ids (`taskLine()` in `chat/lib.ts`), tool results never leave their turn (history is the last
+  few plain-text turns), `propose` ends the turn without another request, the system prompt only changes daily
+  (the time goes on the message) so caching works. Claude writes `[[id]]` for things it mentions; the reply
+  resolves them to links. A new tool needs a terse schema, compact output and a test.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

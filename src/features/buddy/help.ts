@@ -5,6 +5,7 @@
  */
 
 export type BuddyHelpItem =
+  | "chat"
   | "planDay"
   | "wrapUp"
   | "sortInbox"
@@ -23,7 +24,18 @@ export type BuddyHelp = {
   items: BuddyHelpItem[];
 };
 
-export function buddyHelp({ hour, path, voice }: { hour: number; path: string; voice: boolean }): BuddyHelp {
+export function buddyHelp({
+  hour,
+  path,
+  voice,
+  ai = false,
+}: {
+  hour: number;
+  path: string;
+  voice: boolean;
+  /** The user saved an Anthropic key, so the chat can answer. */
+  ai?: boolean;
+}): BuddyHelp {
   const suggestion: { intro: BuddyHelp["intro"]; item: BuddyHelpItem | null } = path.startsWith("/inbox")
     ? { intro: "inbox", item: "sortInbox" }
     : hour >= 5 && hour < 11
@@ -32,6 +44,6 @@ export function buddyHelp({ hour, path, voice }: { hour: number; path: string; v
         ? { intro: "evening", item: "wrapUp" }
         : { intro: "default", item: null };
 
-  const items: BuddyHelpItem[] = ["quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "search", "focus", "shortcuts", "hide"];
+  const items: BuddyHelpItem[] = [...(ai ? (["chat"] as const) : []), "quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "search", "focus", "shortcuts", "hide"];
   return { intro: suggestion.intro, suggestion: suggestion.item, items };
 }

@@ -18,4 +18,9 @@ describe("buddy help", () => {
     expect(buddyHelp({ hour: 14, path: "/", voice: false }).items).not.toContain("voiceAdd");
     expect(buddyHelp({ hour: 14, path: "/", voice: false }).items[0]).toBe("quickAdd");
   });
+
+  it("leads with the chat once there's a key to answer with", () => {
+    expect(buddyHelp({ hour: 14, path: "/", voice: false, ai: true }).items[0]).toBe("chat");
+    expect(buddyHelp({ hour: 14, path: "/", voice: false }).items).not.toContain("chat");
+  });
 });
