@@ -19,6 +19,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page-header";
+import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
@@ -233,7 +234,22 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
           </Button>
         )}
         {groups.active.length > 1 && (
-          <p className="hidden px-1 pt-1 text-xs text-muted-foreground/80 md:block">{t("overview.keysHint")}</p>
+          <p className="hidden items-center gap-1.5 px-1 pt-1 text-xs text-muted-foreground/80 md:flex">
+            {t.rich("overview.keysHint", {
+              move: () => (
+                <span className="inline-flex items-center gap-0.5">
+                  <Shortcut keys="j" />/<Shortcut keys="k" />
+                </span>
+              ),
+              open: () => <Shortcut keys="enter" />,
+              create: () => <Shortcut keys="n" />,
+              reorder: () => (
+                <span className="inline-flex items-center gap-0.5">
+                  <Shortcut keys="alt+↑" />/<Shortcut keys="↓" />
+                </span>
+              ),
+            })}
+          </p>
         )}
       </div>
 

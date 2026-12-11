@@ -37,7 +37,7 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "listLabel": "Active projects",
-    "keysHint": "J/K to move · Enter to open · N for a new project · Alt+↑/↓ to reorder"
+    "keysHint": "<move></move> move · <open></open> open · <create></create> new project · <reorder></reorder> reorder"
   },
   "page": {
     "back": "Projects",
