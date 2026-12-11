@@ -22,6 +22,13 @@
       "when": 1796986024418,
       "tag": "0002_ai_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796987567024,
+      "tag": "0003_meeting_summary_hash",
+      "breakpoints": true
     }
   ]
 }

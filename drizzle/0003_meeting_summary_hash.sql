@@ -1,0 +1,1 @@
+ALTER TABLE "meetings" ADD COLUMN "summary_notes_hash" text;

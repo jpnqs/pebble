@@ -95,6 +95,8 @@ export const meetings = pgTable(
     notes: text().notNull().default(""),
     /** AI summary of the notes (Markdown), if one was made. */
     summary: text(),
+    /** Fingerprint of the notes the summary was made from, to tell when it's out of date. */
+    summaryNotesHash: text(),
     ...timestamps,
   },
   (t) => [index().on(t.userId, t.date)],
