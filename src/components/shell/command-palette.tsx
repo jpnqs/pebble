@@ -32,6 +32,7 @@ import { toggleFocusMode, useFocusMode } from "./focus-mode";
 import { ALL_NAV } from "./nav";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
+import { paletteScore } from "@/lib/search/palette-score";
 import { goToShortcut, SHORTCUTS } from "./shortcuts";
 
 /** Built-in shell commands: quick add, navigation, theme, account. */
@@ -159,7 +160,7 @@ export function CommandPalette() {
 
   return (
     <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title={t("placeholder")} description={t("placeholder")}>
-      <Command loop>
+      <Command loop filter={paletteScore}>
         <CommandInput placeholder={t("placeholder")} />
         <CommandList>
           <CommandEmpty>{t("empty")}</CommandEmpty>
@@ -172,7 +173,8 @@ export function CommandPalette() {
                   return (
                     <CommandItem
                       key={cmd.id}
-                      value={`${cmd.label} ${cmd.keywords?.join(" ") ?? ""} ${cmd.id}`}
+                      value={cmd.id}
+                      keywords={[cmd.label, ...(cmd.keywords ?? [])]}
                       onSelect={() => {
                         setPaletteOpen(false);
                         void cmd.run();
