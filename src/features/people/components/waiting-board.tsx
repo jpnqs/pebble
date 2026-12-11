@@ -342,7 +342,10 @@ function WaitingActions({
           <Button
             variant="ghost"
             size="sm"
-            className={cn("font-normal text-muted-foreground", due && "text-chart-2 hover:text-chart-2")}
+            className={cn(
+              "font-normal text-muted-foreground max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs",
+              due && "text-chart-2 hover:text-chart-2",
+            )}
             aria-label={next ? t("followUp", { day: dayLabel(next) }) : t("noFollowUp")}
           >
             <BellRing />
