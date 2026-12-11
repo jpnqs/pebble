@@ -158,5 +158,17 @@
     "delete": "Delete (with undo)",
     "reorder": "Move up / down",
     "undo": "Undo"
+  },
+  "welcome": {
+    "title": "Welcome to Taskify",
+    "body": "Start by writing down what's on your mind. Taskify understands dates, times and projects as you type.",
+    "tipAdd": "Add a task",
+    "tipVoice": "Say a task out loud",
+    "tipPalette": "Search and run any command",
+    "tipHelp": "See all shortcuts",
+    "tryIt": "Try an example",
+    "example": "Plan the week ahead today ~30m",
+    "gotIt": "Got it",
+    "dismiss": "Dismiss"
   }
 }

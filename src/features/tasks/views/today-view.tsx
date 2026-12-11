@@ -14,6 +14,7 @@ import { useDuration } from "../components/task-meta";
 import { TaskList, useResolvedTasks } from "../components/task-list";
 import { sumEstimates, type TaskListCtx, type TaskView } from "../lib/model";
 import { useTaskActions } from "../use-task-actions";
+import { WelcomeCard } from "./welcome-card";
 
 export type TodayViewProps = {
   today: TaskView[];
@@ -80,6 +81,8 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
       </header>
 
       <div className="empty:hidden focus-mode:hidden">{routineCard}</div>
+
+      {total === 0 && left.length === 0 && <WelcomeCard />}
 
       <AnimatePresence>
         {dayDone && (
