@@ -1,0 +1,507 @@
+"use client";
+
+import {
+  ArrowUp,
+  CalendarClock,
+  Check,
+  CircleCheck,
+  CircleDot,
+  FolderOpen,
+  NotebookPen,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Star,
+  StarOff,
+  SquarePen,
+  User,
+  type LucideIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { MicButton } from "@/components/mic-button";
+import { useAiAvailable } from "@/components/ai/use-ai-available";
+import { useAiErrorToast } from "@/components/ai/use-ai-error";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { NARROW_QUERY, useHydrated, useMediaQuery } from "@/features/tasks/lib/use-media-query";
+import { taskDetail } from "@/features/tasks/use-task-detail";
+import { formatDay } from "@/lib/dates";
+import type { Placement } from "@/lib/tasks/placement";
+import { cn } from "@/lib/utils";
+import { buddy } from "../store";
+import { sendBuddyMessage } from "./actions";
+import { applyChanges } from "./apply";
+import type { ChatChange, ChatRef } from "./lib";
+import { MESSAGE_CHARS } from "./lib";
+import { buddyChat, historyOf, newMessageId, useBuddyChat, type ChatMessage } from "./store";
+
+const SUGGESTIONS = ["today", "waiting", "overdue", "plan"] as const;
+/** Undo for changes applied in this page visit, by message id. */
+const undos = new Map<string, () => Promise<void>>();
+
+/**
+ * Chat with the buddy: questions about the plan, and changes it suggests for the user to apply.
+ * Opened from the buddy's bubble, the palette or `B`. Mounted once in the app shell.
+ */
+export function BuddyChat() {
+  const t = useTranslations("buddy.chat");
+  const tAi = useTranslations("ai");
+  const aiError = useAiErrorToast();
+  const router = useRouter();
+  const ai = useAiAvailable();
+  const { open, pending, messages, draft } = useBuddyChat();
+  const hydrated = useHydrated();
+  const desktop = !useMediaQuery(NARROW_QUERY, true);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) end.current?.scrollIntoView({ block: "end" });
+  }, [open, messages.length, pending]);
+
+  async function send(raw: string) {
+    const text = raw.trim().slice(0, MESSAGE_CHARS);
+    if (!text || buddyChat.get().pending) return;
+    const history = historyOf(buddyChat.get().messages);
+    buddyChat.add({ id: newMessageId(), role: "user", text });
+    buddyChat.setDraft("");
+    buddyChat.setPending(true);
+    const result = await buddy
+      .think(sendBuddyMessage(history, text))
+      .catch(() => ({ ok: false as const, error: "failed" as const }));
+    buddyChat.setPending(false);
+    if (result.ok) {
+      const { text: reply, refs, changes, usage, today } = result.data;
+      buddyChat.add({
+        id: newMessageId(),
+        role: "assistant",
+        text: reply,
+        refs,
+        usage,
+        today,
+        ...(changes.length > 0 && { changes, changeState: "open" as const }),
+      });
+    } else {
+      buddyChat.add({ id: newMessageId(), role: "assistant", text: tAi(`errors.${result.error}`), failed: true });
+      if (result.error === "no_key" || result.error === "invalid_key" || result.error === "model_unavailable") aiError(result.error);
+    }
+  }
+
+  return (
+    <Sheet open={hydrated && open} onOpenChange={(next) => (next ? buddyChat.open() : buddyChat.close())} modal={!desktop}>
+      <SheetContent
+        side={desktop ? "right" : "bottom"}
+        data-buddy-chat=""
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          if (desktop) input.current?.focus();
+        }}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        // On desktop the page stays usable next to the chat; close it with Esc or the button.
+        onInteractOutside={(e) => desktop && e.preventDefault()}
+        className={cn(
+          "gap-0",
+          desktop
+            ? "data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+            : "h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
+        )}
+      >
+        <SheetHeader className="flex-row items-center gap-2 border-b px-4 py-3 pr-12">
+          <SheetTitle className="flex-1 text-base">{t("title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("description")}</SheetDescription>
+          {messages.length > 0 && (
+            <Button variant="ghost" size="sm" className="h-7 text-muted-foreground" onClick={buddyChat.clear} disabled={pending}>
+              <RotateCcw />
+              {t("clear")}
+            </Button>
+          )}
+        </SheetHeader>
+
+        <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+          {messages.length === 0 ? (
+            <div className="space-y-4">
+              <p className="text-sm leading-relaxed text-muted-foreground">{ai === false ? t("noKey") : t("greeting")}</p>
+              {ai === false && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    buddyChat.close();
+                    router.push("/settings#ai");
+                  }}
+                >
+                  {tAi("openSettings")}
+                </Button>
+              )}
+              {ai !== false && (
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => send(t(`suggestions.${s}`))}
+                      className="lift rounded-full border bg-background px-3 py-1.5 text-sm hover:bg-accent"
+                    >
+                      {t(`suggestions.${s}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <ul className="space-y-4">
+              {messages.map((m) => (
+                <li key={m.id}>
+                  <Message message={m} onNavigate={() => !desktop && buddyChat.close()} />
+                </li>
+              ))}
+              {pending && (
+                <li className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <span className="flex gap-1" aria-hidden>
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 motion-reduce:animate-none"
+                        style={{ animationDelay: `${i * 120}ms` }}
+                      />
+                    ))}
+                  </span>
+                  {t("thinking")}
+                </li>
+              )}
+            </ul>
+          )}
+          <div ref={end} />
+        </div>
+
+        <form
+          className="flex items-end gap-1.5 border-t p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(draft);
+          }}
+        >
+          <textarea
+            ref={input}
+            value={draft}
+            onChange={(e) => buddyChat.setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send(draft);
+              }
+            }}
+            rows={1}
+            maxLength={MESSAGE_CHARS}
+            placeholder={t("placeholder")}
+            aria-label={t("placeholder")}
+            disabled={ai === false}
+            className="field-sizing-content max-h-32 min-h-9 flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          />
+          {ai !== false && (
+            <MicButton
+              showLanguage={false}
+              onFinal={(spoken) => {
+                const current = buddyChat.get().draft.trim();
+                buddyChat.setDraft(current ? `${current} ${spoken}` : spoken);
+                input.current?.focus();
+              }}
+            />
+          )}
+          <Button type="submit" size="icon" className="size-9 rounded-xl" disabled={!draft.trim() || pending || ai === false}>
+            <ArrowUp />
+            <span className="sr-only">{t("send")}</span>
+          </Button>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Message({ message, onNavigate }: { message: ChatMessage; onNavigate: () => void }) {
+  const t = useTranslations("buddy.chat");
+  if (message.role === "user") {
+    return (
+      <div className="flex justify-end pl-10">
+        <div className="rounded-2xl rounded-br-md bg-primary/10 px-3 py-2 text-sm break-words whitespace-pre-wrap">{message.text}</div>
+      </div>
+    );
+  }
+  const u = message.usage;
+  const total = u ? u.input + u.output + u.cacheRead + u.cacheWrite : 0;
+  return (
+    <div className="mr-6 space-y-2">
+      <RichText
+        text={message.text}
+        refs={message.refs ?? {}}
+        onNavigate={onNavigate}
+        className={message.failed ? "text-destructive" : undefined}
+      />
+      {message.changes && message.changes.length > 0 && <ChangeCard message={message} />}
+      {u && (
+        <p
+          className="text-[11px] text-muted-foreground/70 tabular-nums"
+          title={t("tokensDetail", { calls: u.calls, input: u.input, output: u.output, cached: u.cacheRead })}
+        >
+          {t("tokens", { count: total })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ── Text with links ──────────────────────────────────────────────────────────
+
+const TOKEN = /(\[\[[0-9a-f]{8}\]\]|\*\*[^*\n]+\*\*)/g;
+const LIST = /^\s*(?:[-•*]|\d+[.)])\s+/;
+
+/** Claude's plain text: short paragraphs, simple lists, **bold**, and `[[id]]` as links. */
+function RichText({
+  text,
+  refs,
+  onNavigate,
+  className,
+}: {
+  text: string;
+  refs: Record<string, ChatRef>;
+  onNavigate: () => void;
+  className?: string;
+}) {
+  const inline = (line: string) =>
+    line.split(TOKEN).map((part, i) => {
+      if (part.startsWith("[[") && part.endsWith("]]")) {
+        const ref = refs[part.slice(2, -2)];
+        return ref ? <RefChip key={i} target={ref} onNavigate={onNavigate} /> : null;
+      }
+      if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
+      return <Fragment key={i}>{part}</Fragment>;
+    });
+
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) {
+      blocks.push({ list: false, lines: [] });
+      continue;
+    }
+    const list = LIST.test(line);
+    const last = blocks.at(-1);
+    if (last && last.list === list && last.lines.length > 0) last.lines.push(list ? line.replace(LIST, "") : line);
+    else blocks.push({ list, lines: [list ? line.replace(LIST, "") : line] });
+  }
+
+  return (
+    <div className={cn("space-y-2 text-sm leading-relaxed", className)}>
+      {blocks
+        .filter((b) => b.lines.length > 0)
+        .map((b, i) =>
+          b.list ? (
+            <ul key={i} className="list-disc space-y-1 pl-5 marker:text-muted-foreground/60">
+              {b.lines.map((l, j) => (
+                <li key={j}>{inline(l)}</li>
+              ))}
+            </ul>
+          ) : (
+            <p key={i}>
+              {b.lines.map((l, j) => (
+                <Fragment key={j}>
+                  {j > 0 && <br />}
+                  {inline(l)}
+                </Fragment>
+              ))}
+            </p>
+          ),
+        )}
+    </div>
+  );
+}
+
+const REF_ICON: Record<ChatRef["kind"], LucideIcon> = {
+  task: CircleDot,
+  project: FolderOpen,
+  person: User,
+  meeting: NotebookPen,
+};
+
+function RefChip({ target, onNavigate }: { target: ChatRef; onNavigate: () => void }) {
+  const router = useRouter();
+  const Icon = REF_ICON[target.kind];
+  const open = () => {
+    onNavigate();
+    if (target.kind === "task") return taskDetail.open(target.id);
+    router.push(`/${target.kind === "person" ? "people" : `${target.kind}s`}/${target.id}`);
+  };
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="mx-0.5 inline-flex max-w-full items-baseline gap-1 rounded-md bg-accent px-1.5 py-px text-left align-baseline font-medium text-foreground hover:bg-accent/70"
+    >
+      <Icon className="size-3 shrink-0 translate-y-px self-center text-muted-foreground" />
+      <span className="truncate">{target.title}</span>
+    </button>
+  );
+}
+
+// ── Suggested changes ────────────────────────────────────────────────────────
+
+function ChangeCard({ message }: { message: ChatMessage }) {
+  const t = useTranslations("buddy.chat");
+  const [busy, setBusy] = useState(false);
+  const changes = message.changes!;
+  const state = message.changeState ?? "open";
+
+  async function apply() {
+    setBusy(true);
+    const result = await applyChanges(changes);
+    setBusy(false);
+    if (result.applied > 0) {
+      undos.set(message.id, result.undo);
+      buddyChat.update(message.id, { changeState: "applied" });
+      if (changes.some((c) => c.kind === "status" && c.status === "done")) buddy.celebrate();
+      toast.success(t("appliedToast", { count: result.applied }), {
+        action: { label: t("undo"), onClick: () => void undo() },
+      });
+    }
+    if (result.failed > 0) toast.error(t("failedToast", { count: result.failed }));
+  }
+
+  async function undo() {
+    const run = undos.get(message.id);
+    if (!run) return;
+    undos.delete(message.id);
+    await run();
+    buddyChat.update(message.id, { changeState: "undone" });
+  }
+
+  return (
+    <div className={cn("rounded-xl border bg-background p-2", state !== "open" && "opacity-80")}>
+      <ul className="space-y-0.5">
+        {changes.map((c, i) => (
+          <ChangeRow key={i} change={c} today={message.today} />
+        ))}
+      </ul>
+      <div className="mt-2 flex items-center gap-2 px-1">
+        {state === "open" ? (
+          <>
+            <Button size="sm" className="h-7" onClick={apply} disabled={busy}>
+              <Check />
+              {changes.length > 1 ? t("applyAll", { count: changes.length }) : t("apply")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-muted-foreground"
+              disabled={busy}
+              onClick={() => buddyChat.update(message.id, { changeState: "dismissed" })}
+            >
+              {t("skip")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-xs text-muted-foreground">{t(`state.${state}`)}</span>
+            {state === "applied" && undos.has(message.id) && (
+              <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" onClick={() => void undo()}>
+                {t("undo")}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const CHANGE_ICON: Record<string, LucideIcon> = {
+  create: Plus,
+  done: CircleCheck,
+  open: RotateCcw,
+  move: CalendarClock,
+  focus: Star,
+  unfocus: StarOff,
+  edit: SquarePen,
+};
+
+function ChangeRow({ change, today }: { change: ChatChange; today?: string }) {
+  const t = useTranslations("buddy.chat.change");
+  const tt = useTranslations("tasks");
+  const day = (d: string) =>
+    today ? formatDay(d, today, { today: tt("day.today"), tomorrow: tt("day.tomorrow"), yesterday: tt("day.yesterday") }) : d;
+  const place = (p: Placement) => {
+    switch (p.kind) {
+      case "inbox":
+        return tt("place.inbox");
+      case "today":
+        return tt("day.today");
+      case "tomorrow":
+        return tt("day.tomorrow");
+      case "date":
+        return day(p.date);
+      case "thisWeek":
+        return tt("meta.thisWeek");
+      case "nextWeek":
+        return tt("meta.nextWeek");
+      case "week":
+        return tt("meta.week", { day: day(p.weekStart) });
+      case "anytime":
+        return t("anytime");
+      case "someday":
+        return tt("place.someday");
+    }
+  };
+
+  let key: string;
+  let title: string;
+  const details: string[] = [];
+  switch (change.kind) {
+    case "create": {
+      key = "create";
+      title = change.input.title;
+      details.push(place(change.input.placement));
+      if (change.input.scheduledTime) details.push(change.input.scheduledTime);
+      if (change.projectName) details.push(`#${change.projectName}`);
+      const names = change.input.people?.map((p) => p.name).filter(Boolean) ?? [];
+      if (names.length) details.push(t("people", { names: names.join(", ") }));
+      if (change.input.dueDate) details.push(tt("meta.due", { day: day(change.input.dueDate) }));
+      if (change.input.estimateMin) details.push(t("estimate", { minutes: change.input.estimateMin }));
+      break;
+    }
+    case "status":
+      key = change.status;
+      title = change.title;
+      break;
+    case "move":
+      key = "move";
+      title = change.title;
+      details.push(place(change.placement));
+      break;
+    case "focus":
+      key = change.on ? "focus" : "unfocus";
+      title = change.title;
+      break;
+    case "edit": {
+      key = "edit";
+      title = change.title;
+      const p = change.patch;
+      if (p.title) details.push(t("rename", { title: p.title }));
+      if (p.dueDate !== undefined) details.push(p.dueDate ? tt("meta.due", { day: day(p.dueDate) }) : t("noDue"));
+      if (p.priority !== undefined) details.push(t("priority", { value: p.priority ? tt(`priority.${p.priority as 1 | 2 | 3}`) : tt("priority.none") }));
+      if (p.estimateMin) details.push(t("estimate", { minutes: p.estimateMin }));
+      if (change.projectName) details.push(`#${change.projectName}`);
+      break;
+    }
+  }
+  const Icon = CHANGE_ICON[key] ?? Pencil;
+  return (
+    <li className="flex items-start gap-2 rounded-lg px-1.5 py-1 text-sm">
+      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div className="min-w-0">
+        <p className="leading-snug">{t(key as "create", { title })}</p>
+        {details.length > 0 && <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>}
+      </div>
+    </li>
+  );
+}

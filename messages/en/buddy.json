@@ -13,7 +13,8 @@
     "group": "Buddy",
     "left": "Move the buddy to the left side",
     "right": "Move the buddy to the right side",
-    "home": "Put the buddy back in its corner"
+    "home": "Put the buddy back in its corner",
+    "chat": "Chat with the buddy"
   },
   "hidden": "Buddy hidden. Bring it back from the command palette.",
   "shown": "Hi again!",
@@ -40,6 +41,7 @@
       "default": "Need a hand? Here's what I can help with."
     },
     "items": {
+      "chat": "Chat with me",
       "planDay": "Plan my day",
       "wrapUp": "Wrap up the day",
       "sortInbox": "Sort my inbox",
@@ -52,5 +54,50 @@
     },
     "undo": "Undo",
     "hint": "Right-click me for help"
+  },
+  "chat": {
+    "title": "Chat with Buddy",
+    "description": "Ask about your plan or tell me what to change.",
+    "greeting": "Hi! Ask me about your plan, or tell me what to change. I suggest, you decide.",
+    "noKey": "Add your Anthropic key in Settings → AI assistant, and I can answer questions about your plan.",
+    "suggestions": {
+      "today": "What's on today?",
+      "waiting": "Who am I waiting on?",
+      "overdue": "What's overdue?",
+      "plan": "Help me plan tomorrow"
+    },
+    "placeholder": "Ask or tell me something…",
+    "send": "Send",
+    "clear": "Start over",
+    "thinking": "Thinking…",
+    "tokens": "{count, plural, one {# token} other {# tokens}}",
+    "tokensDetail": "{calls, plural, one {# request} other {# requests}} · {input} in · {output} out · {cached} from cache",
+    "apply": "Apply",
+    "applyAll": "Apply all {count}",
+    "skip": "Not now",
+    "undo": "Undo",
+    "state": {
+      "applied": "Applied",
+      "dismissed": "Skipped",
+      "undone": "Undone",
+      "open": ""
+    },
+    "appliedToast": "{count, plural, one {Applied # change} other {Applied # changes}}",
+    "failedToast": "{count, plural, one {# change couldn't be applied} other {# changes couldn't be applied}}",
+    "change": {
+      "create": "Add “{title}”",
+      "done": "Complete “{title}”",
+      "open": "Reopen “{title}”",
+      "move": "Move “{title}”",
+      "focus": "Focus on “{title}”",
+      "unfocus": "Take “{title}” out of focus",
+      "edit": "Change “{title}”",
+      "anytime": "Anytime",
+      "people": "with {names}",
+      "estimate": "~{minutes} min",
+      "rename": "Rename to “{title}”",
+      "noDue": "No due date",
+      "priority": "Priority {value}"
+    }
   }
 }

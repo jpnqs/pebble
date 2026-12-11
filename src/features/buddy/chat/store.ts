@@ -1,0 +1,106 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import type { ChatUsage } from "@/server/ai/claude";
+import type { ChatChange, ChatRef } from "./lib";
+
+/**
+ * The buddy chat conversation, kept for the browser tab (sessionStorage), and whether the panel is
+ * open. Module singleton read with `useSyncExternalStore`, so anything can open the chat.
+ */
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  refs?: Record<string, ChatRef>;
+  changes?: ChatChange[];
+  changeState?: "open" | "applied" | "dismissed" | "undone";
+  usage?: ChatUsage;
+  today?: string;
+  /** A reply that failed: shown, but never sent back to Claude. */
+  failed?: boolean;
+};
+
+type ChatState = { open: boolean; pending: boolean; messages: ChatMessage[]; draft: string };
+
+const KEY = "taskify:buddy-chat";
+let state: ChatState = { open: false, pending: false, messages: [], draft: "" };
+let loaded = false;
+const listeners = new Set<() => void>();
+const SERVER: ChatState = { open: false, pending: false, messages: [], draft: "" };
+
+function load() {
+  if (loaded || typeof window === "undefined") return;
+  loaded = true;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+    if (Array.isArray(saved)) state = { ...state, messages: saved.slice(-60) };
+  } catch {
+    // Unreadable: start fresh.
+  }
+}
+
+function set(patch: Partial<ChatState>) {
+  load();
+  state = { ...state, ...patch };
+  if (patch.messages) {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(state.messages.slice(-60)));
+    } catch {
+      // Storage full or blocked: the chat still works for this page.
+    }
+  }
+  for (const l of listeners) l();
+}
+
+let counter = 0;
+export const newMessageId = () => `${Date.now().toString(36)}-${counter++}`;
+
+export const buddyChat = {
+  open(draft?: string) {
+    set({ open: true, ...(draft !== undefined && { draft }) });
+  },
+  close: () => set({ open: false }),
+  toggle: () => set({ open: !state.open }),
+  setDraft: (draft: string) => set({ draft }),
+  setPending: (pending: boolean) => set({ pending }),
+  add(message: ChatMessage) {
+    set({ messages: [...state.messages, message] });
+  },
+  update(id: string, patch: Partial<ChatMessage>) {
+    set({ messages: state.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) });
+  },
+  clear: () => set({ messages: [], draft: "" }),
+  get: () => {
+    load();
+    return state;
+  },
+};
+
+export function useBuddyChat() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    buddyChat.get,
+    () => SERVER,
+  );
+}
+
+const STATE_NOTE = { open: "not applied yet", applied: "applied", dismissed: "skipped", undone: "undone" } as const;
+
+/**
+ * What Claude gets back of earlier turns: plain text only, plus one short note on suggested changes
+ * so "undo that" or "yes, do it" make sense. Failed replies are left out.
+ */
+export function historyOf(messages: ChatMessage[]) {
+  return messages
+    .filter((m) => !m.failed)
+    .map((m) => ({
+      role: m.role,
+      text: m.changes?.length
+        ? `${m.text}\n(${m.changes.length} suggested change${m.changes.length === 1 ? "" : "s"}: ${STATE_NOTE[m.changeState ?? "open"]})`
+        : m.text,
+    }));
+}
