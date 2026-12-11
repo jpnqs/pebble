@@ -101,9 +101,11 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
+  Typing also searches tasks, projects and people on the server (`features/search/actions.ts`, debounced in
+  `use-palette-search.ts`); a project or person that already has an "Open …" command isn't listed twice.
 - **Integration slots:** components one feature renders and another owns are pre-created with fixed props, e.g.
   `features/routines/today-card.tsx` (rendered on Today), `features/week/today-timeline.tsx`,
   `features/projects/project-field.tsx` and `features/people/task-people-field.tsx` (task detail panel),

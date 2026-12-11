@@ -4,7 +4,7 @@ import { Focus, Keyboard, LogOut, Mic, Monitor, Moon, Plus, Settings, Sun, SunMo
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Shortcut } from "@/components/shortcut";
 import {
   Command,
@@ -22,6 +22,8 @@ import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
 import { useQuickAddCommands } from "@/features/quick-add/commands";
 import { useRoutinesCommands } from "@/features/routines/commands";
+import { PaletteResultGroups } from "@/features/search/palette-results";
+import { usePaletteSearch } from "@/features/search/use-palette-search";
 import { useSettingsCommands } from "@/features/settings/commands";
 import { useTasksCommands } from "@/features/tasks/commands";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
@@ -134,6 +136,17 @@ function useShellCommands(): PaletteCommand[] {
 export function CommandPalette() {
   const t = useTranslations("palette");
   const { paletteOpen, setPaletteOpen } = useShell();
+  // Tasks, projects and people come from the server as you type.
+  const [query, setQuery] = useState("");
+  const search = usePaletteSearch(query);
+  // Start empty every time it opens (cleared on open, not on close, so the closing animation keeps
+  // showing what was there).
+  const [wasOpen, setWasOpen] = useState(paletteOpen);
+  if (wasOpen !== paletteOpen) {
+    setWasOpen(paletteOpen);
+    if (paletteOpen) setQuery("");
+  }
+  const setOpen = setPaletteOpen;
 
   const commands = [
     ...useShellCommands(),
@@ -161,11 +174,16 @@ export function CommandPalette() {
   );
 
   return (
-    <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title={t("placeholder")} description={t("placeholder")}>
+    <CommandDialog open={paletteOpen} onOpenChange={setOpen} title={t("placeholder")} description={t("placeholder")}>
       <Command loop filter={paletteScore}>
-        <CommandInput placeholder={t("placeholder")} />
+        <CommandInput placeholder={t("placeholder")} value={query} onValueChange={setQuery} />
         <CommandList>
-          <CommandEmpty>{t("empty")}</CommandEmpty>
+          <CommandEmpty>{search.loading ? t("searching") : t("empty")}</CommandEmpty>
+          <PaletteResultGroups
+            results={search.results}
+            commandIds={new Set(commands.map((c) => c.id))}
+            onPick={() => setOpen(false)}
+          />
           {groups.map(({ g, items }, i) => (
             <Fragment key={g}>
               {i > 0 && <CommandSeparator />}
@@ -178,7 +196,7 @@ export function CommandPalette() {
                       value={cmd.id}
                       keywords={[cmd.label, ...(cmd.keywords ?? [])]}
                       onSelect={() => {
-                        setPaletteOpen(false);
+                        setOpen(false);
                         void cmd.run();
                       }}
                     >
