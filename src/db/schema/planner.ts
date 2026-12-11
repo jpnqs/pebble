@@ -93,6 +93,8 @@ export const meetings = pgTable(
     date: date().notNull(),
     projectId: uuid().references(() => projects.id, { onDelete: "set null" }),
     notes: text().notNull().default(""),
+    /** AI summary of the notes (Markdown), if one was made. */
+    summary: text(),
     ...timestamps,
   },
   (t) => [index().on(t.userId, t.date)],

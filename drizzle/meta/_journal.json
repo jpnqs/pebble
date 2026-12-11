@@ -15,6 +15,13 @@
       "when": 1796893882140,
       "tag": "0001_planner",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796986024418,
+      "tag": "0002_ai_settings",
+      "breakpoints": true
     }
   ]
 }
