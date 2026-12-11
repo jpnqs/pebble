@@ -97,14 +97,14 @@ export function ProjectHeader({ project }: { project: ProjectOption }) {
           <ArrowLeft /> {t("page.back")}
         </Link>
       </Button>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-1.5">
         <Popover open={colorOpen} onOpenChange={setColorOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               aria-label={t("color.label")}
               title={t("color.label")}
-              className="mt-2.5 grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:mt-3"
+              className="-ml-1.5 mt-0.5 grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:mt-1.5"
             >
               <span className="size-3.5 rounded-full" style={{ backgroundColor: projectColor(value.color) }} />
             </button>
