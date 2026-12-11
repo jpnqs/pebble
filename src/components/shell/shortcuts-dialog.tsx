@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Shortcut } from "@/components/shortcut";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TASK_LIST_SHORTCUTS } from "@/features/tasks/shortcuts";
+import { WEEK_KEYS } from "@/features/week/shortcuts";
 import { useShell } from "./shell-context";
 import { NAV_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 
@@ -18,6 +19,19 @@ export function ShortcutsDialog() {
     { label: t("shortcuts.focusMode"), keys: SHORTCUTS.focusMode },
     { label: t("shortcuts.voiceAdd"), keys: SHORTCUTS.voiceAdd },
     ...NAV_SHORTCUTS.map((n) => ({ label: `${t("palette.groupNavigation")} ${t(`nav.${n.key}`)}`, keys: n.keys })),
+  ];
+
+  const pageRows: { id: string; label: string; keys: string[] }[] = [
+    { id: "weekNav", label: t("shortcuts.pages.weekNav"), keys: [WEEK_KEYS.previous, WEEK_KEYS.next] },
+    { id: "weekToday", label: t("shortcuts.pages.weekToday"), keys: [WEEK_KEYS.thisWeek] },
+    { id: "waitingFollowUp", label: t("shortcuts.pages.waitingFollowUp"), keys: ["u"] },
+    { id: "waitingResolve", label: t("shortcuts.pages.waitingResolve"), keys: ["r"] },
+    { id: "newProject", label: t("shortcuts.pages.newProject"), keys: ["n"] },
+    { id: "newMeeting", label: t("shortcuts.pages.newMeeting"), keys: ["n"] },
+    { id: "lineToTask", label: t("shortcuts.pages.lineToTask"), keys: ["mod+enter"] },
+    { id: "routineNext", label: t("shortcuts.pages.routineNext"), keys: ["enter"] },
+    { id: "routineSkip", label: t("shortcuts.pages.routineSkip"), keys: ["s"] },
+    { id: "routinePause", label: t("shortcuts.pages.routinePause"), keys: ["escape"] },
   ];
 
   return (
@@ -42,6 +56,19 @@ export function ShortcutsDialog() {
                 <span>{t(`tasks.shortcuts.${s.id}`)}</span>
                 <span className="flex items-center gap-1.5">
                   {s.keys.map((k) => (
+                    <Shortcut key={k} keys={k} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-5 mb-1 text-xs font-medium text-muted-foreground">{t("shortcuts.pages.section")}</h3>
+          <ul className="divide-y divide-border">
+            {pageRows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-4 py-2 text-sm">
+                <span>{r.label}</span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {r.keys.map((k) => (
                     <Shortcut key={k} keys={k} />
                   ))}
                 </span>

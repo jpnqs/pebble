@@ -4,5 +4,18 @@
   "quickAdd": "Quick add",
   "help": "Show this help",
   "focusMode": "Focus mode on / off",
-  "voiceAdd": "Add a task by voice"
+  "voiceAdd": "Add a task by voice",
+  "pages": {
+    "section": "On specific pages",
+    "weekNav": "This Week: previous / next week",
+    "weekToday": "This Week: back to this week",
+    "waitingFollowUp": "Waiting on: followed up (+3 days)",
+    "waitingResolve": "Waiting on: got it",
+    "newProject": "Projects: new project",
+    "newMeeting": "Meetings: new meeting",
+    "lineToTask": "Meeting notes: turn line into a task",
+    "routineNext": "Routines: next step",
+    "routineSkip": "Routines: skip step",
+    "routinePause": "Routines: pause"
+  }
 }
