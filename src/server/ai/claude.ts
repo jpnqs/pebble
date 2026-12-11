@@ -7,7 +7,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod/v4";
-import type { AiErrorCode, AiModelId, AiResult } from "@/lib/ai/models";
+import { supportsFallbacks, type AiErrorCode, type AiModelId, type AiResult } from "@/lib/ai/models";
 
 type Effort = "low" | "medium" | "high";
 
@@ -41,8 +41,7 @@ export async function askClaude<S extends z.ZodType>(opts: {
     const response = await client(opts.apiKey).beta.messages.parse({
       model: opts.model,
       max_tokens: opts.maxTokens ?? 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...(supportsFallbacks(opts.model) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
       system: opts.system,
       messages: [{ role: "user", content: opts.prompt }],
       output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },

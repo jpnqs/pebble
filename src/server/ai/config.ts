@@ -15,6 +15,8 @@ export type AiConfig = {
   quickAddEnabled: boolean;
   quickAddModel: AiModelId;
   meetingsModel: AiModelId;
+  tasksModel: AiModelId;
+  projectsModel: AiModelId;
 };
 
 /** What the settings page may show: never the key itself. */
@@ -24,9 +26,19 @@ export type AiSettingsView = {
   quickAddEnabled: boolean;
   quickAddModel: AiModelId;
   meetingsModel: AiModelId;
+  tasksModel: AiModelId;
+  projectsModel: AiModelId;
 };
 
-const model = (value: string | undefined) => (value && isAiModel(value) ? value : DEFAULT_AI_MODEL);
+const model = (value: string | undefined, fallback: AiModelId = DEFAULT_AI_MODEL) =>
+  value && isAiModel(value) ? value : fallback;
+
+const models = (r: Awaited<ReturnType<typeof row>>) => ({
+  quickAddModel: model(r?.quickAddModel),
+  meetingsModel: model(r?.meetingsModel),
+  tasksModel: model(r?.tasksModel, "claude-haiku-5-5"),
+  projectsModel: model(r?.projectsModel, "claude-sonnet-5-5"),
+});
 
 async function row(userId: string) {
   return (await db.query.aiSettings.findFirst({ where: eq(aiSettings.userId, userId) })) ?? null;
@@ -37,8 +49,7 @@ export async function getAiConfig(userId: string): Promise<AiConfig> {
   return {
     apiKey: r?.apiKeyEnc ? openSecret(r.apiKeyEnc, env.BETTER_AUTH_SECRET) : null,
     quickAddEnabled: r?.quickAddEnabled ?? true,
-    quickAddModel: model(r?.quickAddModel),
-    meetingsModel: model(r?.meetingsModel),
+    ...models(r),
   };
 }
 
@@ -50,14 +61,20 @@ export async function getAiSettingsView(userId: string): Promise<AiSettingsView>
     hasKey: usable,
     keyHint: usable ? (r?.apiKeyHint ?? null) : null,
     quickAddEnabled: r?.quickAddEnabled ?? true,
-    quickAddModel: model(r?.quickAddModel),
-    meetingsModel: model(r?.meetingsModel),
+    ...models(r),
   };
 }
 
 export async function writeAiSettings(
   userId: string,
-  patch: Partial<{ apiKey: string | null; quickAddEnabled: boolean; quickAddModel: AiModelId; meetingsModel: AiModelId }>,
+  patch: Partial<{
+    apiKey: string | null;
+    quickAddEnabled: boolean;
+    quickAddModel: AiModelId;
+    meetingsModel: AiModelId;
+    tasksModel: AiModelId;
+    projectsModel: AiModelId;
+  }>,
 ) {
   const { apiKey, ...rest } = patch;
   const values = {
