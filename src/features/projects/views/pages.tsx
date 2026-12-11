@@ -101,7 +101,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
         decisionCount={decisions.length}
         tasks={
           <div className="space-y-10">
-            <ProjectTasks projectId={project.id} open={open} done={done.slice(0, DONE_LIMIT)} ctx={listCtx} />
+            <ProjectTasks projectId={project.id} open={open.filter((t) => !t.people.some((p) => p.role === "waiting_on"))} done={done.slice(0, DONE_LIMIT)} ctx={listCtx} />
             <Suspense fallback={null}>
               <ProjectWaitingOn projectId={project.id} />
             </Suspense>

@@ -24,7 +24,11 @@ export function ProjectTasks({
   const [showDone, setShowDone] = useState(false);
 
   // With `match`, tasks moved to another day stay here, completed ones move to Done instantly.
-  const matchOpen = useCallback((task: TaskView) => task.projectId === projectId && task.status === "open", [projectId]);
+  // Tasks waiting on someone live in the "Waiting on" section below, not twice.
+  const matchOpen = useCallback(
+    (task: TaskView) => task.projectId === projectId && task.status === "open" && !isWaiting(task),
+    [projectId],
+  );
   const matchDone = useCallback((task: TaskView) => task.projectId === projectId && task.status === "done", [projectId]);
 
   // Live view of everything open in this project (incl. drafts), for the next-step hint and counts.
@@ -87,3 +91,5 @@ export function ProjectTasks({
     </div>
   );
 }
+
+const isWaiting = (task: TaskView) => task.people.some((p) => p.role === "waiting_on");
