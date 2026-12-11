@@ -5,7 +5,7 @@ import "server-only";
  */
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { meetingPeople, people, taskPeople, tasks, type Person } from "@/db/schema";
+import { people, taskPeople, tasks, type Person } from "@/db/schema";
 import { todayIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { listTasks, type TaskView } from "@/server/tasks/queries";
