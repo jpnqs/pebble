@@ -39,12 +39,29 @@ const CACHE_WRITE = 1.25;
 
 export type TokenUsage = { input: number; output: number; cacheRead: number; cacheWrite: number };
 
-/** Prices for a model id (dated ids like `claude-haiku-4-5-20251001` match their base id). */
+/** `claude-haiku-4-5-20251001`, `anthropic.claude-haiku-4-5-v1:0`, `claude-haiku-4-5@20251001` → `claude-haiku-4-5`. */
+export function baseModelId(model: string) {
+  return model
+    .trim()
+    .toLowerCase()
+    .replace(/^.*?(claude-)/, "$1")
+    .replace(/@.*$/, "")
+    .replace(/-v\d+(:\d+)?$/, "")
+    .replace(/-(latest|\d{8})$/, "");
+}
+
+/**
+ * Prices for a model id. Spelling variants (dates, provider prefixes, `-latest`) match their base id,
+ * and a longer id matches the longest listed id it starts with (`claude-opus-5-5-fast` → Opus 5.5).
+ */
 export function priceOf(model: string | null | undefined): Price | null {
   if (!model) return null;
-  if (PRICES[model]) return PRICES[model];
-  const base = model.replace(/-\d{8}$/, "");
-  return PRICES[base] ?? null;
+  const base = baseModelId(model);
+  if (PRICES[base]) return PRICES[base];
+  const prefix = Object.keys(PRICES)
+    .filter((id) => base.startsWith(`${id}-`))
+    .sort((a, b) => b.length - a.length)[0];
+  return prefix ? PRICES[prefix]! : null;
 }
 
 /** Estimated USD for some usage, or null when the model's price isn't known. */

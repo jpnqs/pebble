@@ -264,24 +264,22 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
   const priced = messages.flatMap((m) => (m.usage ? [m.usage] : []));
   if (priced.length === 0) return null;
   const tokens = priced.reduce((n, u) => n + u.input + u.output + u.cacheRead + u.cacheWrite, 0);
-  const costs = priced.map((u) => costOf(u, u.model));
-  const models = [...new Set(priced.map((u) => u.model).filter(Boolean))].join(", ");
-  const known = costs.every((c) => c !== null);
-  const total = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
-  const avg = total / priced.length;
+  const costs = priced.map((u) => ({ model: u.model || "?", cost: costOf(u, u.model) }));
+  const known = costs.filter((c) => c.cost !== null);
+  const unknownModels = [...new Set(costs.filter((c) => c.cost === null).map((c) => c.model))];
+  const total = known.reduce((n, c) => n + c.cost!, 0);
+  const avg = known.length ? total / known.length : 0;
+  const models = [...new Set(costs.map((c) => c.model))].join(", ");
   return (
     <div
-      className="flex items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums flex-wrap"
-      title={known ? t("hint", { asOf: PRICES_AS_OF, models }) : t("unknownHint", { models })}
+      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums"
+      title={t("hint", { asOf: PRICES_AS_OF, models })}
     >
-      {known ? (
-        <>
-          <span className="font-medium text-foreground/80">{t("total", { cost: formatCost(total) })}</span>
-          <span>{t("replies", { count: priced.length, tokens: compact.format(tokens) })}</span>
-          <span className="ml-auto">{t("projection", { avg: formatCost(avg), hundred: formatCost(avg * 100) })}</span>
-        </>
-      ) : (
-        <span>{t("tokensOnly", { tokens: compact.format(tokens) })}</span>
+      {known.length > 0 && <span className="font-medium text-foreground/80">{t("total", { cost: formatCost(total) })}</span>}
+      <span>{t("replies", { count: priced.length, tokens: compact.format(tokens) })}</span>
+      {unknownModels.length > 0 && <span>{t("unknown", { models: unknownModels.join(", ") })}</span>}
+      {known.length > 0 && (
+        <span className="ml-auto">{t("projection", { avg: formatCost(avg), hundred: formatCost(avg * 100) })}</span>
       )}
     </div>
   );

@@ -12,6 +12,11 @@ describe("costOf", () => {
 
   it("matches dated ids and says nothing for unknown models", () => {
     expect(priceOf("claude-haiku-4-5-20251001")).toEqual(priceOf("claude-haiku-4-5"));
+    expect(priceOf("anthropic.claude-sonnet-5-5-v1:0")).toEqual(priceOf("claude-sonnet-5-5"));
+    expect(priceOf("claude-haiku-5-5@20261101")).toEqual(priceOf("claude-haiku-5-5"));
+    expect(priceOf("Claude-Haiku-5-5-latest")).toEqual(priceOf("claude-haiku-5-5"));
+    // The longest listed id wins: Opus 5.5, not Opus 5.
+    expect(priceOf("claude-opus-5-5-preview")).toEqual(priceOf("claude-opus-5-5"));
     expect(costOf({ input: 10, output: 10, cacheRead: 0, cacheWrite: 0 }, "claude-future-9")).toBeNull();
     expect(costOf({ input: 10, output: 10, cacheRead: 0, cacheWrite: 0 }, undefined)).toBeNull();
   });

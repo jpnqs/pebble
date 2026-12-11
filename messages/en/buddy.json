@@ -111,9 +111,8 @@
       "total": "This chat ≈ {cost}",
       "replies": "{count, plural, one {# reply} other {# replies}} · {tokens} tokens",
       "projection": "≈ {avg} each · {hundred} per 100",
-      "tokensOnly": "This chat: {tokens} tokens (no price known for this model)",
       "hint": "Estimated from Anthropic's list prices ({asOf}) for {models}. Billed to your own Anthropic key.",
-      "unknownHint": "No list price known for {models}, so only tokens are shown."
+      "unknown": "no price known for {models}"
     }
   }
 }
