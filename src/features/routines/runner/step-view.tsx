@@ -5,7 +5,7 @@ import { StepIdContext } from "./context";
 import { DoneStep, CheckStep } from "./steps/closing";
 import { InboxStep } from "./steps/common";
 import { BrainDumpStep, FinishedStep, ReflectionStep, StillOpenStep, TomorrowStep } from "./steps/evening";
-import { CapacityStep, FocusStep, GreetingStep, IntentionStep, LeftoversStep, TodayStep } from "./steps/morning";
+import { CapacityStep, FocusStep, FromWeekStep, GreetingStep, IntentionStep, LeftoversStep, TodayStep } from "./steps/morning";
 import { BreatheStep, EverythingStep, PickStep, RestStep } from "./steps/reset";
 import { PlanStep, ProjectsStep, SomedayStep, WaitingStep, WeekIntentionStep, WinsStep } from "./steps/weekly";
 
@@ -28,6 +28,8 @@ function StepBody({ step, returnTo }: { step: StepId; returnTo: string }) {
       return <InboxStep variant="inbox" />;
     case "sort":
       return <InboxStep variant="sort" />;
+    case "fromWeek":
+      return <FromWeekStep />;
     case "today":
       return <TodayStep />;
     case "focus":

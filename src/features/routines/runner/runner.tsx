@@ -221,7 +221,7 @@ export function RoutineRunner({ data, returnTo }: { data: RunnerData; returnTo: 
 
   return (
     <RunnerContext.Provider value={api}>
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh flex-col overflow-x-clip">
         <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-background/80 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur md:px-8 md:pt-6">
           <div className="flex min-w-0 items-center gap-2">
             {!isDone && (

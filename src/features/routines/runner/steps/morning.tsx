@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { CalendarRange, Check, Cloud, Hourglass, Moon, Sun, Sunrise, Trash2 } from "lucide-react";
+import { Check, Cloud, Hourglass, Moon, Sun, Sunrise, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
@@ -10,10 +10,11 @@ import { Progress } from "@/components/ui/progress";
 import { taskDetail, TaskRow, useDuration } from "@/features/tasks";
 import { MAX_FOCUS } from "@/lib/tasks/placement";
 import { capacityCheck } from "../../lib/capacity";
-import { isLeftover, isOnDay, isWaiting } from "../../lib/pool";
+import { isLeftover, isOnDay, isWaiting, isWeekTray } from "../../lib/pool";
 import { saveDailyLog } from "../../actions";
 import { useRunner, useStepCommit, useStepKeys, useStepValue } from "../context";
 import { Sorter } from "../sorter";
+import { useTodayOrLater } from "../today-or-later";
 import { digitIndex, KeyCap, OptionButton, PickRow, StepHeading } from "../ui";
 import { EmptyNote, WaitingList } from "./common";
 
@@ -49,14 +50,12 @@ export function LeftoversStep() {
       <Sorter
         id="leftovers"
         items={items}
-        columns={3}
+        swipe={useTodayOrLater()}
         options={[
-          { key: "1", label: t("place.today"), icon: Sun, run: (task) => actions.move(task, { kind: "today" }) },
-          { key: "2", label: t("place.tomorrow"), icon: Sunrise, run: (task) => actions.move(task, { kind: "tomorrow" }) },
-          { key: "3", label: t("place.thisWeek"), icon: CalendarRange, run: (task) => actions.move(task, { kind: "thisWeek" }) },
-          { key: "4", label: t("place.someday"), icon: Cloud, run: (task) => actions.move(task, { kind: "someday" }) },
-          { key: "5", label: t("place.done"), icon: Check, run: (task) => actions.complete(task) },
-          { key: "6", label: t("place.drop"), icon: Trash2, run: (task) => actions.remove(task) },
+          { key: "1", label: t("place.tomorrow"), icon: Sunrise, run: (task) => actions.move(task, { kind: "tomorrow" }) },
+          { key: "2", label: t("place.someday"), icon: Cloud, run: (task) => actions.move(task, { kind: "someday" }) },
+          { key: "3", label: t("place.done"), icon: Check, run: (task) => actions.complete(task) },
+          { key: "4", label: t("place.drop"), icon: Trash2, run: (task) => actions.remove(task) },
         ]}
         footer={
           items.length > 1 && (
@@ -65,6 +64,34 @@ export function LeftoversStep() {
             </OptionButton>
           )
         }
+      />
+    </div>
+  );
+}
+
+/** This week's tray, one card at a time: today, or leave it in the week. */
+export function FromWeekStep() {
+  const t = useTranslations("routines");
+  const { tasks, actions, data } = useRunner();
+  // Only what was already in the tray when the routine opened: an inbox item just sent to
+  // "later" lands in the tray too, and shouldn't be asked about twice.
+  const inTray = isWeekTray(data.ctx.weekStart);
+  const startedInTray = new Set(data.tasks.filter(inTray).map((x) => x.id));
+  const items = tasks.filter((x) => inTray(x) && startedInTray.has(x.id));
+  // "Later" keeps it in this week: just move past it.
+  const swipe = useTodayOrLater((_, { leave }) => leave());
+  return (
+    <div className="space-y-8">
+      <StepHeading title={t("steps.fromWeek.title")} body={t("steps.fromWeek.body")} />
+      <Sorter
+        id="fromWeek"
+        items={items}
+        swipe={swipe}
+        options={[
+          { key: "1", label: t("place.tomorrow"), icon: Sunrise, run: (task) => actions.move(task, { kind: "tomorrow" }) },
+          { key: "2", label: t("place.someday"), icon: Cloud, run: (task) => actions.move(task, { kind: "someday" }) },
+          { key: "3", label: t("place.done"), icon: Check, run: (task) => actions.complete(task) },
+        ]}
       />
     </div>
   );

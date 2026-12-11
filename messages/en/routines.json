@@ -33,7 +33,9 @@
     "sortedSome": "That's it for now.",
     "toGo": "{count, plural, one {# to go} other {# to go}}",
     "leave": "Leave for now",
-    "more": "and {count} more"
+    "more": "and {count} more",
+    "swipeHint": "Swipe right for {right}, left for {left}.",
+    "swipeKeys": "Or use the arrow keys."
   },
   "place": {
     "today": "Today",
@@ -48,7 +50,8 @@
     "delete": "Delete",
     "details": "Details",
     "letGo": "Let go",
-    "anyDay": "Any day"
+    "anyDay": "Any day",
+    "later": "Later"
   },
   "waiting": {
     "on": "Waiting on {names}",
@@ -73,6 +76,10 @@
     "inbox": {
       "title": "Quick inbox sort",
       "body": "Give each item a place. Leave anything that needs more thought."
+    },
+    "fromWeek": {
+      "title": "Anything from this week for today?",
+      "body": "Planned for this week, no day yet. Today, or later?"
     },
     "sort": {
       "title": "Inbox zero",

@@ -10,13 +10,29 @@ import { setTaskPeople } from "@/server/tasks/actions";
 import { isInbox } from "../../lib/pool";
 import { useRunner, useStepValue } from "../context";
 import { Sorter } from "../sorter";
+import { useTodayOrLater } from "../today-or-later";
 import { StepHeading } from "../ui";
 
-/** Inbox sort, one item at a time: T today · W week · S someday · P anytime · D delete · E details. */
-export function InboxSorter() {
+/** The inbox, one item at a time. In the morning it's a swipe deck: today or later. */
+export function InboxSorter({ swipe }: { swipe?: boolean }) {
   const t = useTranslations("routines.place");
   const { tasks, actions } = useRunner();
   const items = tasks.filter(isInbox);
+  const todayOrLater = useTodayOrLater();
+  if (swipe)
+    return (
+      <Sorter
+        id="inbox"
+        items={items}
+        swipe={todayOrLater}
+        options={[
+          { key: "s", label: t("someday"), icon: Cloud, run: (task) => actions.move(task, { kind: "someday" }) },
+          { key: "p", label: t("anytime"), icon: Layers, run: (task) => actions.move(task, { kind: "anytime" }) },
+          { key: "d", label: t("delete"), icon: Trash2, run: (task) => actions.remove(task) },
+          { key: "e", label: t("details"), icon: PanelRight, run: (task) => taskDetail.open(task.id) },
+        ]}
+      />
+    );
   return (
     <Sorter
       id="inbox"
@@ -41,7 +57,7 @@ export function InboxStep({ variant }: { variant: "inbox" | "sort" }) {
     <div className="space-y-8">
       <StepHeading title={t(`${variant}.title`)} body={t(`${variant}.body`)} />
       {data.ai && <InboxTriage tasks={tasks.filter(isInbox)} ctx={ctx} />}
-      <InboxSorter />
+      <InboxSorter swipe={variant === "inbox"} />
     </div>
   );
 }
