@@ -12,8 +12,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { decisions, projects, tasks, type Project } from "@/db/schema";
+import type { AiResult } from "@/lib/ai/models";
+import { notesFingerprint } from "@/lib/ai/fingerprint";
+import { askClaude } from "@/server/ai/claude";
+import { getAiConfig } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 import { updateTask } from "@/server/tasks/actions";
+import { PROJECT_SYSTEM, projectPrompt, projectSummarySchema, toDecisionSuggestions, type DecisionSuggestion } from "./lib/ai";
 import { DECISION_STATUSES, PROJECT_COLORS, PROJECT_STATUSES } from "./lib/colors";
 import type { DecisionView, ProjectOption } from "./lib/types";
 import { listProjectOptionsFor, toDecisionView } from "./queries";
@@ -287,6 +292,77 @@ export async function restoreDecision(view: DecisionView): Promise<ActionResult<
       .returning();
     if (!row) throw new Error("conflict");
     return done(toDecisionView(row));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ── AI (the user's own key; model: Settings → "projects") ────────────────────
+
+/**
+ * One request: a short summary of the notes (saved on the project) plus decisions worth logging
+ * (suggestions only; the user adds the ones they want). `notesNow` is the editor's latest text.
+ */
+export async function summarizeProject(
+  projectId: string,
+  notesNow?: string,
+): Promise<AiResult<{ summary: string; notesHash: string; decisions: DecisionSuggestion[] }>> {
+  const id = z.uuid().safeParse(projectId);
+  if (!id.success) return { ok: false, error: "failed" };
+  const ctx = await getUserContext();
+  const project = await db.query.projects.findFirst({
+    where: and(eq(projects.id, id.data), eq(projects.userId, ctx.userId)),
+  });
+  if (!project) return { ok: false, error: "failed" };
+  const ai = await getAiConfig(ctx.userId);
+  if (!ai.apiKey) return { ok: false, error: "no_key" };
+  const notes = (typeof notesNow === "string" ? notesNow : project.notes).slice(0, 100_000);
+  if (!notes.trim()) return { ok: false, error: "empty" };
+  const logged = await db
+    .select({ title: decisions.title })
+    .from(decisions)
+    .where(and(eq(decisions.projectId, project.id), eq(decisions.userId, ctx.userId)));
+
+  const result = await askClaude({
+    apiKey: ai.apiKey,
+    model: ai.projectsModel,
+    effort: "low",
+    maxTokens: 4000,
+    system: PROJECT_SYSTEM,
+    prompt: projectPrompt({ name: project.name, notes, logged: logged.map((d) => d.title) }),
+    schema: projectSummarySchema,
+  });
+  if (!result.ok) return result;
+  const summary = result.data.overview.trim().slice(0, 5000);
+  if (!summary) return { ok: false, error: "empty" };
+  const notesHash = notesFingerprint(notes);
+  await db
+    .update(projects)
+    .set({ summary, summaryNotesHash: notesHash })
+    .where(and(eq(projects.id, project.id), eq(projects.userId, ctx.userId)));
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    data: { summary, notesHash, decisions: toDecisionSuggestions(result.data.decisions, logged.map((d) => d.title)) },
+  };
+}
+
+/** Sets or clears the saved project summary (for "Remove" and its undo). */
+export async function setProjectSummary(
+  projectId: string,
+  summary: string | null,
+  notesHash: string | null = null,
+): Promise<ActionResult<null>> {
+  try {
+    const ctx = await getUserContext();
+    const project = await ownedProject(ctx.userId, projectId);
+    const value = summary === null ? null : z.string().max(5000).parse(summary);
+    const hash = value === null ? null : z.string().max(40).nullable().parse(notesHash);
+    await db
+      .update(projects)
+      .set({ summary: value, summaryNotesHash: hash })
+      .where(and(eq(projects.id, project.id), eq(projects.userId, ctx.userId)));
+    return done(null);
   } catch (e) {
     return fail(e);
   }

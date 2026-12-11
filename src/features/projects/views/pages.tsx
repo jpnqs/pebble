@@ -110,7 +110,15 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
             </Suspense>
           </div>
         }
-        notes={<ProjectNotes projectId={project.id} notes={project.notes} />}
+        notes={
+          <ProjectNotes
+            projectId={project.id}
+            notes={project.notes}
+            summary={project.summary}
+            summaryNotesHash={project.summaryNotesHash}
+            today={ctx.today}
+          />
+        }
         decisions={<DecisionsLog projectId={project.id} decisions={decisions} today={ctx.today} />}
       />
     </>

@@ -8,12 +8,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { updateProject } from "../actions";
 import { Markdown } from "../components/markdown";
+import { ProjectAi } from "./project-ai";
 
 const SAVE_DELAY_MS = 800;
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 /** Markdown notes with an edit/preview toggle; saves after a pause, on blur and when leaving. */
-export function ProjectNotes({ projectId, notes }: { projectId: string; notes: string }) {
+export function ProjectNotes({
+  projectId,
+  notes,
+  summary,
+  summaryNotesHash,
+  today,
+}: {
+  projectId: string;
+  notes: string;
+  summary: string | null;
+  summaryNotesHash: string | null;
+  today: string;
+}) {
   const t = useTranslations("projects.notes");
   const [mode, setMode] = useState<"edit" | "preview">(notes.trim() ? "preview" : "edit");
   const [draft, setDraft] = useState(notes);
@@ -116,6 +129,13 @@ export function ProjectNotes({ projectId, notes }: { projectId: string; notes: s
           {t("empty")}
         </p>
       )}
+      <ProjectAi
+        projectId={projectId}
+        notes={draft}
+        initialSummary={summary}
+        initialNotesHash={summaryNotesHash}
+        today={today}
+      />
     </div>
   );
 }
