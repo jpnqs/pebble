@@ -10,7 +10,10 @@
   "commands": {
     "hide": "Hide the buddy",
     "show": "Show the buddy",
-    "group": "Buddy"
+    "group": "Buddy",
+    "left": "Move the buddy to the left side",
+    "right": "Move the buddy to the right side",
+    "home": "Put the buddy back in its corner"
   },
   "hidden": "Buddy hidden. Bring it back from the command palette.",
   "shown": "Hi again!",

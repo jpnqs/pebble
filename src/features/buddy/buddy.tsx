@@ -3,12 +3,14 @@
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
-import { getBuddySignals, subscribeBuddySignals, useBuddyHidden, useBuddySignals } from "./store";
+import { spotFromDrop, spotPosition, type Insets } from "./spot";
+import { getBuddySignals, setBuddySpot, subscribeBuddySignals, useBuddyHidden, useBuddySignals, useBuddySpot } from "./store";
 
 // three.js only loads once the buddy is about to show (and never on the server).
 const BuddyScene = dynamic(() => import("./buddy-scene"), { ssr: false, loading: () => null });
@@ -69,6 +71,25 @@ function useIdleMount(onReady: () => void) {
   return ready;
 }
 
+/** Window size, kept current (the dragged-to spot is relative to it). */
+function useViewport() {
+  const subscribe = useCallback((l: () => void) => {
+    window.addEventListener("resize", l);
+    return () => window.removeEventListener("resize", l);
+  }, []);
+  const key = useSyncExternalStore(subscribe, () => `${window.innerWidth}x${window.innerHeight}`, () => "0x0");
+  const [width, height] = key.split("x").map(Number) as [number, number];
+  return { width, height };
+}
+
+/** Size of a dragged buddy, and the bars it must stay clear of. */
+function dragLayout(viewportWidth: number, focus: boolean): { size: number; insets: Insets } {
+  const desktop = viewportWidth >= 768;
+  if (desktop) return { size: 128, insets: { top: 8, bottom: 8 } };
+  // Phones: keep clear of the top bar and the tab bar (both hidden in focus mode).
+  return { size: 64, insets: focus ? { top: 8, bottom: 8 } : { top: 56, bottom: 76 } };
+}
+
 const SAY_MS = 2600;
 const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)]!;
 
@@ -118,6 +139,36 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const [pets, setPets] = useState(0);
   const [hover, setHover] = useState(false);
 
+  // Dragging: drop it anywhere and it springs to the nearer side, remembered per device.
+  const draggable = placement === "shell";
+  const spot = useBuddySpot();
+  const viewport = useViewport();
+  const { size, insets } = dragLayout(viewport.width, focus);
+  const placed = draggable && spot ? spotPosition(spot, viewport, size, insets) : null;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const [dragging, setDragging] = useState(false);
+  const justDragged = useRef(false);
+
+  function onDragEnd() {
+    const el = wrapper.current;
+    setDragging(false);
+    // The click that ends a drag isn't a pet; forget it if no click follows.
+    setTimeout(() => (justDragged.current = false), 80);
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const next = spotFromDrop(box, viewport, size, insets);
+    const target = spotPosition(next, viewport, size, insets);
+    // Move the anchor to the new spot, offset by where it was dropped, then spring the rest.
+    flushSync(() => setBuddySpot(next));
+    x.set(box.left + (box.width - size) / 2 - target.left);
+    y.set(box.top + (box.height - size) / 2 - target.top);
+    const spring = reduced ? { duration: 0 } : { type: "spring" as const, stiffness: 420, damping: 30 };
+    void animate(x, 0, spring);
+    void animate(y, 0, spring);
+  }
+
   const mood: Mood = moodOf({ thinking: signals.thinking, listening: signals.listening, focus, idleMs, hour });
   useEffect(() => {
     moodRef.current = mood;
@@ -136,6 +187,10 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   }, [say, t]);
 
   function petIt() {
+    if (justDragged.current) {
+      justDragged.current = false;
+      return;
+    }
     setPets((n) => n + 1);
     navigator.vibrate?.(12);
     if (Math.random() < 0.5) say(pick([t("say.pet1"), t("say.pet2"), t("say.pet3")]));
@@ -144,10 +199,24 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   if (hidden || !ready) return null;
 
   return (
-    <div
+    <motion.div
+      ref={wrapper}
+      drag={draggable}
+      dragMomentum={false}
+      dragElastic={0}
+      onDragStart={() => {
+        justDragged.current = true;
+        setDragging(true);
+      }}
+      onDragEnd={onDragEnd}
+      whileDrag={{ scale: 1.08 }}
+      style={placed ? { x, y, left: placed.left, top: placed.top, width: size, height: size } : { x, y }}
       className={cn(
         "fixed",
-        placement === "shell"
+        draggable && "cursor-grab touch-none active:cursor-grabbing",
+        placed
+          ? "z-40"
+          : placement === "shell"
           ? [
               // Phones: in the middle of the top bar, so it never covers the list; in focus mode (no top
               // bar) it sits in the bottom corner.
@@ -172,7 +241,13 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
             transition={reduced ? { duration: 0.15 } : { type: "spring", stiffness: 420, damping: 22 }}
             className={cn(
               "pointer-events-none absolute z-10 rounded-2xl border border-border/70 bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground shadow-md",
-              placement === "shell"
+              placed
+                ? [
+                    // Dragged to a side: above it, opening inwards (below it when it's near the top).
+                    placed.top < 72 ? "top-[95%]" : "bottom-[90%]",
+                    spot?.side === "left" ? "left-[55%] origin-bottom-left" : "right-[55%] origin-bottom-right",
+                  ]
+                : placement === "shell"
                 ? [
                     // Phones: below it (it lives in the top bar); above it in focus mode and on desktop.
                     "top-[105%] left-1/2 origin-top -translate-x-1/2",
@@ -203,7 +278,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           pets={pets}
           dark={resolvedTheme === "dark"}
           reduced={reduced}
-          hover={hover}
+          hover={hover || dragging}
         />
         {mood === "sleeping" && (
           <span aria-hidden className="pointer-events-none absolute top-1 right-1 text-xs font-semibold text-muted-foreground md:top-3 md:right-3 md:text-sm">
@@ -213,6 +288,6 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           </span>
         )}
       </button>
-    </div>
+    </motion.div>
   );
 }

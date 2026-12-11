@@ -1,16 +1,36 @@
 "use client";
 
-import { Smile } from "lucide-react";
+import { ArrowLeftToLine, ArrowRightToLine, Smile, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { PaletteCommand } from "@/components/shell/commands";
-import { setBuddyHidden, useBuddyHidden } from "./store";
+import { setBuddyHidden, setBuddySpot, useBuddyHidden, useBuddySpot } from "./store";
 
-/** Show or hide the buddy (per device). */
+/** Show or hide the buddy, and move it without a mouse (per device). */
 export function useBuddyCommands(): PaletteCommand[] {
   const t = useTranslations("buddy");
   const hidden = useBuddyHidden();
+  const spot = useBuddySpot();
+  const keywords = ["buddy", "mascot", "maskottchen", "companion", "blob", "move"];
+  const move: PaletteCommand[] = hidden
+    ? []
+    : [
+        ...(["left", "right"] as const)
+          .filter((side) => spot?.side !== side)
+          .map((side) => ({
+            id: `buddy-${side}`,
+            group: "preferences" as const,
+            label: t(`commands.${side}`),
+            icon: side === "left" ? ArrowLeftToLine : ArrowRightToLine,
+            keywords,
+            run: () => setBuddySpot({ side, y: spot?.y ?? 0.7 }),
+          })),
+        ...(spot
+          ? [{ id: "buddy-home", group: "preferences" as const, label: t("commands.home"), icon: Undo2, keywords, run: () => setBuddySpot(null) }]
+          : []),
+      ];
   return [
+    ...move,
     {
       id: "buddy-toggle",
       group: "preferences",

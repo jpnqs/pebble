@@ -13,13 +13,16 @@ import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
 import { SHORTCUTS } from "./shortcuts";
 import { UserMenu } from "./user-menu";
-import { useBuddyHidden } from "@/features/buddy/store";
+import { useBuddyHidden, useBuddySpot } from "@/features/buddy/store";
 
 export function Sidebar() {
   const t = useTranslations();
   const { setPaletteOpen } = useShell();
   const quickAdd = useQuickAdd();
   const buddyHidden = useBuddyHidden();
+  // Room for the buddy in its corner; none once it has been dragged elsewhere.
+  const buddySpot = useBuddySpot();
+  const buddyInCorner = !buddyHidden && !buddySpot;
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground md:flex focus-mode:hidden">
@@ -54,7 +57,7 @@ export function Sidebar() {
       </nav>
 
       {/* Room for the buddy (features/buddy), which floats here. */}
-      {!buddyHidden && <div aria-hidden className="h-28 shrink-0" />}
+      {buddyInCorner && <div aria-hidden className="h-28 shrink-0" />}
       <UserMenu />
     </aside>
   );
