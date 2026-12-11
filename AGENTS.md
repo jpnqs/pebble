@@ -128,7 +128,14 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   table `ai_settings`). Call Claude only through `askClaude()` in `server/ai/claude.ts` (structured output from a Zod
   schema, typed error codes shown via messages `ai.errors`). Read the key with `getAiConfig(userId)`; it never goes to the
   client or into a `"use server"` export's return value. AI suggests, the user confirms: nothing is created unreviewed.
-  Keep prompt/schema/mapping code pure next to the feature (`quick-add/ai-draft.ts`, `meetings/lib/ai.ts`) and test it.
+  Keep prompt/schema/mapping code pure next to the feature (`quick-add/ai-draft.ts`, `meetings/lib/ai.ts`,
+  `tasks/lib/ai.ts`, `projects/lib/ai.ts`) and test it.
+  - Models per feature: quick add, meetings, tasks (inbox triage, steps, nudges; Haiku by default), projects (Sonnet).
+  - Show AI buttons only when a key exists: `hasAiKey(userId)` on the server (no decryption), or
+    `useAiAvailable()` (`components/ai/use-ai-available.ts`) in client components. Show errors with `useAiErrorToast()`.
+  - Tokens cost the user money: only on a click, send the minimum (titles and names, not whole records), effort `low`,
+    a tight `maxTokens`, one request per action. Save results that are worth keeping (meeting/project summaries with a
+    `notesFingerprint` from `lib/ai/fingerprint.ts`, so a stale summary is flagged instead of re-asked).
 - **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
   unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
