@@ -24,6 +24,7 @@ export type BuiltinStepId =
   | "greeting"
   | "leftovers"
   | "inbox"
+  | "fromWeek"
   | "today"
   | "focus"
   | "capacity"
@@ -64,6 +65,8 @@ export type StepSnapshot = {
   someday: number;
   /** Next week's tray plus unplanned tasks. */
   plan: number;
+  /** This week's tray (no day yet). */
+  weekTray: number;
 };
 
 export const EMPTY_SNAPSHOT: StepSnapshot = {
@@ -74,6 +77,7 @@ export const EMPTY_SNAPSHOT: StepSnapshot = {
   waiting: 0,
   someday: 0,
   plan: 0,
+  weekTray: 0,
 };
 
 /** Most things the Reset routine lets you keep on today. */
@@ -88,6 +92,7 @@ export function buildSteps(key: string, snap: StepSnapshot, customSteps: { id: s
           "greeting",
           snap.leftovers > 0 && "leftovers",
           snap.inbox > 0 && "inbox",
+          snap.weekTray > 0 && "fromWeek",
           "today",
           anything && "focus",
           anything && "capacity",

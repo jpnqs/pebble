@@ -9,10 +9,11 @@ describe("buildSteps", () => {
   });
 
   it("morning includes every step when there is something everywhere", () => {
-    expect(buildSteps("morning", snap({ leftovers: 2, inbox: 1, today: 3 }))).toEqual([
+    expect(buildSteps("morning", snap({ leftovers: 2, inbox: 1, weekTray: 2, today: 3 }))).toEqual([
       "greeting",
       "leftovers",
       "inbox",
+      "fromWeek",
       "today",
       "focus",
       "capacity",

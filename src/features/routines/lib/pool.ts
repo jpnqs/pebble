@@ -26,6 +26,10 @@ export const isPlanCandidate = (weekStart: ISODate) => {
   return (t: T) => isOpen(t) && t.list === "active" && !t.scheduledDate && (t.scheduledWeek === next || !t.scheduledWeek);
 };
 
+/** This week's tray: planned for this week, no day yet. The morning offers these for today. */
+export const isWeekTray = (weekStart: ISODate) => (t: T) =>
+  isOpen(t) && t.list === "active" && !t.scheduledDate && t.scheduledWeek === weekStart;
+
 /** Open task waiting on someone, optionally with a follow-up due by `day`. */
 export const isWaiting = (dueBy?: ISODate) => (t: T) =>
   isOpen(t) &&
@@ -45,7 +49,13 @@ export function snapshotOf(
     waiting: count(isWaiting()),
     someday: count(isSomeday),
     plan: count(isPlanCandidate(dates.weekStart)),
+    weekTray: count(isWeekTray(dates.weekStart)),
   };
+}
+
+/** Where "later" puts a task in the morning: this week's tray, or next week's on the week's last day. */
+export function laterPlace(dates: PoolDates): { kind: "thisWeek" } | { kind: "nextWeek" } {
+  return dates.today >= addDaysISO(dates.weekStart, 6) ? { kind: "nextWeek" } : { kind: "thisWeek" };
 }
 
 /** The item a one-at-a-time sorter shows: the first live item the user hasn't chosen to leave. */

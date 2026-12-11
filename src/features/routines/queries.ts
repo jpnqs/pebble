@@ -110,12 +110,16 @@ async function loadPool(ctx: UserContext, key: BuiltinKey | "custom"): Promise<T
   const tomorrow = addDaysISO(ctx.today, 1);
   switch (key) {
     case "morning": {
-      const [{ today, leftovers }, inbox, waiting] = await Promise.all([
+      const [{ today, leftovers }, inbox, waiting, weekTray] = await Promise.all([
         getTodayTasks(ctx),
         getInboxTasks(ctx),
         waitingTasks(ctx, ctx.today),
+        listTasks(
+          ctx,
+          and(eq(tasks.list, "active"), isNull(tasks.scheduledDate), eq(tasks.scheduledWeek, ctx.weekStart)),
+        ),
       ]);
-      return dedupe([leftovers, inbox, today, waiting]);
+      return dedupe([leftovers, inbox, weekTray, today, waiting]);
     }
     case "evening": {
       const [{ today }, done, next] = await Promise.all([

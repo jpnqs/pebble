@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftTask } from "@/features/tasks/lib/model";
 import type { TaskView } from "@/server/tasks/queries";
 import { capacityCheck } from "./capacity";
-import { currentItem, isLeftover, isPlanCandidate, isWaiting, snapshotOf } from "./pool";
+import { currentItem, isLeftover, isPlanCandidate, isWaiting, isWeekTray, laterPlace, snapshotOf } from "./pool";
 import { rhythmDays, runState } from "./rhythm";
 
 const today = "2026-12-10";
@@ -89,6 +89,7 @@ describe("pool filters", () => {
       waiting: 1,
       someday: 1,
       plan: 2,
+      weekTray: 1,
     });
   });
 
@@ -104,5 +105,21 @@ describe("pool filters", () => {
     expect(currentItem(items, [])).toEqual({ current: { id: "a" }, remaining: 3 });
     expect(currentItem(items, ["a"])).toEqual({ current: { id: "b" }, remaining: 2 });
     expect(currentItem(items, ["a", "b", "c"])).toEqual({ current: null, remaining: 0 });
+  });
+});
+
+describe("morning swipe", () => {
+  it("offers only this week's tray, not other weeks or dated tasks", () => {
+    const tray = isWeekTray("2026-12-07");
+    const base = { status: "open" as const, list: "active" as const, scheduledDate: null };
+    expect(tray({ ...base, scheduledWeek: "2026-12-07" })).toBe(true);
+    expect(tray({ ...base, scheduledWeek: "2026-12-14" })).toBe(false);
+    expect(tray({ ...base, scheduledWeek: "2026-12-07", scheduledDate: "2026-12-09" })).toBe(false);
+    expect(tray({ ...base, scheduledWeek: "2026-12-07", status: "done" })).toBe(false);
+  });
+
+  it("puts 'later' in this week, or next week on the week's last day", () => {
+    expect(laterPlace({ today: "2026-12-10", weekStart: "2026-12-07" })).toEqual({ kind: "thisWeek" });
+    expect(laterPlace({ today: "2026-12-13", weekStart: "2026-12-07" })).toEqual({ kind: "nextWeek" });
   });
 });
