@@ -130,7 +130,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   client or into a `"use server"` export's return value. AI suggests, the user confirms: nothing is created unreviewed.
   Keep prompt/schema/mapping code pure next to the feature (`quick-add/ai-draft.ts`, `meetings/lib/ai.ts`,
   `tasks/lib/ai.ts`, `projects/lib/ai.ts`) and test it.
-  - Models per feature: quick add, meetings, tasks (inbox triage, steps, nudges; Haiku by default), projects (Sonnet).
+  - Models per feature: quick add, meetings, tasks (inbox triage, steps, nudges), projects. Never hardcode model ids:
+    the list comes from Anthropic's Models API with the user's key (`listModels()` in `server/ai/claude.ts`, cached),
+    and a choice is an exact id or `newest:<line>` (`DEFAULT_MODELS` in `lib/ai/models.ts`), resolved per request.
   - Show AI buttons only when a key exists: `hasAiKey(userId)` on the server (no decryption), or
     `useAiAvailable()` (`components/ai/use-ai-available.ts`) in client components. Show errors with `useAiErrorToast()`.
   - Tokens cost the user money: only on a click, send the minimum (titles and names, not whole records), effort `low`,
