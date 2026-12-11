@@ -37,7 +37,8 @@ type Pose = {
 };
 
 const POSES: Record<Mood, Pose> = {
-  working: { eyeOpen: 1, lookX: 0, lookY: -0.035, mouthOpen: 0, smile: 0.8, bobAmp: 0.035, bobSpeed: 2.4, tilt: 0, armL: 0.5, armR: 0.5, dots: 0 },
+  // Calm by default; the lively wiggle is saved for hover (see HOVER_* below).
+  working: { eyeOpen: 1, lookX: 0, lookY: -0.035, mouthOpen: 0, smile: 0.8, bobAmp: 0.022, bobSpeed: 1.1, tilt: 0, armL: 0.5, armR: 0.5, dots: 0 },
   thinking: { eyeOpen: 1, lookX: 0.045, lookY: 0.06, mouthOpen: 0.35, smile: 0, bobAmp: 0.02, bobSpeed: 1, tilt: 0.08, armL: 0.25, armR: 1.9, dots: 1 },
   talking: { eyeOpen: 1, lookX: 0, lookY: 0, mouthOpen: 1, smile: 0.4, bobAmp: 0.04, bobSpeed: 2, tilt: 0, armL: 1.2, armR: 0.35, dots: 0 },
   resting: { eyeOpen: 0.72, lookX: 0, lookY: -0.045, mouthOpen: 0, smile: 0.95, bobAmp: 0.025, bobSpeed: 0.8, tilt: 0.04, armL: 0.2, armR: 0.2, dots: 0 },
@@ -64,6 +65,15 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The body is a sphere scaled to this; face parts sit on its surface. */
 const BODY: [number, number, number] = [1, 0.92, 0.95];
+/** Extra bob while hovered (added to the mood's own). */
+const HOVER_BOB_SPEED = 1.4;
+const HOVER_BOB_AMP = 0.014;
+/** Arm angles (rad) for raised arms and the hover wave; steeper ones vanish into the body. */
+const ARM_UP = 1.05;
+const ARM_WAVE = 0.92;
+/** Shoulder distance from the centre, and how far a raised arm slides out from it. */
+const ARM_X = 0.88;
+const ARM_SLIDE = 0.16;
 const surfaceZ = (x: number, y: number) => BODY[2] * Math.sqrt(Math.max(0, 1 - x * x - (y / BODY[1]) ** 2));
 /** Rotation that makes a flat part face outwards at (x, y) on the body. */
 const facing = (x: number, y: number): [number, number, number] => {
@@ -105,6 +115,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   const cheer = useRef({ at: -10, big: false });
   const pet = useRef(-10);
   const clock = useRef(0);
+  const hoverMix = useRef(0);
+  const bobPhase = useRef(0);
   // Transitions: a stretch and yawn when waking up, a small "pop" on other mood changes.
   const wake = useRef(-10);
   const pop = useRef(-10);
@@ -147,6 +159,9 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   useFrame((_, delta) => {
     const dt = reduced ? 0 : Math.min(delta, 0.05);
     clock.current += dt;
+    // Hover eases in and out, so the wiggle starts and stops softly.
+    hoverMix.current = lerp(hoverMix.current, hover && !reduced ? 1 : 0, reduced ? 1 : 1 - Math.exp(-dt * 8));
+    const hv = hoverMix.current;
     const t = clock.current;
     const target = POSES[mood];
     const p = pose.current;
@@ -163,9 +178,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     const wakePhase = Math.min(1, sinceWake / 1.3);
     const sincePop = t - pop.current;
 
-    // Body: bob, breathe, squash on hops and pets.
-    let y = Math.sin(t * p.bobSpeed * Math.PI) * p.bobAmp;
-    let sx = 1 + Math.sin(t * p.bobSpeed * Math.PI + 1) * p.bobAmp * 0.6;
+    // Body: bob, breathe, squash on hops and pets. The phase accumulates, so changing speed (hover,
+    // mood) never makes the bob jump.
+    bobPhase.current += dt * Math.PI * (p.bobSpeed + hv * HOVER_BOB_SPEED);
+    const bobAmp = p.bobAmp + hv * HOVER_BOB_AMP;
+    let y = Math.sin(bobPhase.current) * bobAmp;
+    let sx = 1 + Math.sin(bobPhase.current + 1) * bobAmp * 0.6;
     let sy = 2 - sx;
     if (cheering) {
       const hops = cheer.current.big ? 2 : 1;
@@ -260,13 +278,25 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
       mouthSmile.current.scale.setScalar(happy ? 1.35 : 0.8 + p.smile * 0.4);
     }
 
-    // Arms: typing while working, waving while talking, up when cheering.
-    const typing = mood === "working" ? Math.sin(t * 14) * 0.35 : 0;
+    // Arms: a wiggle and a wave on hover, waving while talking, up when cheering or petted.
+    // Raised arms stay below ~1.15 rad: the shoulder sits just inside the body, so steeper angles
+    // swing the arm back into it and it disappears.
+    const typing = Math.sin(t * 14) * 0.35 * hv;
     const wave = mood === "talking" ? Math.sin(t * 6) * 0.45 : 0;
-    const up = cheering || petting ? 2.3 : waking ? 2.4 * Math.sin(wakePhase * Math.PI) : 0;
-    const hi = hover && !cheering && !petting && !waking ? 2 + Math.sin(t * 9) * 0.35 : 0;
-    if (armL.current) armL.current.rotation.z = -(up || p.armL + typing + wave);
-    if (armR.current) armR.current.rotation.z = up || hi || p.armR - typing;
+    const up = cheering || petting ? ARM_UP : waking ? ARM_UP * Math.sin(wakePhase * Math.PI) : 0;
+    const hi = hover && !cheering && !petting && !waking ? ARM_WAVE + Math.sin(t * 9) * 0.22 : 0;
+    const angleL = up || p.armL + typing + wave;
+    const angleR = up || hi || p.armR - typing;
+    // Raised arms also slide out from the shoulder, so they clear the (rounder, higher) body edge.
+    const out = (angle: number) => ARM_X + ARM_SLIDE * THREE.MathUtils.clamp((angle - 0.6) / (ARM_UP - 0.6), 0, 1);
+    if (armL.current) {
+      armL.current.rotation.z = -angleL;
+      armL.current.position.x = -out(angleL);
+    }
+    if (armR.current) {
+      armR.current.rotation.z = angleR;
+      armR.current.position.x = out(angleR);
+    }
 
     // Thought dots float up while thinking.
     dots.current.forEach((dot, i) => {
@@ -415,7 +445,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
         </mesh>
 
         {/* Arms */}
-        <group ref={armL} position={[-0.88, -0.22, 0.1]}>
+        <group ref={armL} position={[-ARM_X, -0.22, 0.1]}>
           <mesh position={[-0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
             {toon(colors.body)}
@@ -425,7 +455,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
             {outline}
           </mesh>
         </group>
-        <group ref={armR} position={[0.88, -0.22, 0.1]}>
+        <group ref={armR} position={[ARM_X, -0.22, 0.1]}>
           <mesh position={[0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <capsuleGeometry args={[0.11, 0.18, 6, 12]} />
             {toon(colors.body)}
