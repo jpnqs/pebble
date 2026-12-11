@@ -47,8 +47,14 @@ export const buddy = {
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
-  return () => listeners.delete(l);
+  return () => {
+    listeners.delete(l);
+  };
 };
+
+/** For event-style listeners (e.g. reacting once per celebration). */
+export const subscribeBuddySignals = subscribe;
+export const getBuddySignals = () => signals;
 
 export function useBuddySignals() {
   return useSyncExternalStore(subscribe, () => signals, () => signals);

@@ -13,5 +13,20 @@
     "group": "Buddy"
   },
   "hidden": "Buddy hidden. Bring it back from the command palette.",
-  "shown": "Hi again!"
+  "shown": "Hi again!",
+  "say": {
+    "morning": "Good morning!",
+    "afternoon": "Hi there!",
+    "evening": "Good evening!",
+    "welcomeBack": "Oh! Welcome back!",
+    "cheer1": "Nice!",
+    "cheer2": "One down!",
+    "cheer3": "Yay!",
+    "big1": "You did it!",
+    "big2": "Woohoo!",
+    "big3": "So proud of you!",
+    "pet1": "Hehe",
+    "pet2": "That tickles!",
+    "pet3": "♥"
+  }
 }
