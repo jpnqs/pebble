@@ -1,0 +1,94 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+/**
+ * Signals the buddy reacts to. Features report what's happening (`buddy.think(promise)`,
+ * `buddy.listen()`, `buddy.celebrate()`); the buddy turns them into a mood. Client-only, no React
+ * state in the callers, so reporting is free when the buddy is hidden.
+ */
+type Signals = {
+  thinking: number;
+  listening: number;
+  /** Bumped on every celebration; `big` for milestones (inbox zero, a finished day). */
+  celebration: { n: number; big: boolean };
+};
+
+let signals: Signals = { thinking: 0, listening: 0, celebration: { n: 0, big: false } };
+const listeners = new Set<() => void>();
+
+function set(patch: Partial<Signals>) {
+  signals = { ...signals, ...patch };
+  for (const l of listeners) l();
+}
+
+export const buddy = {
+  /** Shows "thinking" until the promise settles. Returns the same promise. */
+  think<T>(promise: Promise<T>): Promise<T> {
+    set({ thinking: signals.thinking + 1 });
+    const done = () => set({ thinking: Math.max(0, signals.thinking - 1) });
+    promise.then(done, done);
+    return promise;
+  },
+  /** Shows "talking" until the returned function is called. */
+  listen(): () => void {
+    set({ listening: signals.listening + 1 });
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      set({ listening: Math.max(0, signals.listening - 1) });
+    };
+  },
+  celebrate(big = false) {
+    set({ celebration: { n: signals.celebration.n + 1, big } });
+  },
+};
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export function useBuddySignals() {
+  return useSyncExternalStore(subscribe, () => signals, () => signals);
+}
+
+// ── Visibility (per device) ──────────────────────────────────────────────────
+
+const KEY = "taskify:buddy-hidden";
+const visibilityListeners = new Set<() => void>();
+
+function readHidden() {
+  try {
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setBuddyHidden(hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Private mode: this page only.
+  }
+  for (const l of visibilityListeners) l();
+}
+
+export function useBuddyHidden() {
+  return useSyncExternalStore(
+    (l) => {
+      visibilityListeners.add(l);
+      const onStorage = (e: StorageEvent) => e.key === KEY && l();
+      window.addEventListener("storage", onStorage);
+      return () => {
+        visibilityListeners.delete(l);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    readHidden,
+    () => true,
+  );
+}
