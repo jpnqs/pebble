@@ -9,6 +9,7 @@ import { meetingPeople, people, taskPeople, tasks, type Person } from "@/db/sche
 import { todayIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { listTasks, type TaskView } from "@/server/tasks/queries";
+import { personCountColumns } from "./lib/count-sql";
 import type { PersonMeta } from "./lib/waiting";
 
 type Ctx = Pick<UserContext, "userId">;
@@ -23,25 +24,13 @@ export type PersonWithCounts = Pick<Person, "id" | "name" | "team" | "isTeam"> &
 
 /** All people and teams with counts of open related tasks, open waiting-ons and meetings. */
 export async function listPeopleWithCounts(ctx: Ctx): Promise<PersonWithCounts[]> {
-  const openLinks = (role: "related" | "waiting_on") => sql<number>`(
-    select count(*)::int from ${taskPeople}
-    inner join ${tasks} on ${tasks.id} = ${taskPeople.taskId}
-    where ${taskPeople.personId} = ${people.id} and ${taskPeople.role} = ${role} and ${tasks.status} = 'open'
-  )`;
   return db
     .select({
       id: people.id,
       name: people.name,
       team: people.team,
       isTeam: people.isTeam,
-      related: openLinks("related"),
-      waiting: openLinks("waiting_on"),
-      meetings: sql<number>`(select count(*)::int from ${meetingPeople} where ${meetingPeople.personId} = ${people.id})`,
-      nextFollowUp: sql<string | null>`(
-        select min(${taskPeople.followUpDate})::text from ${taskPeople}
-        inner join ${tasks} on ${tasks.id} = ${taskPeople.taskId}
-        where ${taskPeople.personId} = ${people.id} and ${taskPeople.role} = 'waiting_on' and ${tasks.status} = 'open'
-      )`,
+      ...personCountColumns(),
     })
     .from(people)
     .where(eq(people.userId, ctx.userId))
