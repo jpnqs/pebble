@@ -5,6 +5,7 @@
   "help": "Show this help",
   "focusMode": "Focus mode on / off",
   "voiceAdd": "Add a task by voice",
+  "buddyChat": "Chat with the buddy",
   "pages": {
     "section": "On specific pages",
     "weekNav": "This Week: previous / next week",

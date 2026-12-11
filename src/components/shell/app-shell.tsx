@@ -1,6 +1,7 @@
 "use client";
 
 import { Buddy } from "@/features/buddy/buddy";
+import { BuddyChat } from "@/features/buddy/chat/buddy-chat";
 import { QuickAddHost } from "@/features/quick-add/host";
 import { SettingsHost } from "@/features/settings/host";
 import { TaskDetailHost } from "@/features/tasks/detail-host";
@@ -35,6 +36,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       <TaskDetailHost />
       <SettingsHost />
       <Buddy />
+      <BuddyChat />
     </ShellProvider>
   );
 }

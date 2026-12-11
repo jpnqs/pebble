@@ -11,6 +11,7 @@ export const SHORTCUTS = {
   help: "?",
   focusMode: "z",
   voiceAdd: "v",
+  buddyChat: "b",
 } as const;
 
 export const goToShortcut = (goKey: string) => `g ${goKey}`;
