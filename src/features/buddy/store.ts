@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { parseSpot, type BuddySpot } from "./spot";
 
 /**
  * Signals the buddy reacts to. Features report what's happening (`buddy.think(promise)`,
@@ -97,4 +98,45 @@ export function useBuddyHidden() {
     readHidden,
     () => true,
   );
+}
+
+// ── Where the user dragged it (per device) ──────────────────────────────────
+
+const SPOT_KEY = "taskify:buddy-spot";
+const spotListeners = new Set<() => void>();
+
+function readSpotRaw() {
+  try {
+    return localStorage.getItem(SPOT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers a dragged-to spot; `null` puts the buddy back in its usual corner. */
+export function setBuddySpot(spot: BuddySpot | null) {
+  try {
+    if (spot) localStorage.setItem(SPOT_KEY, JSON.stringify(spot));
+    else localStorage.removeItem(SPOT_KEY);
+  } catch {
+    // Private mode: this page only.
+  }
+  for (const l of spotListeners) l();
+}
+
+export function useBuddySpot(): BuddySpot | null {
+  const raw = useSyncExternalStore(
+    (l) => {
+      spotListeners.add(l);
+      const onStorage = (e: StorageEvent) => e.key === SPOT_KEY && l();
+      window.addEventListener("storage", onStorage);
+      return () => {
+        spotListeners.delete(l);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    readSpotRaw,
+    () => null,
+  );
+  return useMemo(() => parseSpot(raw), [raw]);
 }
