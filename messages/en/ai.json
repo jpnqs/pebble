@@ -17,7 +17,8 @@
     "model_unavailable": "Your key can't use the chosen model. Pick another one in Settings.",
     "refused": "Claude declined this one. Try rephrasing it.",
     "empty": "Claude didn't come back with anything usable. Try again.",
-    "failed": "Couldn't reach Claude. Check your connection and try again."
+    "failed": "Couldn't reach Claude. Check your connection and try again.",
+    "stopped": "Stopped."
   },
   "openSettings": "Settings"
 }

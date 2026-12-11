@@ -11,7 +11,29 @@ vi.mock("@anthropic-ai/sdk", () => {
     static RateLimitError = class extends APIError {};
     static NotFoundError = class extends APIError {};
     static InternalServerError = class extends APIError {};
-    beta = { messages: { create } };
+    // messages.stream(): replays the scripted message as stream events, then resolves it.
+    beta = {
+      messages: {
+        stream: (body: unknown, options: unknown) => {
+          const handlers: Record<string, (...args: unknown[]) => void> = {};
+          const message = create(body, options);
+          return {
+            on(event: string, handler: (...args: unknown[]) => void) {
+              handlers[event] = handler;
+              return this;
+            },
+            async finalMessage() {
+              const m = await message;
+              for (const block of m.content ?? []) {
+                if (block.type === "text") handlers.text?.(block.text, block.text);
+                if (block.type === "tool_use") handlers.streamEvent?.({ type: "content_block_start", content_block: block });
+              }
+              return m;
+            },
+          };
+        },
+      },
+    };
     models = {
       list: () =>
         (async function* () {
@@ -93,6 +115,25 @@ describe("chatWithTools", () => {
     create.mockResolvedValueOnce(toolUse("tasks", {})).mockResolvedValueOnce(answer("Done looking."));
     await chatWithTools({ ...base, maxCalls: 2, runTool: async () => ({ content: "None." }) });
     expect(create.mock.calls[1]![0].tool_choice).toEqual({ type: "none" });
+  });
+
+  it("streams text and tool starts as they happen", async () => {
+    create
+      .mockResolvedValueOnce(toolUse("tasks", {}, "Let me look."))
+      .mockResolvedValueOnce(answer("Two things today."));
+    const events: string[] = [];
+    const controller = new AbortController();
+    await chatWithTools({
+      ...base,
+      maxCalls: 4,
+      runTool: async () => ({ content: "None." }),
+      onText: (d) => events.push(`text:${d}`),
+      onTool: (n) => events.push(`tool:${n}`),
+      signal: controller.signal,
+    });
+    expect(events).toEqual(["text:Let me look.", "tool:tasks", "text:\n\n", "text:Two things today."]);
+    // The signal reaches the SDK, so stopping cancels the request.
+    expect(create.mock.calls[0]![1]).toEqual({ signal: controller.signal });
   });
 
   it("reports refusals and empty answers", async () => {

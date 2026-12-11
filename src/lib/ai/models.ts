@@ -68,6 +68,7 @@ export type AiErrorCode =
   | "model_unavailable"
   | "refused"
   | "empty"
+  | "stopped"
   | "failed";
 
 export type AiResult<T> = { ok: true; data: T } | { ok: false; error: AiErrorCode };

@@ -28,6 +28,7 @@ function errorCode(error: unknown): AiErrorCode {
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return "invalid_key";
   }
+  if (error instanceof Anthropic.APIUserAbortError) return "stopped";
   if (error instanceof Anthropic.RateLimitError) return "rate_limited";
   if (error instanceof Anthropic.NotFoundError) return "model_unavailable";
   if (error instanceof Anthropic.InternalServerError) return "overloaded";
@@ -153,6 +154,12 @@ export async function chatWithTools(opts: {
   maxTokens: number;
   /** Most requests per turn; the last one may not call tools, so it has to answer. */
   maxCalls: number;
+  /** Claude's text as it's written (a blank line separates text from different requests). */
+  onText?: (delta: string) => void;
+  /** Claude started calling a tool (before its input is complete). */
+  onTool?: (name: string) => void;
+  /** Aborting cancels the request at Anthropic, so a stopped reply stops costing tokens. */
+  signal?: AbortSignal;
 }): Promise<AiResult<{ text: string; stopped: boolean; usage: ChatUsage }>> {
   const model = await pickModel(opts.apiKey, opts.model);
   if (!model.ok) return model;
@@ -163,19 +170,32 @@ export async function chatWithTools(opts: {
   try {
     for (let call = 1; call <= opts.maxCalls; call++) {
       const last = call === opts.maxCalls;
-      const response = await api.beta.messages.create({
-        model: model.data.id,
-        max_tokens: opts.maxTokens,
-        ...(supportsFallbacks(model.data.line) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-        // Automatic caching: the breakpoint follows the end of the conversation, so the next
-        // request in this turn (and the next turn, within a few minutes) reads the prefix cheaply.
-        cache_control: { type: "ephemeral" },
-        system: opts.system,
-        tools: opts.tools,
-        ...(last && { tool_choice: { type: "none" as const } }),
-        messages,
-        output_config: { effort: opts.effort },
+      const stream = api.beta.messages.stream(
+        {
+          model: model.data.id,
+          max_tokens: opts.maxTokens,
+          ...(supportsFallbacks(model.data.line) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+          // Automatic caching: the breakpoint follows the end of the conversation, so the next
+          // request in this turn (and the next turn, within a few minutes) reads the prefix cheaply.
+          cache_control: { type: "ephemeral" },
+          system: opts.system,
+          tools: opts.tools,
+          ...(last && { tool_choice: { type: "none" as const } }),
+          messages,
+          output_config: { effort: opts.effort },
+        },
+        { signal: opts.signal },
+      );
+      let started = false;
+      stream.on("text", (delta) => {
+        if (!started && said.length > 0) opts.onText?.("\n\n");
+        started = true;
+        opts.onText?.(delta);
       });
+      stream.on("streamEvent", (event) => {
+        if (event.type === "content_block_start" && event.content_block.type === "tool_use") opts.onTool?.(event.content_block.name);
+      });
+      const response = await stream.finalMessage();
       usage.calls++;
       if (response.model && response.model !== usage.model) {
         // A fallback answered: its line is unknown here, so pricing reads it from the id.
