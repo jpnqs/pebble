@@ -116,6 +116,20 @@
       "body": "Where should these go? Keeping them is fine too."
     },
     "brainDump": {
+      "recap": {
+        "open": "Talk through your day with Claude",
+        "title": "How did today go? What's still open?",
+        "placeholder": "Say or type it the way you'd tell a friend. Claude picks out what's left for tomorrow.",
+        "plan": "Plan tomorrow",
+        "thinking": "Listening back…",
+        "nothing": "Nothing left to do in there. Nice.",
+        "add": "{count, plural, =0 {Add} one {Add # task} other {Add # tasks}}",
+        "added": "{count, plural, one {Added # task} other {Added # tasks}}",
+        "undo": "Undo",
+        "back": "Back",
+        "cancel": "Cancel",
+        "error": "Some tasks couldn't be added."
+      },
       "title": "Empty your head",
       "body": "Type whatever is on your mind. Each Enter drops it into the Inbox.",
       "placeholder": "Something on your mind…",

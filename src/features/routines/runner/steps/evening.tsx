@@ -14,6 +14,7 @@ import { useRunner, useStepCommit, useStepKeys, useStepValue } from "../context"
 import { Sorter } from "../sorter";
 import { digitIndex, KeyCap, PickRow, StepHeading } from "../ui";
 import { EmptyNote, TaskLines } from "./common";
+import { EveningRecap } from "./evening-recap";
 
 export function FinishedStep() {
   const t = useTranslations("routines.steps.finished");
@@ -66,7 +67,7 @@ export function StillOpenStep() {
 
 export function BrainDumpStep() {
   const t = useTranslations("routines.steps.brainDump");
-  const { actions } = useRunner();
+  const { actions, data } = useRunner();
   const [value, setValue] = useState("");
   const [dumped, setDumped] = useStepValue<string[]>("dumped", []);
 
@@ -115,6 +116,14 @@ export function BrainDumpStep() {
           {dumped.length > 0 ? t("added", { count: dumped.length }) : t("hint")}
         </p>
       </div>
+      {data.ai && (
+        <EveningRecap
+          onAdded={(titles) => {
+            dumpedRef.current = [...titles.reverse(), ...dumpedRef.current];
+            setDumped(dumpedRef.current);
+          }}
+        />
+      )}
       <ul className="space-y-1">
         <AnimatePresence initial={false}>
           {dumped.map((title, i) => (
