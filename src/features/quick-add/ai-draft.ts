@@ -176,3 +176,14 @@ export function toDrafts(
       return { input, projectName, newProject: Boolean(projectName && !project) };
     });
 }
+
+/** Appended to the note for the evening recap: only what's still to do, undated => tomorrow. */
+export const EVENING_HINT = `This note is the user's spoken recap of their day. Extract only things that are still
+to do (skip what they finished or just describe). Anything without a clear date is for tomorrow.`;
+
+/** Evening recap: drafts Claude left undated (inbox) land on tomorrow instead. Pure. */
+export function eveningDrafts(drafts: AiDraft[]): AiDraft[] {
+  return drafts.map((d) =>
+    d.input.placement.kind === "inbox" ? { ...d, input: { ...d.input, placement: { kind: "tomorrow" } } } : d,
+  );
+}

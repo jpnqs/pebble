@@ -7,7 +7,15 @@ import type { AiResult } from "@/lib/ai/models";
 import { askClaude } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
-import { aiQuickAddSchema, QUICK_ADD_SYSTEM, quickAddPrompt, toDrafts, type AiDraft } from "./ai-draft";
+import {
+  aiQuickAddSchema,
+  EVENING_HINT,
+  eveningDrafts,
+  QUICK_ADD_SYSTEM,
+  quickAddPrompt,
+  toDrafts,
+  type AiDraft,
+} from "./ai-draft";
 
 export type QuickAddOption = { id: string; name: string };
 
@@ -49,13 +57,18 @@ export async function listQuickAddOptions(): Promise<QuickAddOptionsData> {
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** Asks Claude (with the user's own key) to turn free text into task drafts. Creates nothing. */
-export async function interpretQuickAdd(text: string): Promise<AiResult<AiDraft[]>> {
+export async function interpretQuickAdd(
+  text: string,
+  /** "evening": a recap of the day; only open things, undated ones go to tomorrow. */
+  mode: "note" | "evening" = "note",
+): Promise<AiResult<AiDraft[]>> {
+  const evening = mode === "evening";
   const note = text.trim().slice(0, 4000);
   if (!note) return { ok: false, error: "empty" };
   const ctx = await getUserContext();
   const ai = await getAiConfig(ctx.userId);
   if (!ai.apiKey) return { ok: false, error: "no_key" };
-  if (!ai.quickAddEnabled) return { ok: false, error: "disabled" };
+  if (!ai.quickAddEnabled && !evening) return { ok: false, error: "disabled" };
   const options = await listQuickAddOptions();
 
   const result = await askClaude({
@@ -63,7 +76,7 @@ export async function interpretQuickAdd(text: string): Promise<AiResult<AiDraft[
     model: ai.quickAddModel,
     effort: "low",
     maxTokens: 8000,
-    system: QUICK_ADD_SYSTEM,
+    system: evening ? `${QUICK_ADD_SYSTEM}\n\n${EVENING_HINT}` : QUICK_ADD_SYSTEM,
     prompt: quickAddPrompt(note, {
       today: ctx.today,
       weekday: WEEKDAYS[new Date(`${ctx.today}T12:00:00Z`).getUTCDay()]!,
@@ -75,6 +88,7 @@ export async function interpretQuickAdd(text: string): Promise<AiResult<AiDraft[
     schema: aiQuickAddSchema,
   });
   if (!result.ok) return result;
-  const drafts = toDrafts(result.data, options);
+  const mapped = toDrafts(result.data, options);
+  const drafts = evening ? eveningDrafts(mapped) : mapped;
   return drafts.length ? { ok: true, data: drafts } : { ok: false, error: "empty" };
 }

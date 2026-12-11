@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toDrafts, type AiQuickAddOutput } from "./ai-draft";
+import { eveningDrafts, toDrafts, type AiQuickAddOutput } from "./ai-draft";
 
 type AiTask = AiQuickAddOutput["tasks"][number];
 
@@ -68,5 +68,16 @@ describe("toDrafts", () => {
 
   it("skips empty titles", () => {
     expect(toDrafts({ tasks: [task({ title: "  " }), task({})] }, ctx)).toHaveLength(1);
+  });
+});
+
+describe("eveningDrafts", () => {
+  it("moves undated drafts to tomorrow and keeps dated ones", () => {
+    const d = (placement: { kind: "inbox" } | { kind: "date"; date: string }) => ({
+      input: { title: "x", placement },
+      newProject: false,
+    });
+    const out = eveningDrafts([d({ kind: "inbox" }), d({ kind: "date", date: "2026-12-20" })]);
+    expect(out.map((x) => x.input.placement)).toEqual([{ kind: "tomorrow" }, { kind: "date", date: "2026-12-20" }]);
   });
 });
