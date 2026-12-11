@@ -9,18 +9,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Switch } from "@/components/ui/switch";
 import { deletePerson, restorePerson, updatePerson, type PersonPatch } from "../actions";
 import { refreshPeople } from "../store";
 import { PersonAvatar } from "./person-avatar";
 
 type HeaderPerson = { id: string; name: string; team: string | null; isTeam: boolean };
 
-/** Editable name, team and "is a team" toggle. Saves on blur / Enter; delete with an undo toast. */
+/** Editable name and team; "is a team" and delete live in the ⋯ menu. Saves on blur / Enter. */
 export function PersonHeader({ person }: { person: HeaderPerson }) {
   const t = useTranslations("people.person");
   const tw = useTranslations("people.waiting");
@@ -99,30 +100,17 @@ export function PersonHeader({ person }: { person: HeaderPerson }) {
             aria-label={t("name")}
             className="w-full rounded-lg bg-transparent text-2xl font-semibold tracking-tight outline-none focus-visible:bg-muted/40 md:text-3xl"
           />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {!isTeam && (
-              <input
-                value={team}
-                onChange={(e) => setTeam(e.target.value)}
-                onBlur={saveTeam}
-                onKeyDown={(e) => enterBlurs(e, () => setTeam(person.team ?? ""))}
-                placeholder={t("teamPlaceholder")}
-                aria-label={t("team")}
-                className="min-w-0 rounded-lg bg-transparent text-muted-foreground outline-none placeholder:text-muted-foreground/60 focus-visible:bg-muted/40"
-              />
-            )}
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Switch
-                checked={isTeam}
-                size="sm"
-                onCheckedChange={(v) => {
-                  setIsTeam(v);
-                  void save({ isTeam: v }, () => setIsTeam(!v));
-                }}
-              />
-              {t("isTeam")}
-            </label>
-          </div>
+          {!isTeam && (
+            <input
+              value={team}
+              onChange={(e) => setTeam(e.target.value)}
+              onBlur={saveTeam}
+              onKeyDown={(e) => enterBlurs(e, () => setTeam(person.team ?? ""))}
+              placeholder={t("teamPlaceholder")}
+              aria-label={t("team")}
+              className="w-full min-w-0 rounded-lg bg-transparent text-muted-foreground outline-none placeholder:text-muted-foreground/60 focus-visible:bg-muted/40"
+            />
+          )}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -130,7 +118,17 @@ export function PersonHeader({ person }: { person: HeaderPerson }) {
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuCheckboxItem
+              checked={isTeam}
+              onCheckedChange={(v) => {
+                setIsTeam(v);
+                void save({ isTeam: v }, () => setIsTeam(!v));
+              }}
+            >
+              {t("isTeam")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
               <Trash2 /> {t("delete")}
             </DropdownMenuItem>
