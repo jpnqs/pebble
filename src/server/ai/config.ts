@@ -17,6 +17,7 @@ export type AiConfig = {
   meetingsModel: AiModelChoice;
   tasksModel: AiModelChoice;
   projectsModel: AiModelChoice;
+  chatModel: AiModelChoice;
 };
 
 /** What the settings page may show: never the key itself. */
@@ -28,6 +29,7 @@ export type AiSettingsView = {
   meetingsModel: AiModelChoice;
   tasksModel: AiModelChoice;
   projectsModel: AiModelChoice;
+  chatModel: AiModelChoice;
 };
 
 const model = (value: string | undefined, fallback: AiModelChoice) => (value && isModelChoice(value) ? value : fallback);
@@ -37,6 +39,7 @@ const models = (r: Awaited<ReturnType<typeof row>>) => ({
   meetingsModel: model(r?.meetingsModel, DEFAULT_MODELS.meetings),
   tasksModel: model(r?.tasksModel, DEFAULT_MODELS.tasks),
   projectsModel: model(r?.projectsModel, DEFAULT_MODELS.projects),
+  chatModel: model(r?.chatModel, DEFAULT_MODELS.chat),
 });
 
 async function row(userId: string) {
@@ -73,6 +76,7 @@ export async function writeAiSettings(
     meetingsModel: AiModelChoice;
     tasksModel: AiModelChoice;
     projectsModel: AiModelChoice;
+    chatModel: AiModelChoice;
   }>,
 ) {
   const { apiKey, ...rest } = patch;

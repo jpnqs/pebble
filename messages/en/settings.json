@@ -72,6 +72,8 @@
     "tasksModelHint": "Sorting the inbox, suggesting steps, drafting nudges. Haiku is plenty.",
     "projectsModel": "Model for projects",
     "projectsModelHint": "Summaries and decisions from project notes.",
+    "chatModel": "Model for buddy chat",
+    "chatModelHint": "Answers questions about your plan and suggests changes. A fast, cheap model is plenty.",
     "needsKey": "Add a key first."
   },
   "keyboard": {

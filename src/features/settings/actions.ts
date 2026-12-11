@@ -128,6 +128,7 @@ const aiPatch = z
     meetingsModel: aiModel,
     tasksModel: aiModel,
     projectsModel: aiModel,
+    chatModel: aiModel,
   })
   .partial()
   .strict();

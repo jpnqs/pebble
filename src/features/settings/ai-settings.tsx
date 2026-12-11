@@ -198,6 +198,16 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
           onChange={(projectsModel) => save({ projectsModel })}
         />
       </Row>
+
+      <Row label={t("chatModel")} htmlFor="ai-chat-model" hint={t("chatModelHint")}>
+        <ModelSelect
+          id="ai-chat-model"
+          value={settings.chatModel}
+          models={modelList}
+          disabled={!settings.hasKey}
+          onChange={(chatModel) => save({ chatModel })}
+        />
+      </Row>
     </Section>
   );
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "ai_settings" ADD COLUMN "chat_model" text DEFAULT 'newest:haiku' NOT NULL;

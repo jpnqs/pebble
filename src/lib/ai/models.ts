@@ -23,6 +23,7 @@ export const DEFAULT_MODELS = {
   meetings: `${NEWEST}opus`,
   tasks: `${NEWEST}haiku`,
   projects: `${NEWEST}sonnet`,
+  chat: `${NEWEST}haiku`,
 } as const satisfies Record<string, AiModelChoice>;
 
 const CHOICE = /^(newest:[a-z][a-z0-9-]{0,30}|[a-z0-9][a-z0-9._:-]{0,99})$/;

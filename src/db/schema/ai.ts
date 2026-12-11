@@ -23,6 +23,8 @@ export const aiSettings = pgTable("ai_settings", {
   tasksModel: text().notNull().default(DEFAULT_MODELS.tasks),
   /** Project notes summaries and decisions. */
   projectsModel: text().notNull().default(DEFAULT_MODELS.projects),
+  /** Buddy chat (questions and small changes through tools): a fast, cheap model is enough. */
+  chatModel: text().notNull().default(DEFAULT_MODELS.chat),
   ...timestamps,
 });
 
