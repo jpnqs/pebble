@@ -157,3 +157,14 @@
   40% { scale: 1.2 0.8; }
   70% { scale: 0.95 1.05; }
 }
+
+/* Keep toasts clear of fixed bottom bars (sonner sets its offsets inline, hence !important). */
+@media (max-width: 767px) {
+  html:not([data-focus-mode]):has([data-tab-bar]) [data-sonner-toaster] {
+    --mobile-offset-bottom: calc(env(safe-area-inset-bottom) + 4.75rem) !important;
+  }
+}
+html:has([data-runner-footer]) [data-sonner-toaster] {
+  --offset-bottom: 6rem !important;
+  --mobile-offset-bottom: calc(env(safe-area-inset-bottom) + 5.5rem) !important;
+}

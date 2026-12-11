@@ -56,7 +56,7 @@ export function MobileTabBar() {
         <Plus className="size-6" />
       </button>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden focus-mode:hidden">
+      <nav data-tab-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden focus-mode:hidden">
         <ul className="grid grid-cols-5">
           {tabs.map((item) => {
             const active = isActive(pathname, item.href);
