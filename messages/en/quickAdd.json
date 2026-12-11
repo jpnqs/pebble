@@ -22,6 +22,7 @@
   "addedCount": "{count, plural, one {# added} other {# added}}",
   "defaultChip": "from this view",
   "chips": {
+    "newProject": "#{name} · new project",
     "inbox": "Inbox",
     "today": "Today",
     "tomorrow": "Tomorrow",

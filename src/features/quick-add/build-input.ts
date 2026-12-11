@@ -9,6 +9,8 @@ export type BuiltTask = {
   placement: Placement;
   /** Project shown to the user (parsed name, or the default's name). */
   projectName?: string;
+  /** True when the parsed project matches none of the user's projects and will be created. */
+  newProject?: boolean;
   focus: boolean;
 };
 
@@ -23,7 +25,7 @@ export function buildCreateInput(
   let projectId: string | undefined;
   let projectName: string | undefined;
   if (parsed.projectName) {
-    const match = projects.find((p) => p.name.toLowerCase() === parsed.projectName!.toLowerCase());
+    const match = findProject(projects, parsed.projectName);
     projectId = match?.id;
     projectName = match?.name ?? parsed.projectName;
   } else if (defaults.projectId) {
@@ -54,5 +56,22 @@ export function buildCreateInput(
     ...(projectId ? { projectId } : projectName ? { projectName } : {}),
     ...(people.length > 0 && { people }),
   };
-  return { input, placement, projectName, focus: !!parsed.focus };
+  return { input, placement, projectName, newProject: Boolean(parsed.projectName && !projectId), focus: !!parsed.focus };
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * Finds the project a `#token` means: exact name first, then a name that starts with it,
+ * then one with a word that starts with it (`#gateway` → "API gateway"). Separators are ignored,
+ * so `#payments-platform` matches "Payments platform".
+ */
+export function findProject<P extends { name: string }>(projects: P[], token: string): P | undefined {
+  const q = squash(token);
+  if (!q) return undefined;
+  return (
+    projects.find((p) => squash(p.name) === q) ??
+    projects.find((p) => squash(p.name).startsWith(q)) ??
+    projects.find((p) => p.name.split(/[\s\-_/]+/).some((word) => squash(word).startsWith(q)))
+  );
 }

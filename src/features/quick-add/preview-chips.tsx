@@ -32,7 +32,12 @@ export function PreviewChips({
   if (parsed.dueDate) chips.push({ key: "due", kind: "due", label: t("chips.due", { date: labels.day(parsed.dueDate) }) });
   if (parsed.recurrence) chips.push({ key: "rec", kind: "recurrence", label: labels.recurrence(parsed.recurrence) });
   if (built.projectName) {
-    chips.push({ key: "project", kind: "project", label: `#${built.projectName}`, fromDefault: !parsed.projectName });
+    chips.push({
+      key: "project",
+      kind: "project",
+      label: built.newProject ? t("chips.newProject", { name: built.projectName }) : `#${built.projectName}`,
+      fromDefault: !parsed.projectName,
+    });
   }
   for (const name of parsed.waitingOn ?? []) chips.push({ key: `w-${name}`, kind: "waiting", label: t("chips.waiting", { name }) });
   for (const name of parsed.people) chips.push({ key: `p-${name}`, kind: "person", label: `@${name}` });
