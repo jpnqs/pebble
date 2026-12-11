@@ -53,3 +53,10 @@ export function dayBoundsIn(day: ISODate, timezone: string): [Date, Date] {
   const end = new TZDate(y, m - 1, d + 1, timezone);
   return [new Date(start.getTime()), new Date(end.getTime())];
 }
+
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** English weekday name of an ISO day (for prompts, not UI). */
+export function weekdayName(day: ISODate) {
+  return WEEKDAY_NAMES[new Date(`${day}T12:00:00Z`).getUTCDay()]!;
+}

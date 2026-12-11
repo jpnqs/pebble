@@ -90,3 +90,13 @@ export async function writeAiSettings(
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: aiSettings.userId, set: values });
 }
+
+/** Whether the user saved a key (cheap: no decryption). For showing AI buttons. */
+export async function hasAiKey(userId: string) {
+  const r = await db
+    .select({ enc: aiSettings.apiKeyEnc })
+    .from(aiSettings)
+    .where(eq(aiSettings.userId, userId))
+    .limit(1);
+  return Boolean(r[0]?.enc);
+}
