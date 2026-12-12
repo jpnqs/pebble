@@ -9,11 +9,14 @@
   "rally": "{count} in a row",
   "best": "Best {count}",
   "hintBall": "Flick the ball to Pebble",
-  "hintKeys": "Space throws · Esc leaves",
+  "hintKeys": "Space throws · T gives a treat · Esc leaves",
   "pet": "Pet Pebble",
   "ball": "Ball",
   "error": "Pebble couldn't save that. Try again in a moment.",
   "commands": {
     "open": "Play with Pebble"
-  }
+  },
+  "giveTreat": "Give Pebble a treat",
+  "treatHint": "Drag a treat to Pebble, or tap",
+  "noTreats": "No treats left. Finish a task to earn one."
 }

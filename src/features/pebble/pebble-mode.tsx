@@ -13,10 +13,10 @@ import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { getPebble, recordCatches, type PebbleActionResult } from "./actions";
+import { feedTreat, getPebble, recordCatches, type PebbleActionResult } from "./actions";
 import { isResting, landingX, lobTo, MIN_THROW, stepBall, throwVelocity, type Ball } from "./lib/ball";
 import type { PebbleEvents, PebbleView } from "./lib/progress";
-import { BACKDROPS, BallLook } from "./looks";
+import { BACKDROPS, BallLook, TreatLook } from "./looks";
 import { pebbleMode, setOutfit } from "./store";
 
 const BuddyScene = dynamic(() => import("@/features/buddy/buddy-scene"), { ssr: false, loading: () => null });
@@ -25,6 +25,12 @@ const FLOOR_GAP = 28;
 const BALL_R = 22;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Keep getting pointer events while dragging outside the element (may fail for a pointer that's already gone). */
+const capture = (e: React.PointerEvent) => {
+  try {
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  } catch {}
+};
 const pebbleSize = (w: number, h: number) => clamp(Math.min(w < 640 ? w * 0.64 : w * 0.5, h * 0.55), 150, 380);
 
 type Mode = "rest" | "held" | "flying" | "caught" | "returning";
@@ -52,12 +58,16 @@ export default function PebbleMode() {
   const [celebration, setCelebration] = useState({ n: 0, big: false });
   const [pets, setPets] = useState(0);
   const [dizzy, setDizzy] = useState(0);
+  const [chomps, setChomps] = useState(0);
   const [played, setPlayed] = useState(false);
 
   const stage = useRef<HTMLDivElement>(null);
   const pebbleEl = useRef<HTMLDivElement>(null);
   const ballEl = useRef<HTMLDivElement>(null);
   const shadowEl = useRef<HTMLDivElement>(null);
+  const treatEl = useRef<HTMLDivElement>(null);
+  /** A treat being dragged (client px); Pebble watches it. */
+  const treat = useRef<{ x: number; y: number; sx: number; sy: number; moved: boolean } | null>(null);
   const size = useRef({ w: 0, h: 0 });
   const look = useRef<{ x: number; y: number } | null>({ x: 0, y: 0 });
   const rallyRef = useRef(0);
@@ -214,7 +224,11 @@ export default function PebbleMode() {
         sh.style.transform = `translate3d(${g.ball.x - BALL_R}px, ${floor - 6}px, 0) scale(${1 - lift * 0.6})`;
         sh.style.opacity = String(0.35 * (1 - lift));
       }
-      look.current = { x: clamp((g.ball.x - g.px) / (S * 1.2), -1, 1), y: clamp(-(g.ball.y - body.headY) / (S * 1.2), -1, 1) };
+      // Pebble watches the treat while it's dragged, otherwise the ball.
+      const rect = stage.current?.getBoundingClientRect();
+      const tr = treat.current;
+      const focus = tr && rect ? { x: tr.x - rect.left, y: tr.y - rect.top } : g.ball;
+      look.current = { x: clamp((focus.x - g.px) / (S * 1.2), -1, 1), y: clamp(-(focus.y - body.headY) / (S * 1.2), -1, 1) };
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -231,7 +245,7 @@ export default function PebbleMode() {
     const { w, h } = size.current;
     const S = pebbleSize(w, h);
     const floor = h - FLOOR_GAP;
-    stage.current!.setPointerCapture(e.pointerId);
+    capture(e);
     const grab = Math.hypot(p.x - g.ball.x, p.y - g.ball.y) < BALL_R + 22;
     if (grab && g.mode !== "caught") {
       g.mode = "held";
@@ -272,6 +286,69 @@ export default function PebbleMode() {
     }
   }
 
+  /** Pebble's mouth, in client px. */
+  const mouth = () => {
+    const rect = stage.current!.getBoundingClientRect();
+    const { w, h } = size.current;
+    const S = pebbleSize(w, h);
+    return { x: rect.left + game.current.px, y: rect.top + h - FLOOR_GAP - S * 0.45, r: S * 0.4 };
+  };
+
+  const treats = progress?.treats ?? 0;
+  const treatsRef = useRef(treats);
+  useEffect(() => {
+    treatsRef.current = treats;
+  }, [treats]);
+  const giveTreat = useCallback(() => {
+    setChomps((n) => n + 1);
+    navigator.vibrate?.(20);
+    setProgress((p) => (p ? { ...p, treats: Math.max(0, p.treats - 1) } : p));
+    void feedTreat().then(apply);
+  }, [apply]);
+
+  function showTreat(x: number, y: number, flying = false) {
+    const el = treatEl.current!;
+    el.style.transition = flying ? "transform 380ms cubic-bezier(.3,.7,.4,1), opacity 380ms" : "none";
+    el.style.opacity = "1";
+    el.style.transform = `translate3d(${x - 18}px, ${y - 18}px, 0) scale(${flying ? 0.6 : 1})`;
+  }
+  const hideTreat = () => {
+    treatEl.current!.style.opacity = "0";
+    treat.current = null;
+  };
+
+  function onTreatDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (treats <= 0) {
+      toast(t("noTreats"));
+      return;
+    }
+    capture(e);
+    treat.current = { x: e.clientX, y: e.clientY - 40, sx: e.clientX, sy: e.clientY, moved: false };
+    showTreat(e.clientX, e.clientY - 40);
+  }
+  function onTreatMove(e: React.PointerEvent) {
+    const tr = treat.current;
+    if (!tr) return;
+    tr.x = e.clientX;
+    tr.y = e.clientY - 40;
+    if (Math.hypot(e.clientX - tr.sx, e.clientY - tr.sy) > 10) tr.moved = true;
+    showTreat(tr.x, tr.y);
+  }
+  function onTreatUp() {
+    const tr = treat.current;
+    if (!tr) return;
+    const m = mouth();
+    // A tap sends the treat to Pebble; a drag feeds it only when dropped on Pebble.
+    if (!tr.moved || Math.hypot(tr.x - m.x, tr.y - m.y) < m.r) {
+      showTreat(m.x, m.y, true);
+      treat.current = null;
+      setTimeout(() => {
+        treatEl.current!.style.opacity = "0";
+        giveTreat();
+      }, tr.moved ? 120 : 380);
+    } else hideTreat();
+  }
+
   // Keyboard: Space lobs the ball to Pebble, Esc leaves. Other app shortcuts are paused meanwhile.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -279,6 +356,12 @@ export default function PebbleMode() {
       if (e.key === "Escape") {
         e.preventDefault();
         pebbleMode.close();
+      } else if (e.key.toLowerCase() === "t" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (treatsRef.current > 0) {
+          treatsRef.current -= 1;
+          giveTreat();
+        } else toast(t("noTreats"));
       } else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         const g = game.current;
@@ -295,7 +378,7 @@ export default function PebbleMode() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [giveTreat, t]);
 
   // No page scrolling behind Pebble Mode.
   useEffect(() => {
@@ -352,6 +435,7 @@ export default function PebbleMode() {
             reduced={reduced}
             hover={false}
             dizzy={dizzy}
+            chomps={chomps}
             lookRef={look}
           />
         </div>
@@ -360,9 +444,37 @@ export default function PebbleMode() {
           <BallLook kind={progress?.outfit.ball} />
         </div>
       </div>
+
+      <div className="flex items-center justify-center gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+        <button
+          type="button"
+          onPointerDown={onTreatDown}
+          onPointerMove={onTreatMove}
+          onPointerUp={onTreatUp}
+          onPointerCancel={hideTreat}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && treats > 0) giveTreat();
+          }}
+          aria-label={t("giveTreat")}
+          title={treats > 0 ? t("treatHint") : t("noTreats")}
+          className={cn(toolClass, "touch-none", treats <= 0 && "opacity-60")}
+        >
+          <span className="size-6">
+            <TreatLook />
+          </span>
+          <span className="tabular-nums">{treats}</span>
+        </button>
+      </div>
+
+      <div ref={treatEl} className="pointer-events-none fixed top-0 left-0 z-10 size-9 opacity-0" aria-hidden>
+        <TreatLook />
+      </div>
     </div>
   );
 }
+
+const toolClass =
+  "flex h-12 items-center gap-2 rounded-full bg-background/80 px-4 text-sm font-medium shadow-sm backdrop-blur transition hover:bg-background active:scale-95";
 
 function Hud({ progress, t }: { progress: PebbleView | null; t: ReturnType<typeof useTranslations<"pebble">> }) {
   const pill = "flex items-center gap-1.5 rounded-full bg-background/75 px-3 py-1.5 text-sm shadow-sm backdrop-blur";

@@ -22,6 +22,8 @@ export type BuddySceneProps = {
   hover: boolean;
   /** Bumped when the phone is shaken: it gets dizzy, with stars circling its head. */
   dizzy?: number;
+  /** Bumped when Pebble eats a treat: it chomps, with hearts. */
+  chomps?: number;
   /** Where to look instead of the pointer (-1…1 on each axis, like the pointer), e.g. a ball. */
   lookRef?: { current: { x: number; y: number } | null };
 };
@@ -111,7 +113,7 @@ function useStarGeometry() {
   }, []);
 }
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, lookRef }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
   const starGeometry = useStarGeometry();
@@ -138,6 +140,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
   const cheer = useRef({ at: -10, big: false });
   const pet = useRef(-10);
   const dizzyAt = useRef(-10);
+  const chompAt = useRef(-10);
   const clock = useRef(0);
   const hoverMix = useRef(0);
   const bobPhase = useRef(0);
@@ -170,6 +173,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     pet.current = clock.current;
     invalidate();
   }, [pets]);
+
+  useEffect(() => {
+    if (chomps === 0) return;
+    chompAt.current = clock.current;
+    invalidate();
+  }, [chomps]);
 
   useEffect(() => {
     if (dizzy === 0) return;
@@ -212,6 +221,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     const waking = !reduced && sinceWake < 1.3;
     const wakePhase = Math.min(1, sinceWake / 1.3);
     const sincePop = t - pop.current;
+    const sinceChomp = t - chompAt.current;
+    const chewing = !reduced && sinceChomp < 1.1;
     const sinceDizzy = t - dizzyAt.current;
     const dizzying = !reduced && sinceDizzy < DIZZY.secs;
     // 0 → 1 → 0: eases in fast, wears off slowly.
@@ -281,7 +292,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
       blink.current.next = t + 2.5 + Math.random() * 3;
     }
     const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
-    const happy = (petting || cheering) && !dizzying;
+    const happy = (petting || cheering || chewing) && !dizzying;
     const open = waking ? Math.min(p.eyeOpen, 0.1 + wakePhase * 1.2) : blinking ? 0.08 : p.eyeOpen;
     // Lids slide down over round eyes (squashing the eye would flatten the pupils).
     const lidAngle = -Math.PI / 2 + (1 - THREE.MathUtils.clamp(open, 0, 1)) * Math.PI * 0.98;
@@ -321,7 +332,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     // Mouth: a smile, or an "o" that opens and closes while talking.
     const talking = p.mouthOpen > 0.6 ? 0.45 + Math.abs(Math.sin(t * 13)) * 0.55 : 1;
     const yawn = waking && wakePhase < 0.7 ? Math.sin((wakePhase / 0.7) * Math.PI) : 0;
-    const o = happy ? 0 : dizzying ? Math.max(0.35 * daze, p.mouthOpen * talking) : Math.max(p.mouthOpen * talking, yawn);
+    const o = chewing ? Math.abs(Math.sin(sinceChomp * 12)) * 0.8 * (1 - sinceChomp / 1.1) : happy ? 0 : dizzying ? Math.max(0.35 * daze, p.mouthOpen * talking) : Math.max(p.mouthOpen * talking, yawn);
     if (mouthOpen.current) {
       mouthOpen.current.visible = o > 0.08;
       mouthOpen.current.scale.set(0.8 + o * 0.3, Math.max(0.2, o), 1);
@@ -373,7 +384,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     });
 
     // Sparkles burst out on celebrations and pets.
-    const burst = cheering ? sinceCheer : petting ? sincePet : -1;
+    const burst = cheering ? sinceCheer : petting ? sincePet : chewing ? sinceChomp * 0.9 : -1;
     sparks.current.forEach((spark, i) => {
       if (!spark) return;
       if (burst < 0) {

@@ -23,6 +23,32 @@ export const BACKDROPS: Record<string, { style?: CSSProperties; className?: stri
   },
 };
 
+/** A round cookie with chocolate chips. */
+export function TreatLook() {
+  return (
+    <svg viewBox="0 0 36 36" className="size-full drop-shadow-sm">
+      <circle cx="18" cy="18" r="16" fill="#e0a85c" />
+      <circle cx="18" cy="18" r="16" fill="url(#treat-shade)" />
+      <defs>
+        <radialGradient id="treat-shade" cx="35%" cy="30%">
+          <stop offset="0" stopColor="#f6cf8e" />
+          <stop offset="1" stopColor="#c98a3e" />
+        </radialGradient>
+      </defs>
+      {[
+        [12, 12],
+        [22, 10],
+        [25, 19],
+        [15, 22],
+        [20, 27],
+        [9, 19],
+      ].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="2.1" fill="#5b3419" />
+      ))}
+    </svg>
+  );
+}
+
 export function BallLook({ kind = "tennis" }: { kind?: string }) {
   if (kind === "beachBall") {
     return (
