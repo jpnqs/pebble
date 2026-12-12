@@ -59,9 +59,11 @@ npm run dev                 # http://localhost:3000
 
 ## Deploy (Railway)
 
-- Create a project with a **Postgres** service and this repo as a service. `railway.json` builds with `npm run build`,
-  runs migrations in the pre-deploy step (`npm run db:migrate:deploy`, runtime deps only) and starts with `npm run start`
-  (Next reads `PORT`). Healthcheck: `/api/health` (checks the DB).
+- Create a project with a **Postgres** service and this repo as a service. `railway.json` builds with `npm run build`
+  and starts with `npm run start`, which first applies migrations (`scripts/migrate.mjs`, runtime deps only, with an
+  advisory lock so parallel instances don't race) and then runs `next start` (Next reads `PORT`). Running them on start
+  works whatever the service's pre-deploy settings are. Healthcheck: `/api/health` fails until every migration of the
+  build is applied, so a deploy without tables never goes live.
 - Service variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` (long random), `BETTER_AUTH_URL`
   (the public https URL of the service).
 - Before inviting others: configure an email provider in `src/lib/email.ts` (reset links are only logged today), then
