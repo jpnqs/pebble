@@ -51,7 +51,7 @@ function useOptions(open: boolean) {
   return options;
 }
 
-const AI_PREF_KEY = "taskify:quick-add-ai";
+const AI_PREF_KEY = "pebble:quick-add-ai";
 /** Quiet time before dictation stops: opened by voice (then adds on its own) / mic tapped. */
 const VOICE_SILENCE_MS = 2500;
 const DICTATION_SILENCE_MS = 6000;

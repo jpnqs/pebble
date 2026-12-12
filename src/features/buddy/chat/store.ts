@@ -27,7 +27,7 @@ export type ChatMessage = {
 
 type ChatState = { open: boolean; pending: boolean; messages: ChatMessage[]; draft: string };
 
-const KEY = "taskify:buddy-chat";
+const KEY = "pebble:buddy-chat";
 let state: ChatState = { open: false, pending: false, messages: [], draft: "" };
 let loaded = false;
 const listeners = new Set<() => void>();

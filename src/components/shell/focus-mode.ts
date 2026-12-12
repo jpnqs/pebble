@@ -8,7 +8,7 @@ import { useEffect, useSyncExternalStore } from "react";
  * variant, so any element can opt out with `focus-mode:hidden`.
  */
 
-const KEY = "taskify:focus-mode";
+const KEY = "pebble:focus-mode";
 const listeners = new Set<() => void>();
 
 function read() {

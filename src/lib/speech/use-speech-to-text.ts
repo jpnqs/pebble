@@ -41,7 +41,7 @@ export function useSpeechSupported() {
 
 export const VOICE_LANGS = ["en-US", "de-DE"] as const;
 export type VoiceLang = (typeof VOICE_LANGS)[number];
-const LANG_KEY = "taskify:voice-lang";
+const LANG_KEY = "pebble:voice-lang";
 const langListeners = new Set<() => void>();
 
 function readLang(): VoiceLang {

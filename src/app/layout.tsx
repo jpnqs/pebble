@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { Figtree, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { STORAGE_MIGRATION } from "@/lib/storage-migration";
 import "./globals.css";
 
 const sans = Figtree({ variable: "--font-sans", subsets: ["latin"] });
@@ -29,6 +30,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${sans.variable} ${mono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Before the app reads browser storage: carry settings over from the old name. */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_MIGRATION }} />
+      </head>
       <body className="min-h-full">
         <NextIntlClientProvider>
           <Providers>{children}</Providers>

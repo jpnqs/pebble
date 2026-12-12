@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { useSpeechSupported } from "@/lib/speech/use-speech-to-text";
 
-const KEY = "taskify:welcome-dismissed";
+const KEY = "pebble:welcome-dismissed";
 const listeners = new Set<() => void>();
 
 function subscribe(cb: () => void) {

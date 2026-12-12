@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { getSavedTimezone, updateSettings } from "./actions";
 
-const DISMISS_KEY = "taskify:timezone-dismissed";
+const DISMISS_KEY = "pebble:timezone-dismissed";
 
 /**
  * Mounted once in the app shell. On load, offers to switch the saved timezone

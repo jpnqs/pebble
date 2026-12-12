@@ -63,7 +63,7 @@ export function useBuddySignals() {
 
 // ── Visibility (per device) ──────────────────────────────────────────────────
 
-const KEY = "taskify:buddy-hidden";
+const KEY = "pebble:buddy-hidden";
 const visibilityListeners = new Set<() => void>();
 
 function readHidden() {
@@ -102,7 +102,7 @@ export function useBuddyHidden() {
 
 // ── Where the user dragged it (per device) ──────────────────────────────────
 
-const SPOT_KEY = "taskify:buddy-spot";
+const SPOT_KEY = "pebble:buddy-spot";
 const spotListeners = new Set<() => void>();
 
 function readSpotRaw() {

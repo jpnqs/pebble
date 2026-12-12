@@ -106,7 +106,7 @@ function useSpeech() {
   return [line, say] as const;
 }
 
-const GREETED = "taskify:buddy-greeted";
+const GREETED = "pebble:buddy-greeted";
 
 /**
  * The app's little buddy: a 3D blob in the corner that mirrors what you're doing (thinking while
