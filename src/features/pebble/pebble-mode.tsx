@@ -5,7 +5,7 @@
  * loop on refs (no React state per frame); the pure rules live in `lib/` and every change is saved
  * through `actions.ts`, which also pays out finished tasks.
  */
-import { Cookie, Flame, X } from "lucide-react";
+import { Cookie, Flame, Shirt, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -13,11 +13,13 @@ import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { feedTreat, getPebble, recordCatches, type PebbleActionResult } from "./actions";
+import { feedTreat, getPebble, recordCatches, wearItem, type PebbleActionResult } from "./actions";
+import type { ItemId, Slot } from "./lib/items";
 import { isResting, landingX, lobTo, MIN_THROW, stepBall, throwVelocity, type Ball } from "./lib/ball";
 import type { PebbleEvents, PebbleView } from "./lib/progress";
 import { BACKDROPS, BallLook, TreatLook } from "./looks";
 import { pebbleMode, setOutfit } from "./store";
+import { Wardrobe } from "./wardrobe";
 
 const BuddyScene = dynamic(() => import("@/features/buddy/buddy-scene"), { ssr: false, loading: () => null });
 
@@ -59,6 +61,7 @@ export default function PebbleMode() {
   const [pets, setPets] = useState(0);
   const [dizzy, setDizzy] = useState(0);
   const [chomps, setChomps] = useState(0);
+  const [panel, setPanel] = useState<"wardrobe" | null>(null);
   const [played, setPlayed] = useState(false);
 
   const stage = useRef<HTMLDivElement>(null);
@@ -98,7 +101,6 @@ export default function PebbleMode() {
         return;
       }
       setProgress(result.data.progress);
-      setOutfit(result.data.progress.outfit);
       celebrate(result.data.events);
     },
     [celebrate, t],
@@ -107,6 +109,12 @@ export default function PebbleMode() {
   useEffect(() => {
     void getPebble().then(apply);
   }, [apply]);
+
+  // The mascot in the rest of the app wears the same outfit.
+  const outfit = progress?.outfit;
+  useEffect(() => {
+    if (outfit) setOutfit(outfit);
+  }, [outfit]);
 
   const endRally = useCallback(() => {
     const n = rallyRef.current;
@@ -294,7 +302,25 @@ export default function PebbleMode() {
     return { x: rect.left + game.current.px, y: rect.top + h - FLOOR_GAP - S * 0.45, r: S * 0.4 };
   };
 
+  const wear = useCallback(
+    (slot: Slot, id: ItemId | null) => {
+      setProgress((p) => {
+        if (!p) return p;
+        const outfit = { ...p.outfit };
+        if (id) outfit[slot] = id;
+        else delete outfit[slot];
+        return { ...p, outfit };
+      });
+      void wearItem(slot, id).then(apply);
+    },
+    [apply],
+  );
+
   const treats = progress?.treats ?? 0;
+  const panelRef = useRef(panel);
+  useEffect(() => {
+    panelRef.current = panel;
+  }, [panel]);
   const treatsRef = useRef(treats);
   useEffect(() => {
     treatsRef.current = treats;
@@ -355,7 +381,11 @@ export default function PebbleMode() {
       e.stopPropagation();
       if (e.key === "Escape") {
         e.preventDefault();
-        pebbleMode.close();
+        if (panelRef.current) setPanel(null);
+        else pebbleMode.close();
+      } else if (e.key.toLowerCase() === "w" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setPanel((p) => (p === "wardrobe" ? null : "wardrobe"));
       } else if (e.key.toLowerCase() === "t" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         if (treatsRef.current > 0) {
@@ -391,6 +421,8 @@ export default function PebbleMode() {
 
   const backdrop = BACKDROPS[progress?.outfit.backdrop ?? "soft"] ?? BACKDROPS.soft!;
   const dark = backdrop.dark ?? resolvedTheme === "dark";
+  /** Text straight on the backdrop (not in a pill) needs to suit it. */
+  const onBackdrop = backdrop.dark === undefined ? "text-foreground" : dark ? "text-white" : "text-slate-800";
 
   return (
     <div
@@ -416,13 +448,13 @@ export default function PebbleMode() {
             <div key={rally} className="animate-in zoom-in-50 text-5xl font-semibold tabular-nums text-primary drop-shadow-sm duration-200">
               {rally}
             </div>
-            <div className="text-sm text-muted-foreground">{t("rally", { count: rally })}</div>
+            <div className={cn("text-sm opacity-70", onBackdrop)}>{t("rally", { count: rally })}</div>
           </div>
         )}
         {!played && (
-          <div className="pointer-events-none absolute inset-x-0 top-8 text-center text-sm text-muted-foreground">
-            <p className="font-medium text-foreground/80">{t("hintBall")}</p>
-            <p className="mt-1 hidden md:block">{t("hintKeys")}</p>
+          <div className={cn("pointer-events-none absolute inset-x-0 top-8 text-center text-sm", onBackdrop)}>
+            <p className="font-medium opacity-85">{t("hintBall")}</p>
+            <p className="mt-1 hidden opacity-65 md:block">{t("hintKeys")}</p>
           </div>
         )}
         <div ref={pebbleEl} className="absolute top-0 left-0 origin-bottom" aria-label={t("pet")}>
@@ -437,6 +469,7 @@ export default function PebbleMode() {
             dizzy={dizzy}
             chomps={chomps}
             lookRef={look}
+            outfit={progress?.outfit}
           />
         </div>
         <div ref={shadowEl} className="pointer-events-none absolute top-0 left-0 h-3 rounded-[50%] bg-black" style={{ width: BALL_R * 2 }} />
@@ -464,7 +497,19 @@ export default function PebbleMode() {
           </span>
           <span className="tabular-nums">{treats}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === "wardrobe" ? null : "wardrobe"))}
+          aria-label={t("wardrobe.title")}
+          aria-expanded={panel === "wardrobe"}
+          className={cn(toolClass, panel === "wardrobe" && "bg-primary text-primary-foreground hover:bg-primary")}
+        >
+          <Shirt className="size-5" />
+          <span className="hidden sm:inline">{t("wardrobe.title")}</span>
+        </button>
       </div>
+
+      {panel === "wardrobe" && progress && <Wardrobe progress={progress} onWear={wear} onClose={() => setPanel(null)} />}
 
       <div ref={treatEl} className="pointer-events-none fixed top-0 left-0 z-10 size-9 opacity-0" aria-hidden>
         <TreatLook />

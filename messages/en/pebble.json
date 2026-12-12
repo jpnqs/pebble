@@ -9,7 +9,7 @@
   "rally": "{count} in a row",
   "best": "Best {count}",
   "hintBall": "Flick the ball to Pebble",
-  "hintKeys": "Space throws · T gives a treat · Esc leaves",
+  "hintKeys": "Space throws · T treat · W wardrobe · Esc leaves",
   "pet": "Pet Pebble",
   "ball": "Ball",
   "error": "Pebble couldn't save that. Try again in a moment.",
@@ -18,5 +18,42 @@
   },
   "giveTreat": "Give Pebble a treat",
   "treatHint": "Drag a treat to Pebble, or tap",
-  "noTreats": "No treats left. Finish a task to earn one."
+  "noTreats": "No treats left. Finish a task to earn one.",
+  "wardrobe": {
+    "title": "Wardrobe",
+    "close": "Close the wardrobe",
+    "takeOff": "Take off",
+    "unlockLevel": "Level {level}",
+    "unlockAchievement": "{name}",
+    "unlockBy": {
+      "catch25": "25 catches in a row"
+    },
+    "slots": {
+      "hat": "Hats",
+      "face": "Face",
+      "neck": "Neck",
+      "ball": "Balls",
+      "backdrop": "Places"
+    },
+    "items": {
+      "tennis": "Tennis ball",
+      "soft": "Home",
+      "partyHat": "Party hat",
+      "roundGlasses": "Round glasses",
+      "bowTie": "Bow tie",
+      "beanie": "Beanie",
+      "meadow": "Meadow",
+      "scarf": "Scarf",
+      "sunglasses": "Sunglasses",
+      "beachBall": "Beach ball",
+      "flower": "Flower",
+      "wizardHat": "Wizard hat",
+      "beach": "Beach",
+      "monocle": "Monocle",
+      "bell": "Bell",
+      "night": "Night sky",
+      "crown": "Crown",
+      "starBall": "Star ball"
+    }
+  }
 }

@@ -8,6 +8,8 @@
 import { Canvas, invalidate, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import type { Outfit } from "@/features/pebble/lib/items";
+import { Accessories } from "./accessories";
 import type { Mood } from "./mood";
 
 export type BuddySceneProps = {
@@ -22,6 +24,8 @@ export type BuddySceneProps = {
   hover: boolean;
   /** Bumped when the phone is shaken: it gets dizzy, with stars circling its head. */
   dizzy?: number;
+  /** What Pebble wears (hat, face, neck). */
+  outfit?: Outfit;
   /** Bumped when Pebble eats a treat: it chomps, with hearts. */
   chomps?: number;
   /** Where to look instead of the pointer (-1…1 on each axis, like the pointer), e.g. a ball. */
@@ -113,7 +117,7 @@ function useStarGeometry() {
   }, []);
 }
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef, outfit }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
   const starGeometry = useStarGeometry();
@@ -555,6 +559,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
             </mesh>
           </group>
         ))}
+
+        {outfit && <Accessories outfit={outfit} toon={toon} />}
 
         {/* Headphones in focus mode */}
         {focus && (

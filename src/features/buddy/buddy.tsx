@@ -9,7 +9,7 @@ import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
 import { BuddyHelp } from "./buddy-help";
-import { usePebbleModeOpen } from "@/features/pebble/store";
+import { useOutfit, usePebbleModeOpen } from "@/features/pebble/store";
 import { renewMotionPermission, useShake } from "./motion";
 import { spotFromDrop, spotPosition, type BuddySpot, type Insets } from "./spot";
 import {
@@ -131,6 +131,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const t = useTranslations("buddy");
   const hidden = useBuddyHidden();
   const playing = usePebbleModeOpen();
+  const outfit = useOutfit();
   const [line, say] = useSpeech();
   const ready = useIdleMount(() => {
     // Say hello once per session, by time of day.
@@ -362,6 +363,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           reduced={reduced}
           hover={hover || dragging || helpOpen}
           dizzy={dizzy}
+          outfit={outfit}
         />
         {mood === "sleeping" && (
           <span aria-hidden className="pointer-events-none absolute top-1 right-1 text-xs font-semibold text-muted-foreground md:top-3 md:right-3 md:text-sm">
