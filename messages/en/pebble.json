@@ -9,7 +9,7 @@
   "rally": "{count} in a row",
   "best": "Best {count}",
   "hintBall": "Flick the ball to Pebble",
-  "hintKeys": "Space throws · T treat · W wardrobe · K tricks · Esc leaves",
+  "hintKeys": "Space throws · T treat · W wardrobe · K tricks · A achievements · Esc leaves",
   "pet": "Pet Pebble",
   "ball": "Ball",
   "error": "Pebble couldn't save that. Try again in a moment.",
@@ -79,5 +79,83 @@
     "locked": "Pebble learns {name} at level {level}.",
     "do": "Do it",
     "new": "Not learned yet: try it!"
+  },
+  "earned": "Your finished tasks earned Pebble +{xp} XP and {treats, plural, one {# treat} other {# treats}}",
+  "levelUp": {
+    "title": "Level up!",
+    "unlocked": "New: {items}"
+  },
+  "achievements": {
+    "title": "Achievements",
+    "close": "Close achievements",
+    "count": "{earned} of {total}",
+    "unlockedBanner": "Achievement:",
+    "streak": "{count, plural, =0 {No streak yet} one {# day in a row} other {# days in a row}}",
+    "bestStreak": "Best: {count, plural, one {# day} other {# days}}",
+    "bestCatch": "Best rally: {count}",
+    "streakRule": "A day counts when you finish a task or play",
+    "earnedOn": "Earned {date}",
+    "items": {
+      "firstCatch": {
+        "name": "First catch",
+        "how": "Pebble catches the ball once"
+      },
+      "catch10": {
+        "name": "Ten in a row",
+        "how": "10 catches in a row"
+      },
+      "catch25": {
+        "name": "Juggler",
+        "how": "25 catches in a row (unlocks the star ball)"
+      },
+      "snackTime": {
+        "name": "Snack time",
+        "how": "Feed Pebble 20 treats"
+      },
+      "fashionista": {
+        "name": "Fashionista",
+        "how": "Wear a hat, face and neck item at once"
+      },
+      "showOff": {
+        "name": "Show-off",
+        "how": "Master a trick (three stars)"
+      },
+      "allTricks": {
+        "name": "Trickster",
+        "how": "Learn all four tricks"
+      },
+      "earlyBird": {
+        "name": "Early bird",
+        "how": "Finish a task before 8 in the morning"
+      },
+      "busyDay": {
+        "name": "Busy day",
+        "how": "Finish 10 tasks in one day"
+      },
+      "projectDone": {
+        "name": "Shipped it",
+        "how": "Finish a project"
+      },
+      "week": {
+        "name": "A week together",
+        "how": "A 7 day streak"
+      },
+      "month": {
+        "name": "Best friends",
+        "how": "A 30 day streak"
+      },
+      "level5": {
+        "name": "Growing up",
+        "how": "Reach level 5"
+      },
+      "level10": {
+        "name": "Seasoned",
+        "how": "Reach level 10"
+      },
+      "level20": {
+        "name": "Legend",
+        "how": "Reach level 20"
+      }
+    }
   }
 }

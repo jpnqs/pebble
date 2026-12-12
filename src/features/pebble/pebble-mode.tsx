@@ -5,7 +5,7 @@
  * loop on refs (no React state per frame); the pure rules live in `lib/` and every change is saved
  * through `actions.ts`, which also pays out finished tasks.
  */
-import { Cookie, Flame, Shirt, Sparkles, X } from "lucide-react";
+import { Cookie, Flame, Shirt, Sparkles, Trophy, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -21,6 +21,8 @@ import { isResting, landingX, lobTo, MIN_THROW, stepBall, throwVelocity, type Ba
 import type { PebbleEvents, PebbleView } from "./lib/progress";
 import { BACKDROPS, BallLook, TreatLook } from "./looks";
 import { pebbleMode, setOutfit } from "./store";
+import { AchievementsPanel } from "./achievements-panel";
+import { Banners, LevelUp, type Banner } from "./celebrations";
 import { TricksPanel } from "./tricks-panel";
 import { Wardrobe } from "./wardrobe";
 
@@ -64,7 +66,11 @@ export default function PebbleMode() {
   const [pets, setPets] = useState(0);
   const [dizzy, setDizzy] = useState(0);
   const [chomps, setChomps] = useState(0);
-  const [panel, setPanel] = useState<"wardrobe" | "tricks" | null>(null);
+  const [panel, setPanel] = useState<"wardrobe" | "tricks" | "achievements" | null>(null);
+  const [levelUp, setLevelUp] = useState<{ level: number; unlocked: ItemId[] } | null>(null);
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const bannerKey = useRef(0);
+  const firstLoad = useRef(true);
   const [trick, setTrick] = useState<{ id: TrickId; n: number; level: number } | undefined>(undefined);
   const trickBusyUntil = useRef(0);
   const stroke = useRef<Point[] | null>(null);
@@ -98,8 +104,20 @@ export default function PebbleMode() {
   });
 
   const celebrate = useCallback((events: PebbleEvents) => {
-    if (events.levelUps.length) setCelebration((c) => ({ n: c.n + 1, big: true }));
+    const next: Banner[] = [];
+    // On arrival: what finished tasks paid since the last visit.
+    if (firstLoad.current && events.treats > 0) next.push({ key: ++bannerKey.current, kind: "earned", xp: events.xp, treats: events.treats });
+    firstLoad.current = false;
+    for (const id of events.achievements) next.push({ key: ++bannerKey.current, kind: "achievement", id });
+    if (next.length) setBanners((b) => [...b, ...next]);
+    if (events.levelUps.length) {
+      setLevelUp({ level: events.levelUps.at(-1)!, unlocked: events.unlocked });
+      setCelebration((c) => ({ n: c.n + 1, big: true }));
+      navigator.vibrate?.([40, 60, 40]);
+    } else if (events.achievements.length) setCelebration((c) => ({ n: c.n + 1, big: false }));
   }, []);
+  const dropBanner = useCallback((key: number) => setBanners((b) => b.filter((x) => x.key !== key)), []);
+  const closeLevelUp = useCallback(() => setLevelUp(null), []);
 
   const apply = useCallback(
     (result: PebbleActionResult) => {
@@ -443,6 +461,9 @@ export default function PebbleMode() {
       } else if (e.key.toLowerCase() === "k" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         setPanel((p) => (p === "tricks" ? null : "tricks"));
+      } else if (e.key.toLowerCase() === "a" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setPanel((p) => (p === "achievements" ? null : "achievements"));
       } else if (e.key.toLowerCase() === "t" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         if (treatsRef.current > 0) {
@@ -508,7 +529,7 @@ export default function PebbleMode() {
             <div className={cn("text-sm opacity-70", onBackdrop)}>{t("rally", { count: rally })}</div>
           </div>
         )}
-        {!played && (
+        {!played && !levelUp && (
           <div className={cn("pointer-events-none absolute inset-x-0 top-8 text-center text-sm", onBackdrop)}>
             <p className="font-medium opacity-85">{t("hintBall")}</p>
             <p className="mt-1 hidden opacity-65 md:block">{t("hintKeys")}</p>
@@ -586,10 +607,23 @@ export default function PebbleMode() {
           <Sparkles className="size-5" />
           <span className="hidden sm:inline">{t("tricks.title")}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === "achievements" ? null : "achievements"))}
+          aria-label={t("achievements.title")}
+          aria-expanded={panel === "achievements"}
+          className={cn(toolClass, panel === "achievements" && "bg-primary text-primary-foreground hover:bg-primary")}
+        >
+          <Trophy className="size-5" />
+          <span className="hidden sm:inline">{t("achievements.title")}</span>
+        </button>
       </div>
 
       {panel === "wardrobe" && progress && <Wardrobe progress={progress} onWear={wear} onClose={() => setPanel(null)} />}
       {panel === "tricks" && progress && <TricksPanel progress={progress} onDo={perform} onClose={() => setPanel(null)} />}
+      {panel === "achievements" && progress && <AchievementsPanel progress={progress} onClose={() => setPanel(null)} />}
+      {levelUp && <LevelUp level={levelUp.level} unlocked={levelUp.unlocked} onDone={closeLevelUp} />}
+      <Banners banners={banners} onDone={dropBanner} />
 
       <div ref={treatEl} className="pointer-events-none fixed top-0 left-0 z-10 size-9 opacity-0" aria-hidden>
         <TreatLook />
