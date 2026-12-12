@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { Figtree, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { INSTALL_CAPTURE } from "@/lib/pwa/capture";
 import { STORAGE_MIGRATION } from "@/lib/storage-migration";
 import "./globals.css";
 
@@ -33,6 +34,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Before the app reads browser storage: carry settings over from the old name. */}
         <script dangerouslySetInnerHTML={{ __html: STORAGE_MIGRATION }} />
+        {/* Keep the browser's install prompt for "Install Pebble". */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} />
       </head>
       <body className="min-h-full">
         <NextIntlClientProvider>

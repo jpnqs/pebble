@@ -2,6 +2,7 @@
 
 import { Buddy } from "@/features/buddy/buddy";
 import { BuddyChat } from "@/features/buddy/chat/buddy-chat";
+import { InstallDialog } from "@/features/buddy/install-dialog";
 import { QuickAddHost } from "@/features/quick-add/host";
 import { SettingsHost } from "@/features/settings/host";
 import { TaskDetailHost } from "@/features/tasks/detail-host";
@@ -37,6 +38,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       <SettingsHost />
       <Buddy />
       <BuddyChat />
+      <InstallDialog />
     </ShellProvider>
   );
 }

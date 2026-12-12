@@ -14,6 +14,7 @@ export type BuddyHelpItem =
   | "search"
   | "focus"
   | "shortcuts"
+  | "install"
   | "hide";
 
 export type BuddyHelp = {
@@ -29,12 +30,15 @@ export function buddyHelp({
   path,
   voice,
   ai = false,
+  install = false,
 }: {
   hour: number;
   path: string;
   voice: boolean;
   /** The user saved an Anthropic key, so the chat can answer. */
   ai?: boolean;
+  /** Pebble can be installed as an app here (and isn't yet). */
+  install?: boolean;
 }): BuddyHelp {
   const suggestion: { intro: BuddyHelp["intro"]; item: BuddyHelpItem | null } = path.startsWith("/inbox")
     ? { intro: "inbox", item: "sortInbox" }
@@ -44,6 +48,6 @@ export function buddyHelp({
         ? { intro: "evening", item: "wrapUp" }
         : { intro: "default", item: null };
 
-  const items: BuddyHelpItem[] = [...(ai ? (["chat"] as const) : []), "quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "search", "focus", "shortcuts", "hide"];
+  const items: BuddyHelpItem[] = [...(ai ? (["chat"] as const) : []), "quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "search", "focus", "shortcuts", ...(install ? (["install"] as const) : []), "hide"];
   return { intro: suggestion.intro, suggestion: suggestion.item, items };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CommandIcon, EyeOff, MessageCircle, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
+import { CommandIcon, Download, EyeOff, MessageCircle, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
@@ -24,6 +24,7 @@ import { useSpeechSupported } from "@/lib/speech/use-speech-to-text";
 import { cn } from "@/lib/utils";
 import { buddyChat } from "./chat/store";
 import { buddyHelp, type BuddyHelpItem } from "./help";
+import { installPebble, useInstallWay } from "./install";
 import { setBuddyHidden } from "./store";
 
 type Side = "top" | "right" | "bottom" | "left";
@@ -42,8 +43,9 @@ export function BuddyHelp({ open, onOpenChange, side }: { open: boolean; onOpenC
   const { setPaletteOpen, setHelpOpen } = useShell();
   const voice = useSpeechSupported();
   const ai = useAiAvailable() === true;
+  const installWay = useInstallWay();
   // Only read the clock while the bubble is open (it's rebuilt each time it opens).
-  const help = open ? buddyHelp({ hour: new Date().getHours(), path, voice, ai }) : null;
+  const help = open ? buddyHelp({ hour: new Date().getHours(), path, voice, ai, install: installWay !== null }) : null;
 
   const actions: Record<BuddyHelpItem, { icon: LucideIcon; shortcut?: string; run: () => void }> = {
     chat: { icon: MessageCircle, shortcut: SHORTCUTS.buddyChat, run: () => buddyChat.open() },
@@ -55,6 +57,10 @@ export function BuddyHelp({ open, onOpenChange, side }: { open: boolean; onOpenC
     search: { icon: CommandIcon, shortcut: SHORTCUTS.palette, run: () => setPaletteOpen(true) },
     focus: { icon: Focus, shortcut: SHORTCUTS.focusMode, run: toggleFocusMode },
     shortcuts: { icon: Keyboard, shortcut: SHORTCUTS.help, run: () => setHelpOpen(true) },
+    install: {
+      icon: Download,
+      run: () => void installPebble().then((r) => r === "installed" && toast.success(tb("install.done"))),
+    },
     hide: {
       icon: EyeOff,
       run: () => {

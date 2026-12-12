@@ -23,4 +23,10 @@ describe("buddy help", () => {
     expect(buddyHelp({ hour: 14, path: "/", voice: false, ai: true }).items[0]).toBe("chat");
     expect(buddyHelp({ hour: 14, path: "/", voice: false }).items).not.toContain("chat");
   });
+
+  it("offers installing only where it's possible", () => {
+    expect(buddyHelp({ hour: 14, path: "/today", voice: false, install: true }).items).toContain("install");
+    expect(buddyHelp({ hour: 14, path: "/today", voice: false }).items).not.toContain("install");
+    expect(buddyHelp({ hour: 14, path: "/today", voice: false, install: true }).items.at(-1)).toBe("hide");
+  });
 });
