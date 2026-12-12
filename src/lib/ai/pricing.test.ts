@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { modelLabel } from "./models";
 import { costOf, formatCost, priceOf, pricedAs } from "./pricing";
 
 describe("costOf", () => {
@@ -44,3 +45,14 @@ describe("formatCost", () => {
     expect(formatCost(1.2)).toBe("$1.20");
   });
 });
+
+describe("modelLabel", () => {
+  it("names models without Claude", () => {
+    expect(modelLabel("Claude Haiku 5.5")).toBe("Haiku 5.5");
+    expect(modelLabel("claude-haiku-5-5")).toBe("Haiku 5.5");
+    expect(modelLabel("claude-opus-4-1-20250805")).toBe("Opus 4.1");
+    expect(modelLabel("claude-sonnet-5")).toBe("Sonnet 5");
+    expect(modelLabel("anthropic.claude-sonnet-5-5-v1:0")).toBe("Sonnet 5.5");
+  });
+});
+

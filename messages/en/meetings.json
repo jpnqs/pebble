@@ -74,8 +74,8 @@
     "new": "New meeting",
     "today": "Open today's meetings",
     "open": "Open meeting: {title}",
-    "aiSummarize": "Summarize this meeting with Claude",
-    "aiActionItems": "Find action items with Claude"
+    "aiSummarize": "Summarize this meeting with Pebble",
+    "aiActionItems": "Find action items with Pebble"
   },
   "ai": {
     "label": "AI for this meeting",
@@ -83,7 +83,7 @@
     "summarizing": "Summarizing…",
     "findActionItems": "Find action items",
     "finding": "Reading your notes…",
-    "needNotes": "Write a few notes first, then Claude can help.",
+    "needNotes": "Write a few notes first, then Pebble can help.",
     "summaryTitle": "Summary",
     "decisions": "Decisions",
     "openQuestions": "Open questions",
@@ -93,7 +93,7 @@
     "summaryRemoved": "Summary removed",
     "undo": "Undo",
     "noneFound": "No new action items in these notes.",
-    "found": "{count, plural, one {Claude found # action item} other {Claude found # action items}}",
+    "found": "{count, plural, one {Pebble found # action item} other {Pebble found # action items}}",
     "mine": "For you",
     "waitingOn": "Waiting on {name}",
     "due": "Due {day}",

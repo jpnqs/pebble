@@ -72,3 +72,18 @@ export type AiErrorCode =
   | "failed";
 
 export type AiResult<T> = { ok: true; data: T } | { ok: false; error: AiErrorCode };
+
+/**
+ * A model's name as the app shows it: the line and version only, since the assistant is called Pebble.
+ * Works for display names (`Claude Haiku 5.5` → `Haiku 5.5`) and ids (`claude-opus-4-1-20250805` → `Opus 4.1`).
+ */
+export function modelLabel(nameOrId: string): string {
+  const name = nameOrId.trim();
+  if (/\s/.test(name) || /[A-Z]/.test(name)) return name.replace(/^claude\s+/i, "");
+  const id = name.replace(/^.*?claude-/i, "").replace(/@.*$/, "").replace(/-(latest|\d{8}|v\d+(:\d+)?)$/, "");
+  const [line, ...version] = id.split("-");
+  if (!line) return name;
+  const words = version.filter((v) => !/^\d+$/.test(v));
+  const numbers = version.filter((v) => /^\d+$/.test(v));
+  return [line.charAt(0).toUpperCase() + line.slice(1), numbers.join("."), ...words].filter(Boolean).join(" ");
+}

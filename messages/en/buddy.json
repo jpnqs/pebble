@@ -1,5 +1,5 @@
 {
-  "label": "Your buddy is {mood}. Click to pet it.",
+  "label": "Pebble is {mood}. Click to pet it.",
   "moods": {
     "thinking": "thinking",
     "talking": "listening",
@@ -8,15 +8,15 @@
     "sleeping": "sleeping"
   },
   "commands": {
-    "hide": "Hide the buddy",
-    "show": "Show the buddy",
-    "group": "Buddy",
-    "left": "Move the buddy to the left side",
-    "right": "Move the buddy to the right side",
-    "home": "Put the buddy back in its corner",
-    "chat": "Chat with the buddy"
+    "hide": "Hide Pebble",
+    "show": "Show Pebble",
+    "group": "Pebble",
+    "left": "Move Pebble to the left side",
+    "right": "Move Pebble to the right side",
+    "home": "Put Pebble back in its corner",
+    "chat": "Chat with Pebble"
   },
-  "hidden": "Buddy hidden. Bring it back from the command palette.",
+  "hidden": "Pebble is hidden. Bring it back from the command palette.",
   "shown": "Hi again!",
   "say": {
     "morning": "Good morning!",
@@ -56,7 +56,7 @@
     "hint": "Right-click me for help"
   },
   "chat": {
-    "title": "Chat with Buddy",
+    "title": "Chat with Pebble",
     "description": "Ask about your plan or tell me what to change.",
     "greeting": "Hi! Ask me about your plan, or tell me what to change. I suggest, you decide.",
     "noKey": "Add your Anthropic key in Settings → AI assistant, and I can answer questions about your plan.",

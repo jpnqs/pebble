@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NARROW_QUERY, useHydrated, useMediaQuery } from "@/features/tasks/lib/use-media-query";
 import { taskDetail } from "@/features/tasks/use-task-detail";
+import { modelLabel } from "@/lib/ai/models";
 import { costOf, formatCost, pricedAs, PRICES_AS_OF } from "@/lib/ai/pricing";
 import { formatDay } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
@@ -301,8 +302,8 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
   const priced = messages.flatMap((m) => (m.usage ? [m.usage] : []));
   if (priced.length === 0) return null;
   const tokens = priced.reduce((n, u) => n + u.input + u.output + u.cacheRead + u.cacheWrite, 0);
-  const costs = priced.map((u) => ({ model: u.model || "?", cost: costOf(u, u.model, u.line), as: pricedAs(u.model, u.line) }));
-  const standIns = [...new Set(costs.filter((c) => c.as?.standIn).map((c) => `${c.model} → ${c.as!.id}`))];
+  const costs = priced.map((u) => ({ model: u.model ? modelLabel(u.model) : "?", cost: costOf(u, u.model, u.line), as: pricedAs(u.model, u.line) }));
+  const standIns = [...new Set(costs.filter((c) => c.as?.standIn).map((c) => `${c.model} → ${modelLabel(c.as!.id)}`))];
   const known = costs.filter((c) => c.cost !== null);
   const unknownModels = [...new Set(costs.filter((c) => c.cost === null).map((c) => c.model))];
   const total = known.reduce((n, c) => n + c.cost!, 0);

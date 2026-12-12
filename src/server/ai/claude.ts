@@ -10,6 +10,7 @@ import type { z } from "zod/v4";
 import { createHash } from "node:crypto";
 import {
   lineOf,
+  modelLabel,
   resolveModel,
   supportsFallbacks,
   type AiErrorCode,
@@ -58,7 +59,8 @@ export async function listModels(apiKey: string): Promise<AiResult<AiModelInfo[]
       if (m.lifecycle === "retired" || !caps?.structured_outputs.supported || !caps.effort.low.supported) continue;
       models.push({
         id: m.id,
-        name: m.display_name,
+        // Shown as "Haiku 5.5": the app calls the assistant Pebble, never Claude.
+        name: modelLabel(m.display_name),
         line: m.line ?? null,
         createdAt: m.created_at,
         deprecated: m.lifecycle === "deprecated",

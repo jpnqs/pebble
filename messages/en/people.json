@@ -101,7 +101,7 @@
     "short": "Nudge",
     "open": "Draft a nudge to {name}",
     "title": "Message to {name}",
-    "writing": "Claude is writing…",
+    "writing": "Pebble is writing…",
     "again": "Try again",
     "copy": "Copy",
     "copied": "Copied. Paste it wherever you talk to them.",

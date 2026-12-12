@@ -13,11 +13,11 @@
     "disabled": "AI for quick add is turned off in Settings.",
     "invalid_key": "Your Anthropic API key was rejected. Check it in Settings.",
     "rate_limited": "Your Anthropic account hit a rate limit. Try again in a moment.",
-    "overloaded": "Claude is busy right now. Try again in a moment.",
+    "overloaded": "Pebble is busy right now. Try again in a moment.",
     "model_unavailable": "Your key can't use the chosen model. Pick another one in Settings.",
-    "refused": "Claude declined this one. Try rephrasing it.",
-    "empty": "Claude didn't come back with anything usable. Try again.",
-    "failed": "Couldn't reach Claude. Check your connection and try again.",
+    "refused": "Pebble can't help with this one. Try rephrasing it.",
+    "empty": "Pebble didn't come up with anything usable. Try again.",
+    "failed": "Couldn't reach Pebble. Check your connection and try again.",
     "stopped": "Stopped."
   },
   "openSettings": "Settings"

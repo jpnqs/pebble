@@ -124,9 +124,9 @@
     },
     "brainDump": {
       "recap": {
-        "open": "Talk through your day with Claude",
+        "open": "Talk through your day with Pebble",
         "title": "How did today go? What's still open?",
-        "placeholder": "Say or type it the way you'd tell a friend. Claude picks out what's left for tomorrow.",
+        "placeholder": "Say or type it the way you'd tell a friend. Pebble picks out what's left for tomorrow.",
         "plan": "Plan tomorrow",
         "thinking": "Listening back…",
         "nothing": "Nothing left to do in there. Nice.",

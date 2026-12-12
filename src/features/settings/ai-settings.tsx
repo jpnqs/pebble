@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { lineOf, modelLines, NEWEST, newestOfLine, type AiModelChoice, type AiModelInfo } from "@/lib/ai/models";
+import { lineOf, modelLabel, modelLines, NEWEST, newestOfLine, type AiModelChoice, type AiModelInfo } from "@/lib/ai/models";
 import type { AiSettingsView } from "@/server/ai/config";
 import { listAiModels, removeAiKey, saveAiKey, updateAiSettings, type AiSettingsPatch } from "./actions";
 import { Row, Section } from "./section";
@@ -230,7 +230,7 @@ function ModelSelect({
   const cap = (line: string) => line.charAt(0).toUpperCase() + line.slice(1);
   const label = (choice: AiModelChoice) => {
     const line = lineOf(choice);
-    return line ? t("newest", { line: cap(line) }) : (models?.find((m) => m.id === choice)?.name ?? choice);
+    return line ? t("newest", { line: cap(line) }) : (models?.find((m) => m.id === choice)?.name ?? modelLabel(choice));
   };
   const lines = models ? modelLines(models) : [];
   const known = models !== null && (lines.some((l) => `${NEWEST}${l}` === value) || models.some((m) => m.id === value));
