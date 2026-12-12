@@ -147,7 +147,12 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     `notesFingerprint` from `lib/ai/fingerprint.ts`, so a stale summary is flagged instead of re-asked).
 - **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
   unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
-- **Buddy:** the 3D mascot (`features/buddy/`) mirrors what the user does. Report activity, don't render it:
+- **Naming:** in the UI the assistant and the mascot are both **Pebble**. Never show "Claude" or "Buddy" to users
+  (code may keep `buddy`/`claude` names); Anthropic is named only where the user's own key is concerned. Show model
+  names with `modelLabel()` (`lib/ai/models.ts`): "Haiku 5.5", not "Claude Haiku 5.5" or `claude-haiku-5-5`.
+- **Touch screens:** fields get at least 16px text under `(pointer: coarse)` (`globals.css`) so iOS doesn't zoom in;
+  there's no right-click, so anything on a context menu needs a tap path too (Pebble's help opens on tap).
+- **Buddy:** the 3D mascot (`features/buddy/`, shown as Pebble) mirrors what the user does. Report activity, don't render it:
   wrap Claude calls in `buddy.think(promise)`, call `buddy.listen()` while recording (MicButton does) and
   `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.

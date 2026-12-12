@@ -159,6 +159,8 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
       : "bottom"
     : ({ left: "right", right: "left", top: "bottom", bottom: "top" } as const)[spot.side];
   const justDragged = useRef(false);
+  /** How the current press started, and whether help was open then (a tap outside closes it first). */
+  const press = useRef<{ touch: boolean; helpWasOpen: boolean }>({ touch: false, helpWasOpen: false });
   /** Where it was let go (top-left, px), when the drop moved it from its corner. */
   const droppedAt = useRef<{ left: number; top: number } | null>(null);
   const shown = useRef(false);
@@ -233,6 +235,11 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     }
     setPets((n) => n + 1);
     navigator.vibrate?.(12);
+    // Touch screens have no right-click: a tap opens the help bubble (and closes it again).
+    if (press.current.touch && draggable) {
+      setHelpOpen(!press.current.helpWasOpen);
+      return;
+    }
     if (Math.random() < 0.5) say(pick([t("say.pet1"), t("say.pet2"), t("say.pet3")]));
   }
 
@@ -305,6 +312,9 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
       <button
         type="button"
         onClick={petIt}
+        onPointerDown={(e) => {
+          press.current = { touch: e.pointerType !== "mouse", helpWasOpen: helpOpen };
+        }}
         onContextMenu={(e) => {
           if (!draggable) return;
           e.preventDefault();
