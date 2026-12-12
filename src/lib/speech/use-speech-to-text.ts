@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isIOS, newTranscript, readResults, type SpeechResult } from "./transcript";
 
 /**
  * Thin wrapper around the browser's Web Speech API (Chrome, Edge, Safari).
  * Note: Chrome and Edge send the audio to their speech service for recognition.
  */
 
-type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
-type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
+type RecognitionEvent = { resultIndex: number; results: ArrayLike<SpeechResult> };
 type Recognition = {
   lang: string;
   continuous: boolean;
@@ -72,7 +72,7 @@ export function useVoiceLang() {
 
 // ── Hook ────────────────────────────────────────────────────────────────────
 
-export type SpeechError = "not-allowed" | "no-speech" | "network" | "other";
+export type SpeechError = "not-allowed" | "unavailable" | "no-speech" | "network" | "other";
 
 export function useSpeechToText({
   onFinal,
@@ -101,6 +101,10 @@ export function useSpeechToText({
   const silenceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const restartsRef = useRef<number[]>([]);
   const restartRef = useRef<() => void>(() => {});
+  // What this session has turned into text so far, and what it's still hearing (see transcript.ts).
+  const transcriptRef = useRef(newTranscript());
+  const heardRef = useRef("");
+  const abortedRef = useRef(false);
   const onFinalRef = useRef(onFinal);
   const onEndRef = useRef(onEnd);
   useEffect(() => {
@@ -128,32 +132,32 @@ export function useSpeechToText({
         endingRef.current = false;
         restartsRef.current = [];
       }
+      const ios = isIOS();
       const rec = new Ctor();
       rec.lang = lang;
-      rec.continuous = continuous;
+      // Safari on iOS repeats and garbles results in continuous mode; short sessions that we restart
+      // ourselves (see onend) behave.
+      rec.continuous = continuous && !ios;
       rec.interimResults = true;
+      transcriptRef.current = newTranscript();
+      heardRef.current = "";
+      abortedRef.current = false;
       rec.onresult = (e) => {
         armSilence();
-        let pending = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const r = e.results[i];
-          const text = r[0].transcript;
-          if (r.isFinal) {
-            const clean = text.trim();
-            if (clean) onFinalRef.current(clean);
-          } else {
-            pending += text;
-          }
-        }
-        setInterim(pending.trim());
+        const { finals, interim } = readResults(e.results, transcriptRef.current, ios);
+        for (const text of finals) onFinalRef.current(text);
+        heardRef.current = interim;
+        setInterim(interim);
       };
       rec.onerror = (e) => {
         if (e.error === "aborted") return;
         endingRef.current = true;
         setError(
-          e.error === "not-allowed" || e.error === "service-not-allowed"
+          e.error === "not-allowed"
             ? "not-allowed"
-            : e.error === "no-speech"
+            : e.error === "service-not-allowed"
+              ? "unavailable"
+              : e.error === "no-speech"
               ? "no-speech"
               : e.error === "network"
                 ? "network"
@@ -162,6 +166,10 @@ export function useSpeechToText({
       };
       rec.onend = () => {
         recRef.current = null;
+        // Safari sometimes ends without marking the last phrase finished: keep what it heard.
+        const heard = heardRef.current;
+        heardRef.current = "";
+        if (heard && !abortedRef.current) onFinalRef.current(heard);
         setInterim("");
         if (continuous && !endingRef.current) {
           // The browser ended early (some do after each phrase or a minute): carry on listening,
@@ -202,6 +210,7 @@ export function useSpeechToText({
   useEffect(
     () => () => {
       endingRef.current = true;
+      abortedRef.current = true;
       clearTimeout(silenceRef.current);
       recRef.current?.abort();
     },

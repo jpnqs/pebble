@@ -21,6 +21,7 @@
     "language": "Voice language: {lang}. Click to switch.",
     "unsupported": "Voice input isn't supported in this browser. Try Chrome, Edge or Safari.",
     "errorNotAllowed": "Microphone access is blocked. Allow it in your browser to talk to Pebble.",
+    "errorUnavailable": "Voice input isn't available here. On iPhone and iPad, turn on Dictation in Settings → General → Keyboard.",
     "errorNoSpeech": "Didn't catch anything. Try again?",
     "errorNetwork": "The speech service couldn't be reached.",
     "errorOther": "Voice input stopped unexpectedly."

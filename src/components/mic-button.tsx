@@ -16,6 +16,7 @@ import { buddy } from "@/features/buddy/store";
 
 const ERROR_KEY = {
   "not-allowed": "errorNotAllowed",
+  unavailable: "errorUnavailable",
   "no-speech": "errorNoSpeech",
   network: "errorNetwork",
   other: "errorOther",
