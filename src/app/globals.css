@@ -138,3 +138,16 @@
     @apply bg-primary/20;
   }
 }
+/*
+ * iOS zooms into any focused field whose text is under 16px, and doesn't zoom back. On touch screens
+ * every field gets at least 16px (outside a layer, so it wins over `text-sm` utilities); desktop
+ * keeps the compact sizes, and pinch-zoom stays available for anyone who needs it.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
