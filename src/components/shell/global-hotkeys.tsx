@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import { buddyChat } from "@/features/buddy/chat/store";
+import { pebbleMode } from "@/features/pebble/store";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { setFocusMode, toggleFocusMode, useFocusMode } from "./focus-mode";
 import { useQuickAdd } from "./quick-add";
@@ -30,6 +31,7 @@ export function GlobalHotkeys() {
       handler: () => openQuickAdd("", undefined, { voice: true }),
     },
     { keys: SHORTCUTS.buddyChat, handler: buddyChat.toggle },
+    { keys: SHORTCUTS.pebbleMode, handler: pebbleMode.open },
     // Only bound while focus mode is on, so Esc stays untouched everywhere else.
     ...(focusMode
       ? [

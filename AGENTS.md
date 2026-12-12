@@ -103,7 +103,7 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
   Typing also searches tasks, projects and people on the server (`features/search/actions.ts`, debounced in
@@ -170,6 +170,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   few plain-text turns), `propose` ends the turn without another request, the system prompt only changes daily
   (the time goes on the message) so caching works. Claude writes `[[id]]` for things it mentions; the reply
   resolves them to links. A new tool needs a terse schema, compact output and a test.
+- **Pebble Mode** (`features/pebble/`, `Shift+P`): fullscreen play with a big Pebble. Rules are pure and tested in
+  `pebble/lib/` (levels, rewards, streak, items, tricks, gestures, achievements, ball physics); the server
+  (`server/pebble/progress.ts`) pays out finished tasks once (`pebble_rewards`) and applies every change in one locked
+  transaction; `pebble/actions.ts` exposes them. Game elements (XP, levels, streak) stay inside Pebble Mode; only the
+  outfit shows elsewhere (`useOutfit()`). Ball play runs in a rAF loop on refs, not React state.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

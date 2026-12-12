@@ -1,0 +1,409 @@
+"use client";
+
+/**
+ * Pebble Mode: a fullscreen playground with a big Pebble. Ball play runs in a requestAnimationFrame
+ * loop on refs (no React state per frame); the pure rules live in `lib/` and every change is saved
+ * through `actions.ts`, which also pays out finished tasks.
+ */
+import { Cookie, Flame, X } from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
+import { useTheme } from "next-themes";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { getPebble, recordCatches, type PebbleActionResult } from "./actions";
+import { isResting, landingX, lobTo, MIN_THROW, stepBall, throwVelocity, type Ball } from "./lib/ball";
+import type { PebbleEvents, PebbleView } from "./lib/progress";
+import { BACKDROPS, BallLook } from "./looks";
+import { pebbleMode, setOutfit } from "./store";
+
+const BuddyScene = dynamic(() => import("@/features/buddy/buddy-scene"), { ssr: false, loading: () => null });
+
+const FLOOR_GAP = 28;
+const BALL_R = 22;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const pebbleSize = (w: number, h: number) => clamp(Math.min(w < 640 ? w * 0.64 : w * 0.5, h * 0.55), 150, 380);
+
+type Mode = "rest" | "held" | "flying" | "caught" | "returning";
+type Game = {
+  ready: boolean;
+  mode: Mode;
+  modeAt: number;
+  ball: Ball;
+  angle: number;
+  thrown: boolean;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  samples: { x: number; y: number; t: number }[];
+  px: number;
+  pv: number;
+  lastPlay: number;
+};
+
+export default function PebbleMode() {
+  const t = useTranslations("pebble");
+  const reduced = useReducedMotion() ?? false;
+  const { resolvedTheme } = useTheme();
+  const [progress, setProgress] = useState<PebbleView | null>(null);
+  const [rally, setRally] = useState(0);
+  const [celebration, setCelebration] = useState({ n: 0, big: false });
+  const [pets, setPets] = useState(0);
+  const [dizzy, setDizzy] = useState(0);
+  const [played, setPlayed] = useState(false);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const pebbleEl = useRef<HTMLDivElement>(null);
+  const ballEl = useRef<HTMLDivElement>(null);
+  const shadowEl = useRef<HTMLDivElement>(null);
+  const size = useRef({ w: 0, h: 0 });
+  const look = useRef<{ x: number; y: number } | null>({ x: 0, y: 0 });
+  const rallyRef = useRef(0);
+  const press = useRef<{ x: number; y: number; on: "pebble" | "stage" } | null>(null);
+  const game = useRef<Game>({
+    ready: false,
+    mode: "rest",
+    modeAt: 0,
+    ball: { x: 0, y: 0, vx: 0, vy: 0, r: BALL_R },
+    angle: 0,
+    thrown: false,
+    from: { x: 0, y: 0 },
+    to: { x: 0, y: 0 },
+    samples: [],
+    px: 0,
+    pv: 0,
+    lastPlay: 0,
+  });
+
+  const celebrate = useCallback((events: PebbleEvents) => {
+    if (events.levelUps.length) setCelebration((c) => ({ n: c.n + 1, big: true }));
+  }, []);
+
+  const apply = useCallback(
+    (result: PebbleActionResult) => {
+      if (!result.ok) {
+        if (result.error === "failed") toast.error(t("error"));
+        return;
+      }
+      setProgress(result.data.progress);
+      setOutfit(result.data.progress.outfit);
+      celebrate(result.data.events);
+    },
+    [celebrate, t],
+  );
+
+  useEffect(() => {
+    void getPebble().then(apply);
+  }, [apply]);
+
+  const endRally = useCallback(() => {
+    const n = rallyRef.current;
+    if (n <= 0) return;
+    rallyRef.current = 0;
+    setRally(0);
+    void recordCatches(n).then(apply);
+  }, [apply]);
+
+  // A rally still running when Pebble Mode closes is saved too.
+  useEffect(() => () => void (rallyRef.current > 0 && recordCatches(rallyRef.current)), []);
+
+  // Size of the stage.
+  useEffect(() => {
+    const el = stage.current!;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry!.contentRect;
+      size.current = { w, h };
+      const g = game.current;
+      const floor = h - FLOOR_GAP;
+      if (!g.ready) {
+        g.ready = true;
+        g.px = w * 0.42;
+        g.ball = { x: w * 0.8, y: floor - BALL_R, vx: 0, vy: 0, r: BALL_R };
+      } else {
+        g.ball = { ...g.ball, x: clamp(g.ball.x, BALL_R, w - BALL_R), y: Math.min(g.ball.y, floor - BALL_R) };
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const onCatch = useCallback(() => {
+    rallyRef.current += 1;
+    setRally(rallyRef.current);
+    setCelebration((c) => ({ n: c.n + 1, big: false }));
+    navigator.vibrate?.(15);
+  }, []);
+
+  const onMiss = useCallback(
+    (bonk: boolean) => {
+      if (bonk) setDizzy((n) => n + 1);
+      endRally();
+    },
+    [endRally],
+  );
+
+  // The game loop.
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      const g = game.current;
+      const { w, h } = size.current;
+      if (!g.ready || w === 0) return;
+      const S = pebbleSize(w, h);
+      const floor = h - FLOOR_GAP;
+      const st = { w, floor };
+      const body = { x: g.px, headY: floor - S * 0.68, bodyY: floor - S * 0.42, catchR: S * 0.2, bodyR: S * 0.3 };
+
+      if (g.mode === "flying") {
+        const { ball, event } = stepBall(g.ball, dt, st, body, g.thrown);
+        g.ball = ball;
+        g.angle += (ball.vx * dt) / BALL_R;
+        if (event === "catch") {
+          g.mode = "caught";
+          g.modeAt = now;
+          g.thrown = false;
+          onCatch();
+        } else if ((event === "bonk" || event === "floor") && g.thrown) {
+          g.thrown = false;
+          onMiss(event === "bonk");
+        }
+        if (g.mode === "flying" && isResting(g.ball, st)) g.mode = "rest";
+      } else if (g.mode === "caught") {
+        g.ball = { ...g.ball, x: g.px, y: floor - S * 0.97, vx: 0, vy: 0 };
+        if (now - g.modeAt > 650) {
+          g.mode = "returning";
+          g.modeAt = now;
+          g.from = { x: g.ball.x, y: g.ball.y };
+          g.to = { x: g.px < w / 2 ? w * 0.8 : w * 0.2, y: floor - BALL_R };
+        }
+      } else if (g.mode === "returning") {
+        const k = Math.min(1, (now - g.modeAt) / 700);
+        g.ball = { ...g.ball, x: lerp(g.from.x, g.to.x, k), y: lerp(g.from.y, g.to.y, k) - Math.sin(k * Math.PI) * S * 0.7 };
+        g.angle += dt * 8;
+        if (k >= 1) g.mode = "rest";
+      } else if (g.mode === "rest") {
+        g.ball = { ...g.ball, y: floor - BALL_R };
+        // A rally ends when the ball has been left lying for a while.
+        if (rallyRef.current > 0 && now - g.lastPlay > 10_000) endRally();
+      }
+
+      // Pebble runs to where a thrown ball will come down, and wanders home otherwise.
+      let target = w * 0.42;
+      if (g.mode === "flying" && g.thrown) target = landingX(g.ball, body.headY, st) ?? g.ball.x;
+      const maxV = S * (g.thrown ? 2.6 : 1.2);
+      const want = clamp((target - g.px) * 6, -maxV, maxV);
+      g.pv = lerp(g.pv, want, 1 - Math.exp(-dt * 10));
+      g.px = clamp(g.px + g.pv * dt, S * 0.42, w - S * 0.42);
+
+      const p = pebbleEl.current;
+      if (p) {
+        p.style.width = p.style.height = `${S}px`;
+        p.style.transform = `translate3d(${g.px - S / 2}px, ${floor - S}px, 0) rotate(${clamp(g.pv * 0.012, -10, 10)}deg)`;
+      }
+      const b = ballEl.current;
+      if (b) b.style.transform = `translate3d(${g.ball.x - BALL_R}px, ${g.ball.y - BALL_R}px, 0) rotate(${g.angle}rad)`;
+      const sh = shadowEl.current;
+      if (sh) {
+        const lift = clamp((floor - BALL_R - g.ball.y) / (h * 0.6), 0, 1);
+        sh.style.transform = `translate3d(${g.ball.x - BALL_R}px, ${floor - 6}px, 0) scale(${1 - lift * 0.6})`;
+        sh.style.opacity = String(0.35 * (1 - lift));
+      }
+      look.current = { x: clamp((g.ball.x - g.px) / (S * 1.2), -1, 1), y: clamp(-(g.ball.y - body.headY) / (S * 1.2), -1, 1) };
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [endRally, onCatch, onMiss]);
+
+  const local = (e: React.PointerEvent) => {
+    const rect = stage.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  function onPointerDown(e: React.PointerEvent) {
+    const g = game.current;
+    const p = local(e);
+    const { w, h } = size.current;
+    const S = pebbleSize(w, h);
+    const floor = h - FLOOR_GAP;
+    stage.current!.setPointerCapture(e.pointerId);
+    const grab = Math.hypot(p.x - g.ball.x, p.y - g.ball.y) < BALL_R + 22;
+    if (grab && g.mode !== "caught") {
+      g.mode = "held";
+      g.thrown = false;
+      g.samples = [{ ...p, t: e.timeStamp }];
+      return;
+    }
+    const onPebble = Math.abs(p.x - g.px) < S * 0.38 && p.y > floor - S * 0.9 && p.y < floor;
+    press.current = { ...p, on: onPebble ? "pebble" : "stage" };
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    const g = game.current;
+    if (g.mode !== "held") return;
+    const p = local(e);
+    const { w, h } = size.current;
+    g.ball = { ...g.ball, x: clamp(p.x, BALL_R, w - BALL_R), y: clamp(p.y, BALL_R, h - FLOOR_GAP - BALL_R) };
+    g.samples = [...g.samples.slice(-7), { ...p, t: e.timeStamp }];
+  }
+
+  function onPointerUp(e: React.PointerEvent) {
+    const g = game.current;
+    const p = local(e);
+    if (g.mode === "held") {
+      const v = throwVelocity([...g.samples, { ...p, t: e.timeStamp }]);
+      g.ball = { ...g.ball, vx: v.vx, vy: v.vy };
+      g.thrown = Math.hypot(v.vx, v.vy) >= MIN_THROW;
+      g.mode = "flying";
+      g.lastPlay = performance.now();
+      if (g.thrown) setPlayed(true);
+      return;
+    }
+    const start = press.current;
+    press.current = null;
+    if (start?.on === "pebble" && Math.hypot(p.x - start.x, p.y - start.y) < 12) {
+      setPets((n) => n + 1);
+      navigator.vibrate?.(12);
+    }
+  }
+
+  // Keyboard: Space lobs the ball to Pebble, Esc leaves. Other app shortcuts are paused meanwhile.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        pebbleMode.close();
+      } else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        const g = game.current;
+        if (g.mode !== "rest" && g.mode !== "held") return;
+        const { w, h } = size.current;
+        const S = pebbleSize(w, h);
+        const v = lobTo(g.ball, g.px, h - FLOOR_GAP - S * 0.68, Math.random() * 2 - 1, S * 0.35);
+        g.ball = { ...g.ball, ...v };
+        g.thrown = true;
+        g.mode = "flying";
+        g.lastPlay = performance.now();
+        setPlayed(true);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // No page scrolling behind Pebble Mode.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const backdrop = BACKDROPS[progress?.outfit.backdrop ?? "soft"] ?? BACKDROPS.soft!;
+  const dark = backdrop.dark ?? resolvedTheme === "dark";
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("title")}
+      className={cn("fixed inset-0 z-[60] flex flex-col overflow-hidden select-none", backdrop.className)}
+      style={backdrop.style}
+    >
+      <Hud progress={progress} t={t} />
+
+      <div
+        ref={stage}
+        className="relative min-h-0 flex-1 touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <div className={cn("pointer-events-none absolute inset-x-0 bottom-0", backdrop.floor)} style={{ height: FLOOR_GAP }} />
+        {rally > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-6 text-center">
+            <div key={rally} className="animate-in zoom-in-50 text-5xl font-semibold tabular-nums text-primary drop-shadow-sm duration-200">
+              {rally}
+            </div>
+            <div className="text-sm text-muted-foreground">{t("rally", { count: rally })}</div>
+          </div>
+        )}
+        {!played && (
+          <div className="pointer-events-none absolute inset-x-0 top-8 text-center text-sm text-muted-foreground">
+            <p className="font-medium text-foreground/80">{t("hintBall")}</p>
+            <p className="mt-1 hidden md:block">{t("hintKeys")}</p>
+          </div>
+        )}
+        <div ref={pebbleEl} className="absolute top-0 left-0 origin-bottom" aria-label={t("pet")}>
+          <BuddyScene
+            mood="working"
+            focus={false}
+            celebration={celebration}
+            pets={pets}
+            dark={dark}
+            reduced={reduced}
+            hover={false}
+            dizzy={dizzy}
+            lookRef={look}
+          />
+        </div>
+        <div ref={shadowEl} className="pointer-events-none absolute top-0 left-0 h-3 rounded-[50%] bg-black" style={{ width: BALL_R * 2 }} />
+        <div ref={ballEl} className="absolute top-0 left-0 cursor-grab active:cursor-grabbing" style={{ width: BALL_R * 2, height: BALL_R * 2 }}>
+          <BallLook kind={progress?.outfit.ball} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Hud({ progress, t }: { progress: PebbleView | null; t: ReturnType<typeof useTranslations<"pebble">> }) {
+  const pill = "flex items-center gap-1.5 rounded-full bg-background/75 px-3 py-1.5 text-sm shadow-sm backdrop-blur";
+  return (
+    <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 md:px-5 md:pt-4">
+      {progress && (
+        <div className={cn(pill, "min-w-0 gap-2.5")}>
+          <span className="font-semibold whitespace-nowrap">{t("level", { level: progress.level })}</span>
+          <span
+            className="relative h-1.5 w-20 overflow-hidden rounded-full bg-muted md:w-32"
+            title={progress.max ? t("maxLevel") : t("xp", { into: progress.into, need: progress.need })}
+          >
+            <span
+              className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-700"
+              style={{ width: `${progress.max ? 100 : (progress.into / progress.need) * 100}%` }}
+            />
+          </span>
+        </div>
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        {progress && (
+          <>
+            <span className={pill} title={t("streak", { count: progress.streak })}>
+              <Flame className={cn("size-4", progress.streak > 0 ? "text-orange-500" : "text-muted-foreground")} />
+              <span className="tabular-nums">{progress.streak}</span>
+            </span>
+            <span className={pill} title={t("treats", { count: progress.treats })}>
+              <Cookie className="size-4 text-amber-600" />
+              <span className="tabular-nums">{progress.treats}</span>
+            </span>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => pebbleMode.close()}
+          aria-label={t("close")}
+          className="flex size-9 items-center justify-center rounded-full bg-background/75 shadow-sm backdrop-blur hover:bg-background"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}

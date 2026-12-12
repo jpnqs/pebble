@@ -1,0 +1,19 @@
+{
+  "title": "Pebble Mode",
+  "close": "Leave Pebble Mode",
+  "level": "Level {level}",
+  "xp": "{into} / {need} XP",
+  "maxLevel": "Top level",
+  "streak": "{count, plural, =0 {No streak yet} one {# day in a row} other {# days in a row}}",
+  "treats": "{count, plural, one {# treat} other {# treats}}",
+  "rally": "{count} in a row",
+  "best": "Best {count}",
+  "hintBall": "Flick the ball to Pebble",
+  "hintKeys": "Space throws · Esc leaves",
+  "pet": "Pet Pebble",
+  "ball": "Ball",
+  "error": "Pebble couldn't save that. Try again in a moment.",
+  "commands": {
+    "open": "Play with Pebble"
+  }
+}

@@ -6,6 +6,7 @@
   "focusMode": "Focus mode on / off",
   "voiceAdd": "Add a task by voice",
   "buddyChat": "Chat with Pebble",
+  "pebbleMode": "Play with Pebble",
   "pages": {
     "section": "On specific pages",
     "weekNav": "This Week: previous / next week",

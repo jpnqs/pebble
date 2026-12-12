@@ -22,6 +22,8 @@ export type BuddySceneProps = {
   hover: boolean;
   /** Bumped when the phone is shaken: it gets dizzy, with stars circling its head. */
   dizzy?: number;
+  /** Where to look instead of the pointer (-1…1 on each axis, like the pointer), e.g. a ball. */
+  lookRef?: { current: { x: number; y: number } | null };
 };
 
 type Pose = {
@@ -109,7 +111,7 @@ function useStarGeometry() {
   }, []);
 }
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0 }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, lookRef }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
   const starGeometry = useStarGeometry();
@@ -187,6 +189,11 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0 
   useFrame((_, delta) => {
     const dt = reduced ? 0 : Math.min(delta, 0.05);
     clock.current += dt;
+    const look = lookRef?.current;
+    if (look) {
+      pointer.current = look;
+      pointerMovedAt.current = performance.now();
+    }
     // Hover eases in and out, so the wiggle starts and stops softly.
     hoverMix.current = lerp(hoverMix.current, hover && !reduced ? 1 : 0, reduced ? 1 : 1 - Math.exp(-dt * 8));
     const hv = hoverMix.current;

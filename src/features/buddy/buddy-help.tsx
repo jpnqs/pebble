@@ -1,6 +1,6 @@
 "use client";
 
-import { CommandIcon, Download, EyeOff, MessageCircle, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
+import { CommandIcon, Download, EyeOff, Gamepad2, MessageCircle, Focus, Inbox, Keyboard, Mic, Moon, Plus, Sunrise, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
@@ -22,6 +22,7 @@ import {
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { useSpeechSupported } from "@/lib/speech/use-speech-to-text";
 import { cn } from "@/lib/utils";
+import { pebbleMode } from "@/features/pebble/store";
 import { buddyChat } from "./chat/store";
 import { buddyHelp, type BuddyHelpItem } from "./help";
 import { installPebble, useInstallWay } from "./install";
@@ -57,6 +58,7 @@ export function BuddyHelp({ open, onOpenChange, side }: { open: boolean; onOpenC
     search: { icon: CommandIcon, shortcut: SHORTCUTS.palette, run: () => setPaletteOpen(true) },
     focus: { icon: Focus, shortcut: SHORTCUTS.focusMode, run: toggleFocusMode },
     shortcuts: { icon: Keyboard, shortcut: SHORTCUTS.help, run: () => setHelpOpen(true) },
+    play: { icon: Gamepad2, shortcut: SHORTCUTS.pebbleMode, run: () => pebbleMode.open() },
     install: {
       icon: Download,
       run: () => void installPebble().then((r) => r === "installed" && toast.success(tb("install.done"))),

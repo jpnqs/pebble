@@ -14,6 +14,7 @@ export type BuddyHelpItem =
   | "search"
   | "focus"
   | "shortcuts"
+  | "play"
   | "install"
   | "hide";
 
@@ -48,6 +49,6 @@ export function buddyHelp({
         ? { intro: "evening", item: "wrapUp" }
         : { intro: "default", item: null };
 
-  const items: BuddyHelpItem[] = [...(ai ? (["chat"] as const) : []), "quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "search", "focus", "shortcuts", ...(install ? (["install"] as const) : []), "hide"];
+  const items: BuddyHelpItem[] = [...(ai ? (["chat"] as const) : []), "quickAdd", ...(voice ? (["voiceAdd"] as const) : []), "play", "search", "focus", "shortcuts", ...(install ? (["install"] as const) : []), "hide"];
   return { intro: suggestion.intro, suggestion: suggestion.item, items };
 }

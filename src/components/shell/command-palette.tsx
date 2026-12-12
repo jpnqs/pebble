@@ -16,6 +16,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { useBuddyCommands } from "@/features/buddy/commands";
+import { usePebbleCommands } from "@/features/pebble/commands";
 import { useMeetingsCommands } from "@/features/meetings/commands";
 import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
@@ -156,6 +157,7 @@ export function CommandPalette() {
     ...useRoutinesCommands(),
     ...useSettingsCommands(),
     ...useBuddyCommands(),
+    ...usePebbleCommands(),
   ];
 
   const commandIdKey = commands.map((c) => c.id).join("|");

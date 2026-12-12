@@ -9,6 +9,7 @@ import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
 import { BuddyHelp } from "./buddy-help";
+import { usePebbleModeOpen } from "@/features/pebble/store";
 import { renewMotionPermission, useShake } from "./motion";
 import { spotFromDrop, spotPosition, type BuddySpot, type Insets } from "./spot";
 import {
@@ -129,6 +130,7 @@ const GREETED = "pebble:buddy-greeted";
 export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" }) {
   const t = useTranslations("buddy");
   const hidden = useBuddyHidden();
+  const playing = usePebbleModeOpen();
   const [line, say] = useSpeech();
   const ready = useIdleMount(() => {
     // Say hello once per session, by time of day.
@@ -268,7 +270,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     if (Math.random() < 0.5) say(pick([t("say.pet1"), t("say.pet2"), t("say.pet3")]));
   }
 
-  if (hidden || !ready) return null;
+  if (hidden || !ready || playing) return null;
 
   return (
     <motion.div
