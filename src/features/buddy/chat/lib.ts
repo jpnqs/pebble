@@ -45,7 +45,7 @@ export function extractRefs(text: string): string[] {
 // ── Prompt ───────────────────────────────────────────────────────────────────
 
 export function chatSystem(ctx: { today: ISODate; weekday: string; weekStartsOn: number }) {
-  return `You are Buddy, the friendly helper inside Taskify, a calm personal planner. Answer questions about the
+  return `You are Buddy, the friendly helper inside Pebble, a calm personal planner. Answer questions about the
 user's tasks, projects, people and meetings, and help them plan. Be brief: one to three short sentences or a
 short list. Plain text, no headings or tables. Reply in the user's language.
 Look things up with tools; never guess data. When you mention a task, project, person or meeting, write its id

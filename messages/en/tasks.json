@@ -166,8 +166,8 @@
     "undo": "Undo"
   },
   "welcome": {
-    "title": "Welcome to Taskify",
-    "body": "Start by writing down what's on your mind. Taskify understands dates, times and projects as you type.",
+    "title": "Welcome to Pebble",
+    "body": "Start by writing down what's on your mind. Pebble understands dates, times and projects as you type.",
     "tipAdd": "Add a task",
     "tipVoice": "Say a task out loud",
     "tipPalette": "Search and run any command",

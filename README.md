@@ -1,4 +1,4 @@
-# Taskify
+# Pebble
 
 A calm planner for your days, weeks and projects: crisp overview, details one keypress away.
 

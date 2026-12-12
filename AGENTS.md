@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents (and humans) working on Taskify.
+Guidance for AI coding agents (and humans) working on Pebble (the repository and local database are still called `taskify`).
 Product scope, decisions and phases live in [PLAN.md](PLAN.md). Read it first.
 
 ## Commits

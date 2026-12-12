@@ -1,11 +1,11 @@
 {
   "title": "Settings",
-  "subtitle": "Shape Taskify around how you like to work.",
+  "subtitle": "Shape Pebble around how you like to work.",
   "saved": "Saved",
   "saveError": "Couldn't save that. Try again.",
   "profile": {
     "title": "Profile",
-    "description": "How you appear in Taskify.",
+    "description": "How you appear in Pebble.",
     "name": "Name",
     "email": "Email",
     "emailHint": "Your sign-in address. It can't be changed here.",
@@ -78,7 +78,7 @@
   },
   "keyboard": {
     "title": "Keyboard",
-    "description": "Taskify works best with a few shortcuts.",
+    "description": "Pebble works best with a few shortcuts.",
     "showShortcuts": "Show shortcuts"
   },
   "danger": {

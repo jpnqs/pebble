@@ -1,4 +1,4 @@
-# Taskify — Plan
+# Pebble — Plan
 
 A calm planner for daily and weekly tasks and longer-running architecture work.
 **Principle:** the overview stays crisp; details are one keypress away.

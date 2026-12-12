@@ -8,7 +8,7 @@ import { env } from "@/env";
 import { sendEmail } from "@/lib/email";
 
 export const auth = betterAuth({
-  appName: "Taskify",
+  appName: "Pebble",
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
@@ -21,7 +21,7 @@ export const auth = betterAuth({
     sendResetPassword: async ({ user, url }) => {
       await sendEmail({
         to: user.email,
-        subject: "Reset your Taskify password",
+        subject: "Reset your Pebble password",
         text: `Hi ${user.name},\n\nReset your password here:\n${url}\n\nIf you didn't ask for this, ignore this email.`,
       });
     },
@@ -33,7 +33,7 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       await sendEmail({
         to: user.email,
-        subject: "Confirm your Taskify email",
+        subject: "Confirm your Pebble email",
         text: `Hi ${user.name},\n\nConfirm your email to start planning:\n${url}`,
       });
     },

@@ -8,10 +8,10 @@ const sans = Figtree({ variable: "--font-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Taskify", template: "%s · Taskify" },
+  title: { default: "Pebble", template: "%s · Pebble" },
   description: "A calm planner for your days, weeks and projects.",
-  applicationName: "Taskify",
-  appleWebApp: { capable: true, title: "Taskify", statusBarStyle: "default" },
+  applicationName: "Pebble",
+  appleWebApp: { capable: true, title: "Pebble", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
