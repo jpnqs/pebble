@@ -109,6 +109,13 @@ Tables:
    - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
    - ✅ Buddy chat (`B`): ask about the plan in plain words; Claude looks things up through tools and suggests
      changes that the user applies (bring your own key)
-8. **Later:** read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
+8. **Pebble Mode** (`P`): a fullscreen playground with a big Pebble. ⏳
+   - Play ball (catch streaks), treats (drag to Pebble), dress up (hat, face, neck; worn across the app),
+     tricks taught by gestures (circle → spin, swipe up → jump, wiggle → wave, swipe down → bow; three levels each).
+   - Planning pays: a finished task +10 XP and 1 treat (focus task +15, finished project +50), counted once
+     (`pebble_rewards`) and only after the first visit. Play earns at most 50 XP a day; a treat gives +5 XP.
+   - Levels 1–20 unlock items; 15 achievements; a gentle daily streak (finish a task or play; one missed day a
+     week forgiven, no guilt). No sound; game elements stay inside Pebble Mode. Saved per account.
+9. **Later:** read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"
