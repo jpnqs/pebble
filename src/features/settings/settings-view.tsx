@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PebblePhoneSettings } from "@/features/buddy/pebble-settings";
 import type { AiSettingsView } from "@/server/ai/config";
 import { updateProfile, updateSettings, type SettingsPatch } from "./actions";
 import { AiSettings } from "./ai-settings";
@@ -272,6 +273,8 @@ export function SettingsView({
           </ToggleGroup>
         </Row>
       </Section>
+
+      <PebblePhoneSettings />
 
       <AiSettings initial={ai} />
 

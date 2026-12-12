@@ -9,8 +9,18 @@ import { useFocusMode } from "@/components/shell/focus-mode";
 import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
 import { BuddyHelp } from "./buddy-help";
-import { spotFromDrop, spotPosition, type Insets } from "./spot";
-import { getBuddySignals, setBuddySpot, subscribeBuddySignals, useBuddyHidden, useBuddySignals, useBuddySpot } from "./store";
+import { renewMotionPermission, useShake } from "./motion";
+import { spotFromDrop, spotPosition, type BuddySpot, type Insets } from "./spot";
+import {
+  BUDDY_SCALE,
+  getBuddySignals,
+  setBuddySpot,
+  subscribeBuddySignals,
+  useBuddyHidden,
+  useBuddySignals,
+  useBuddySize,
+  useBuddySpot,
+} from "./store";
 
 // three.js only loads once the buddy is about to show (and never on the server).
 const BuddyScene = dynamic(() => import("./buddy-scene"), { ssr: false, loading: () => null });
@@ -82,13 +92,16 @@ function useViewport() {
   return { width, height };
 }
 
-/** Size of a dragged buddy, and the bars it must stay clear of. */
-function dragLayout(viewportWidth: number, focus: boolean): { size: number; insets: Insets } {
+/** Size of a dragged buddy, and the bars it must stay clear of. `scale` is the phone size setting. */
+function dragLayout(viewportWidth: number, focus: boolean, scale = 1): { size: number; insets: Insets } {
   const desktop = viewportWidth >= 768;
   if (desktop) return { size: 128, insets: { top: 8, bottom: 8 } };
   // Phones: keep clear of the top bar and the tab bar (both hidden in focus mode).
-  return { size: 64, insets: focus ? { top: 8, bottom: 8 } : { top: 56, bottom: 76 } };
+  return { size: Math.round(64 * scale), insets: focus ? { top: 8, bottom: 8 } : { top: 56, bottom: 76 } };
 }
+
+/** Where a bigger Pebble sits on a phone until it's dragged: it no longer fits in the top bar. */
+const BIG_PHONE_SPOT: BuddySpot = { side: "right", at: 0.62 };
 
 const SAY_MS = 2600;
 const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)]!;
@@ -143,9 +156,12 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   // right, top or bottom), remembered per device. Once dragged, x/y alone position it (anchored
   // at 0,0), so a drop never changes the anchor and never jumps.
   const draggable = placement === "shell";
-  const spot = useBuddySpot();
+  const savedSpot = useBuddySpot();
   const viewport = useViewport();
-  const { size, insets } = dragLayout(viewport.width, focus);
+  const phoneSize = useBuddySize();
+  const big = draggable && viewport.width < 768 && phoneSize !== "normal";
+  const spot = savedSpot ?? (big ? BIG_PHONE_SPOT : null);
+  const { size, insets } = dragLayout(viewport.width, focus, BUDDY_SCALE[phoneSize]);
   const placed = draggable && spot ? spotPosition(spot, viewport, size, insets) : null;
   const wrapper = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
@@ -228,6 +244,14 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     });
   }, [say, t]);
 
+  // Shake the phone: Pebble gets dizzy (and says so now and then).
+  const [dizzy, setDizzy] = useState(0);
+  useShake(() => {
+    setDizzy((n) => n + 1);
+    navigator.vibrate?.([30, 40, 30]);
+    if (Math.random() < 0.6) say(pick([t("say.dizzy1"), t("say.dizzy2"), t("say.dizzy3")]));
+  });
+
   function petIt() {
     if (justDragged.current) {
       justDragged.current = false;
@@ -235,6 +259,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     }
     setPets((n) => n + 1);
     navigator.vibrate?.(12);
+    renewMotionPermission();
     // Touch screens have no right-click: a tap opens the help bubble (and closes it again).
     if (press.current.touch && draggable) {
       setHelpOpen(!press.current.helpWasOpen);
@@ -334,6 +359,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           dark={resolvedTheme === "dark"}
           reduced={reduced}
           hover={hover || dragging || helpOpen}
+          dizzy={dizzy}
         />
         {mood === "sleeping" && (
           <span aria-hidden className="pointer-events-none absolute top-1 right-1 text-xs font-semibold text-muted-foreground md:top-3 md:right-3 md:text-sm">

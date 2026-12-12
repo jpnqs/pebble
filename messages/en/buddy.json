@@ -29,6 +29,9 @@
     "big1": "You did it!",
     "big2": "Woohoo!",
     "big3": "So proud of you!",
+    "dizzy1": "Whoa…",
+    "dizzy2": "Everything's spinning!",
+    "dizzy3": "Stars! So many stars!",
     "pet1": "Hehe",
     "pet2": "That tickles!",
     "pet3": "♥"
@@ -55,6 +58,15 @@
     },
     "undo": "Undo",
     "hint": "Right-click me for help"
+  },
+  "settings": {
+    "title": "Pebble",
+    "description": "How Pebble looks and behaves on this phone.",
+    "size": "Size",
+    "sizes": { "normal": "Normal", "bigger": "Bigger", "biggest": "Biggest" },
+    "shake": "Shake",
+    "shakeHint": "Shake your phone to make Pebble dizzy",
+    "shakeDenied": "Motion access wasn't allowed, so Pebble can't feel the shake."
   },
   "install": {
     "title": "Install Pebble",

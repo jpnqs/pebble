@@ -157,6 +157,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
   Right-click opens a help bubble (`buddy-help.tsx`); what it suggests first is decided in `help.ts` (pure, tested).
+  Phones get their own Pebble card in Settings (`pebble-settings.tsx`, per device): size (`BUDDY_SCALE` in `store.ts`;
+  a bigger Pebble leaves the top bar for the right edge) and shake to make it dizzy (`motion.ts`; detection is pure in
+  `shake.ts`; iOS needs motion access asked from a tap, so it starts off there).
 - **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one streamed POST to `/api/buddy/chat`
   (`app/api/buddy/chat/route.ts` → `runBuddyTurn()` in `chat/turn.ts`, newline-delimited JSON events read by
   `chat/stream.ts`; aborting stops the request at Anthropic), where

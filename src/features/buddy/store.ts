@@ -140,3 +140,47 @@ export function useBuddySpot(): BuddySpot | null {
   );
   return useMemo(() => parseSpot(raw), [raw]);
 }
+
+// ── Size on phones (per device) ─────────────────────────────────────────────
+
+export const BUDDY_SIZES = ["normal", "bigger", "biggest"] as const;
+export type BuddySize = (typeof BUDDY_SIZES)[number];
+/** How much bigger than normal each size is. */
+export const BUDDY_SCALE: Record<BuddySize, number> = { normal: 1, bigger: 1.5, biggest: 2 };
+
+const SIZE_KEY = "pebble:buddy-size";
+const sizeListeners = new Set<() => void>();
+
+function readSize(): BuddySize {
+  try {
+    const v = localStorage.getItem(SIZE_KEY);
+    if (v && (BUDDY_SIZES as readonly string[]).includes(v)) return v as BuddySize;
+  } catch {}
+  return "normal";
+}
+
+export function setBuddySize(size: BuddySize) {
+  try {
+    if (size === "normal") localStorage.removeItem(SIZE_KEY);
+    else localStorage.setItem(SIZE_KEY, size);
+  } catch {
+    // Private mode: this page only.
+  }
+  for (const l of sizeListeners) l();
+}
+
+export function useBuddySize(): BuddySize {
+  return useSyncExternalStore(
+    (l) => {
+      sizeListeners.add(l);
+      const onStorage = (e: StorageEvent) => e.key === SIZE_KEY && l();
+      window.addEventListener("storage", onStorage);
+      return () => {
+        sizeListeners.delete(l);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    readSize,
+    () => "normal" as BuddySize,
+  );
+}

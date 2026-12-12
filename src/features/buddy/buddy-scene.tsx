@@ -20,6 +20,8 @@ export type BuddySceneProps = {
   reduced: boolean;
   /** Pointer is over the buddy: it leans in and waves. */
   hover: boolean;
+  /** Bumped when the phone is shaken: it gets dizzy, with stars circling its head. */
+  dizzy?: number;
 };
 
 type Pose = {
@@ -89,10 +91,28 @@ const MOUTH = { y: -0.17 };
 const pupilZ = (x: number, y: number) =>
   EYE.r * EYE.depth * Math.sqrt(Math.max(0, 1 - (x / EYE.r) ** 2 - (y / (EYE.r * 1.12)) ** 2));
 const SPARKS = 10;
+/** Dizzy: how long it lasts (s), how many stars circle the head, and the orbit. */
+const DIZZY = { secs: 2.6, stars: 5, rx: 0.9, rz: 0.55, y: 1.12 };
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySceneProps) {
+/** A soft five-pointed star, flat (it always faces the camera closely enough). */
+function useStarGeometry() {
+  return useMemo(() => {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.13 : 0.06;
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape);
+  }, []);
+}
+
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0 }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
+  const starGeometry = useStarGeometry();
 
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -107,6 +127,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   const armR = useRef<THREE.Group>(null);
   const dots = useRef<THREE.Mesh[]>([]);
   const sparks = useRef<THREE.Mesh[]>([]);
+  const stars = useRef<THREE.Mesh[]>([]);
   const shadow = useRef<THREE.Mesh>(null);
 
   const pose = useRef<Pose>({ ...POSES[mood] });
@@ -114,6 +135,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   const blink = useRef({ next: 2.5, until: 0 });
   const cheer = useRef({ at: -10, big: false });
   const pet = useRef(-10);
+  const dizzyAt = useRef(-10);
   const clock = useRef(0);
   const hoverMix = useRef(0);
   const bobPhase = useRef(0);
@@ -148,6 +170,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
   }, [pets]);
 
   useEffect(() => {
+    if (dizzy === 0) return;
+    dizzyAt.current = clock.current;
+    invalidate();
+  }, [dizzy]);
+
+  useEffect(() => {
     if (lastMood.current === mood) return;
     if (lastMood.current === "sleeping") wake.current = clock.current;
     else pop.current = clock.current;
@@ -177,6 +205,10 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     const waking = !reduced && sinceWake < 1.3;
     const wakePhase = Math.min(1, sinceWake / 1.3);
     const sincePop = t - pop.current;
+    const sinceDizzy = t - dizzyAt.current;
+    const dizzying = !reduced && sinceDizzy < DIZZY.secs;
+    // 0 → 1 → 0: eases in fast, wears off slowly.
+    const daze = dizzying ? Math.min(1, sinceDizzy / 0.25) * Math.min(1, (DIZZY.secs - sinceDizzy) / 0.9) : 0;
 
     // Body: bob, breathe, squash on hops and pets. The phase accumulates, so changing speed (hover,
     // mood) never makes the bob jump.
@@ -213,10 +245,16 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
       sy -= squish * 0.22;
       sx += squish * 0.16;
     }
+    if (dizzying) {
+      // Wobbly: a slow sway in a circle, slightly squashed.
+      sx += Math.sin(t * 7) * 0.03 * daze;
+      sy -= Math.sin(t * 7) * 0.03 * daze;
+    }
     if (body.current) {
       body.current.position.y = y;
       body.current.scale.set(sx, sy, sx);
-      body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5;
+      body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5 + Math.sin(t * 4.2) * 0.22 * daze;
+      body.current.rotation.x = Math.cos(t * 4.2) * 0.1 * daze;
     }
     if (shadow.current) {
       // The shadow stays on the ground and shrinks while the buddy is in the air.
@@ -236,7 +274,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
       blink.current.next = t + 2.5 + Math.random() * 3;
     }
     const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
-    const happy = petting || cheering;
+    const happy = (petting || cheering) && !dizzying;
     const open = waking ? Math.min(p.eyeOpen, 0.1 + wakePhase * 1.2) : blinking ? 0.08 : p.eyeOpen;
     // Lids slide down over round eyes (squashing the eye would flatten the pupils).
     const lidAngle = -Math.PI / 2 + (1 - THREE.MathUtils.clamp(open, 0, 1)) * Math.PI * 0.98;
@@ -263,12 +301,20 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
     const s = len > 1 ? 1 / len : 1;
     const lx = lookX * s * PUPIL.reach;
     const ly = lookY * s * PUPIL.reach;
-    for (const pupil of pupils.current) if (pupil) pupil.position.set(lx, ly, pupilZ(lx, ly) - 0.012);
+    pupils.current.forEach((pupil, i) => {
+      if (!pupil) return;
+      if (!dizzying) return pupil.position.set(lx, ly, pupilZ(lx, ly) - 0.012);
+      // Eyes roll round and round, in opposite directions.
+      const a = t * 9 * (i === 0 ? 1 : -1);
+      const dx = lerp(lx, Math.cos(a) * PUPIL.reach, daze);
+      const dy = lerp(ly, Math.sin(a) * PUPIL.reach, daze);
+      pupil.position.set(dx, dy, pupilZ(dx, dy) - 0.012);
+    });
 
     // Mouth: a smile, or an "o" that opens and closes while talking.
     const talking = p.mouthOpen > 0.6 ? 0.45 + Math.abs(Math.sin(t * 13)) * 0.55 : 1;
     const yawn = waking && wakePhase < 0.7 ? Math.sin((wakePhase / 0.7) * Math.PI) : 0;
-    const o = happy ? 0 : Math.max(p.mouthOpen * talking, yawn);
+    const o = happy ? 0 : dizzying ? Math.max(0.35 * daze, p.mouthOpen * talking) : Math.max(p.mouthOpen * talking, yawn);
     if (mouthOpen.current) {
       mouthOpen.current.visible = o > 0.08;
       mouthOpen.current.scale.set(0.8 + o * 0.3, Math.max(0.2, o), 1);
@@ -305,6 +351,18 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
       dot.scale.setScalar(s * (0.6 + i * 0.25));
       dot.position.y = 0.95 + i * 0.24 + Math.sin(t * 2 + i) * 0.03;
       dot.visible = s > 0.02;
+    });
+
+    // Stars circle the head while dizzy.
+    stars.current.forEach((star, i) => {
+      if (!star) return;
+      star.visible = dizzying && daze > 0.02;
+      if (!star.visible) return;
+      const a = t * 3.2 + (i / DIZZY.stars) * Math.PI * 2;
+      star.position.set(Math.cos(a) * DIZZY.rx, DIZZY.y + Math.sin(t * 4.2) * 0.06 + Math.sin(a) * 0.08, Math.sin(a) * DIZZY.rz);
+      star.rotation.z = t * 5 + i;
+      // Smaller behind the head, for a bit of depth.
+      star.scale.setScalar(daze * (0.85 + Math.sin(a) * 0.2));
     });
 
     // Sparkles burst out on celebrations and pets.
@@ -515,6 +573,20 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover }: BuddySce
         >
           <sphereGeometry args={[0.09, 14, 10]} />
           <meshBasicMaterial color={dark ? "#e8f2ea" : "#ffffff"} />
+        </mesh>
+      ))}
+
+      {/* Dizzy stars */}
+      {Array.from({ length: DIZZY.stars }, (_, i) => (
+        <mesh
+          key={i}
+          geometry={starGeometry}
+          ref={(m) => {
+            if (m) stars.current[i] = m;
+          }}
+          visible={false}
+        >
+          <meshBasicMaterial color={i % 2 ? colors.sparkle : "#f4c542"} side={THREE.DoubleSide} />
         </mesh>
       ))}
 
