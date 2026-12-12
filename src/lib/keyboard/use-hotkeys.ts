@@ -44,6 +44,8 @@ function matchesStep(step: string, e: KeyboardEvent) {
   if (e.metaKey !== wantMeta || e.ctrlKey !== wantCtrl || e.altKey !== mods.has("alt")) return false;
   // Shift is implied by punctuation like "?", so only enforce it when explicitly requested.
   if (mods.has("shift") && !e.shiftKey) return false;
+  // …but a plain letter key doesn't fire with Shift held ("p" and "shift+p" are different shortcuts).
+  if (!mods.has("shift") && e.shiftKey && /^[a-z]$/.test(key)) return false;
   return e.key.toLowerCase() === key;
 }
 
