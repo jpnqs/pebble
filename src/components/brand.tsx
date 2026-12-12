@@ -4,17 +4,18 @@ import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { CHECK_PATH, PEBBLE_PATH } from "./brand-paths";
 
-const NAME = "Taskify";
+const NAME = "Pebble";
 const spring = { type: "spring", stiffness: 420, damping: 18 } as const;
 
-/** Taskify mark: a soft rounded square with a check. */
+/** Pebble mark: a smooth stone with a check. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn("size-7", className)}>
-      <rect width="32" height="32" rx="9" className="fill-primary" />
+      <path d={PEBBLE_PATH} className="fill-primary" />
       <path
-        d="M10 16.5l4 4 8-9"
+        d={CHECK_PATH}
         fill="none"
         strokeWidth="2.6"
         strokeLinecap="round"
@@ -26,8 +27,8 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 /**
- * The logo with a little "got it done" moment: the box pops in, the check draws
- * itself and the name slides in. It plays on page load and again on every click.
+ * The logo with a little "got it done" moment: the pebble drops in and settles with a soft squash,
+ * the check draws itself and the name slides in. It plays on page load and again on every click.
  */
 export function Brand({ className }: { className?: string }) {
   const [run, setRun] = useState(0);
@@ -45,18 +46,17 @@ export function Brand({ className }: { className?: string }) {
       )}
     >
       <svg key={`mark-${run}`} viewBox="0 0 32 32" aria-hidden className="size-7 overflow-visible">
-        <motion.rect
-          width="32"
-          height="32"
-          rx="9"
+        <motion.path
+          d={PEBBLE_PATH}
           className="fill-primary"
-          style={{ transformOrigin: "16px 16px", transformBox: "view-box" }}
-          initial={animate ? { scale: 0.55, rotate: -14 } : false}
-          animate={{ scale: [null, 1.08, 1], rotate: 0 }}
-          transition={{ scale: { duration: 0.45, times: [0, 0.6, 1] }, rotate: spring }}
+          // Squash from the bottom, where it lands.
+          style={{ transformOrigin: "16px 27px", transformBox: "view-box" }}
+          initial={animate ? { y: -12, scaleX: 0.92, scaleY: 1.08, opacity: 0 } : false}
+          animate={{ y: [null, 0, 0, 0], scaleX: [null, 1.12, 0.97, 1], scaleY: [null, 0.86, 1.03, 1], opacity: 1 }}
+          transition={{ duration: 0.55, times: [0, 0.42, 0.72, 1], ease: "easeOut", opacity: { duration: 0.12 } }}
         />
         <motion.path
-          d="M10 16.5l4 4 8-9"
+          d={CHECK_PATH}
           fill="none"
           strokeWidth="2.6"
           strokeLinecap="round"
@@ -64,7 +64,7 @@ export function Brand({ className }: { className?: string }) {
           className="stroke-primary-foreground"
           initial={animate ? { pathLength: 0, opacity: 0 } : false}
           animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ pathLength: { delay: 0.18, duration: 0.38, ease: [0.65, 0, 0.35, 1] }, opacity: { delay: 0.18, duration: 0.05 } }}
+          transition={{ pathLength: { delay: 0.3, duration: 0.38, ease: [0.65, 0, 0.35, 1] }, opacity: { delay: 0.3, duration: 0.05 } }}
         />
       </svg>
       <span key={`name-${run}`} aria-hidden className="inline-flex overflow-hidden">
