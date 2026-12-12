@@ -24,6 +24,8 @@ export type BuddySceneProps = {
   hover: boolean;
   /** Bumped when the phone is shaken: it gets dizzy, with stars circling its head. */
   dizzy?: number;
+  /** A trick to perform, bumped with `n`; higher levels are showier. */
+  trick?: { id: "spin" | "jump" | "wave" | "bow"; n: number; level: number };
   /** What Pebble wears (hat, face, neck). */
   outfit?: Outfit;
   /** Bumped when Pebble eats a treat: it chomps, with hearts. */
@@ -117,7 +119,7 @@ function useStarGeometry() {
   }, []);
 }
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef, outfit }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef, outfit, trick }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
   const starGeometry = useStarGeometry();
@@ -145,6 +147,8 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
   const pet = useRef(-10);
   const dizzyAt = useRef(-10);
   const chompAt = useRef(-10);
+  const trickAt = useRef<{ id: string | null; at: number; level: number }>({ id: null, at: -10, level: 1 });
+  const yaw = useRef(0);
   const clock = useRef(0);
   const hoverMix = useRef(0);
   const bobPhase = useRef(0);
@@ -177,6 +181,13 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     pet.current = clock.current;
     invalidate();
   }, [pets]);
+
+  const trickN = trick?.n ?? 0;
+  useEffect(() => {
+    if (!trick || trickN === 0) return;
+    trickAt.current = { id: trick.id, at: clock.current, level: trick.level };
+    invalidate();
+  }, [trickN]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (chomps === 0) return;
@@ -225,6 +236,13 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     const waking = !reduced && sinceWake < 1.3;
     const wakePhase = Math.min(1, sinceWake / 1.3);
     const sincePop = t - pop.current;
+    // Tricks: how far along (0…1) and how showy (level 1–3).
+    const tr = trickAt.current;
+    const trickDur = tr.id === "spin" ? 0.7 + tr.level * 0.25 : tr.id === "jump" ? 0.85 + tr.level * 0.15 : 1.3;
+    const sinceTrick = t - tr.at;
+    const tricking = !reduced && tr.id !== null && sinceTrick < trickDur;
+    const tp = tricking ? sinceTrick / trickDur : 0;
+    const ease = tp < 0.5 ? 2 * tp * tp : 1 - (-2 * tp + 2) ** 2 / 2;
     const sinceChomp = t - chompAt.current;
     const chewing = !reduced && sinceChomp < 1.1;
     const sinceDizzy = t - dizzyAt.current;
@@ -272,11 +290,21 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
       sx += Math.sin(t * 7) * 0.03 * daze;
       sy -= Math.sin(t * 7) * 0.03 * daze;
     }
+    let pitch = 0;
+    if (tricking && tr.id === "jump") {
+      const hop = Math.sin(tp * Math.PI);
+      y += hop * (0.5 + tr.level * 0.3);
+      sy += (tp < 0.15 || tp > 0.85 ? -0.12 : 0.06) * (1 - hop);
+      // Level 3: a backflip at the top.
+      if (tr.level >= 3) pitch = -ease * Math.PI * 2;
+    }
+    if (tricking && tr.id === "bow") pitch = Math.sin(tp * Math.PI) * (0.35 + tr.level * 0.12);
     if (body.current) {
       body.current.position.y = y;
       body.current.scale.set(sx, sy, sx);
-      body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5 + Math.sin(t * 4.2) * 0.22 * daze;
-      body.current.rotation.x = Math.cos(t * 4.2) * 0.1 * daze;
+      body.current.rotation.z = Math.sin(t * 0.7) * p.tilt * 0.6 + p.tilt * 0.5 + Math.sin(t * 4.2) * 0.22 * daze +
+        (tricking && tr.id === "wave" ? Math.sin(t * 6) * 0.08 * (tr.level - 1) : 0);
+      body.current.rotation.x = Math.cos(t * 4.2) * 0.1 * daze + pitch;
     }
     if (shadow.current) {
       // The shadow stays on the ground and shrinks while the buddy is in the air.
@@ -286,7 +314,9 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     }
     if (root.current) {
       // Turn a little toward the cursor.
-      root.current.rotation.y = lerp(root.current.rotation.y, pointer.current.x * 0.22, reduced ? 1 : 0.06);
+      yaw.current = lerp(yaw.current, pointer.current.x * 0.22, reduced ? 1 : 0.06);
+      const spin = tricking && tr.id === "spin" ? ease * Math.PI * 2 * tr.level : 0;
+      root.current.rotation.y = yaw.current + spin;
       root.current.rotation.x = lerp(root.current.rotation.x, -pointer.current.y * 0.07, reduced ? 1 : 0.06);
     }
 
@@ -296,7 +326,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
       blink.current.next = t + 2.5 + Math.random() * 3;
     }
     const blinking = !reduced && t < blink.current.until && p.eyeOpen > 0.3;
-    const happy = (petting || cheering || chewing) && !dizzying;
+    const happy = (petting || cheering || chewing || (tricking && tr.level >= 2)) && !dizzying;
     const open = waking ? Math.min(p.eyeOpen, 0.1 + wakePhase * 1.2) : blinking ? 0.08 : p.eyeOpen;
     // Lids slide down over round eyes (squashing the eye would flatten the pupils).
     const lidAngle = -Math.PI / 2 + (1 - THREE.MathUtils.clamp(open, 0, 1)) * Math.PI * 0.98;
@@ -353,8 +383,10 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     const wave = mood === "talking" ? Math.sin(t * 6) * 0.45 : 0;
     const up = cheering || petting ? ARM_UP : waking ? ARM_UP * Math.sin(wakePhase * Math.PI) : 0;
     const hi = hover && !cheering && !petting && !waking ? ARM_WAVE + Math.sin(t * 9) * 0.22 : 0;
-    const angleL = up || p.armL + typing + wave;
-    const angleR = up || hi || p.armR - typing;
+    const waving = tricking && tr.id === "wave" ? ARM_UP * 0.9 + Math.sin(t * 11) * 0.3 : 0;
+    const bowArm = tricking && tr.id === "bow" && tr.level >= 2 ? Math.sin(tp * Math.PI) * 0.9 : 0;
+    const angleL = waving || up || bowArm || p.armL + typing + wave;
+    const angleR = waving || up || hi || p.armR - typing;
     // Raised arms also slide out from the shoulder, so they clear the (rounder, higher) body edge.
     const out = (angle: number) => ARM_X + ARM_SLIDE * THREE.MathUtils.clamp((angle - 0.6) / (ARM_UP - 0.6), 0, 1);
     if (armL.current) {
@@ -388,7 +420,15 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     });
 
     // Sparkles burst out on celebrations and pets.
-    const burst = cheering ? sinceCheer : petting ? sincePet : chewing ? sinceChomp * 0.9 : -1;
+    const burst = cheering
+      ? sinceCheer
+      : petting
+        ? sincePet
+        : chewing
+          ? sinceChomp * 0.9
+          : tricking && tr.level >= 3 && tp > 0.6
+            ? (tp - 0.6) * trickDur
+            : -1;
     sparks.current.forEach((spark, i) => {
       if (!spark) return;
       if (burst < 0) {

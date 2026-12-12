@@ -5,7 +5,7 @@
  * loop on refs (no React state per frame); the pure rules live in `lib/` and every change is saved
  * through `actions.ts`, which also pays out finished tasks.
  */
-import { Cookie, Flame, Shirt, X } from "lucide-react";
+import { Cookie, Flame, Shirt, Sparkles, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -13,12 +13,15 @@ import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { feedTreat, getPebble, recordCatches, wearItem, type PebbleActionResult } from "./actions";
+import { feedTreat, getPebble, practiceTrick, recordCatches, wearItem, type PebbleActionResult } from "./actions";
+import { recognize, type Point } from "./lib/gestures";
+import { TRICKS, trickFor, trickLevel, type TrickId } from "./lib/tricks";
 import type { ItemId, Slot } from "./lib/items";
 import { isResting, landingX, lobTo, MIN_THROW, stepBall, throwVelocity, type Ball } from "./lib/ball";
 import type { PebbleEvents, PebbleView } from "./lib/progress";
 import { BACKDROPS, BallLook, TreatLook } from "./looks";
 import { pebbleMode, setOutfit } from "./store";
+import { TricksPanel } from "./tricks-panel";
 import { Wardrobe } from "./wardrobe";
 
 const BuddyScene = dynamic(() => import("@/features/buddy/buddy-scene"), { ssr: false, loading: () => null });
@@ -61,7 +64,11 @@ export default function PebbleMode() {
   const [pets, setPets] = useState(0);
   const [dizzy, setDizzy] = useState(0);
   const [chomps, setChomps] = useState(0);
-  const [panel, setPanel] = useState<"wardrobe" | null>(null);
+  const [panel, setPanel] = useState<"wardrobe" | "tricks" | null>(null);
+  const [trick, setTrick] = useState<{ id: TrickId; n: number; level: number } | undefined>(undefined);
+  const trickBusyUntil = useRef(0);
+  const stroke = useRef<Point[] | null>(null);
+  const trailEl = useRef<SVGPolylineElement>(null);
   const [played, setPlayed] = useState(false);
 
   const stage = useRef<HTMLDivElement>(null);
@@ -263,10 +270,53 @@ export default function PebbleMode() {
     }
     const onPebble = Math.abs(p.x - g.px) < S * 0.38 && p.y > floor - S * 0.9 && p.y < floor;
     press.current = { ...p, on: onPebble ? "pebble" : "stage" };
+    // Anywhere else (or a drag that starts on Pebble): draw a gesture for a trick.
+    stroke.current = [p];
+    drawTrail();
+  }
+
+  function drawTrail() {
+    const el = trailEl.current;
+    if (!el) return;
+    el.setAttribute("points", (stroke.current ?? []).map((q) => `${q.x},${q.y}`).join(" "));
+    el.style.opacity = stroke.current ? "1" : "0";
+  }
+
+  const perform = useCallback(
+    (id: TrickId) => {
+      const now = performance.now();
+      if (now < trickBusyUntil.current) return;
+      trickBusyUntil.current = now + 900;
+      const reps = (progress?.tricks[id] ?? 0) + 1;
+      setTrick((prev) => ({ id, n: (prev?.n ?? 0) + 1, level: trickLevel(reps) }));
+      setProgress((p) => (p ? { ...p, tricks: { ...p.tricks, [id]: reps } } : p));
+      void practiceTrick(id).then(apply);
+    },
+    [apply, progress?.tricks],
+  );
+
+  function endStroke() {
+    const points = stroke.current;
+    stroke.current = null;
+    drawTrail();
+    if (!points || !progress) return;
+    const gesture = recognize(points);
+    if (!gesture) return;
+    const id = trickFor(gesture, progress.level);
+    if (id) perform(id);
+    else {
+      const locked = TRICKS.find((tr) => tr.gesture === gesture);
+      if (locked) toast(t("tricks.locked", { name: t(`tricks.names.${locked.id}`), level: locked.level }));
+    }
   }
 
   function onPointerMove(e: React.PointerEvent) {
     const g = game.current;
+    if (stroke.current) {
+      stroke.current.push(local(e));
+      drawTrail();
+      return;
+    }
     if (g.mode !== "held") return;
     const p = local(e);
     const { w, h } = size.current;
@@ -289,9 +339,13 @@ export default function PebbleMode() {
     const start = press.current;
     press.current = null;
     if (start?.on === "pebble" && Math.hypot(p.x - start.x, p.y - start.y) < 12) {
+      stroke.current = null;
+      drawTrail();
       setPets((n) => n + 1);
       navigator.vibrate?.(12);
+      return;
     }
+    endStroke();
   }
 
   /** Pebble's mouth, in client px. */
@@ -386,6 +440,9 @@ export default function PebbleMode() {
       } else if (e.key.toLowerCase() === "w" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         setPanel((p) => (p === "wardrobe" ? null : "wardrobe"));
+      } else if (e.key.toLowerCase() === "k" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setPanel((p) => (p === "tricks" ? null : "tricks"));
       } else if (e.key.toLowerCase() === "t" && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         if (treatsRef.current > 0) {
@@ -470,8 +527,20 @@ export default function PebbleMode() {
             chomps={chomps}
             lookRef={look}
             outfit={progress?.outfit}
+            trick={trick}
           />
         </div>
+        <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden>
+          <polyline
+            ref={trailEl}
+            fill="none"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="stroke-primary/60 transition-opacity duration-300"
+            style={{ opacity: 0 }}
+          />
+        </svg>
         <div ref={shadowEl} className="pointer-events-none absolute top-0 left-0 h-3 rounded-[50%] bg-black" style={{ width: BALL_R * 2 }} />
         <div ref={ballEl} className="absolute top-0 left-0 cursor-grab active:cursor-grabbing" style={{ width: BALL_R * 2, height: BALL_R * 2 }}>
           <BallLook kind={progress?.outfit.ball} />
@@ -507,9 +576,20 @@ export default function PebbleMode() {
           <Shirt className="size-5" />
           <span className="hidden sm:inline">{t("wardrobe.title")}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setPanel((p) => (p === "tricks" ? null : "tricks"))}
+          aria-label={t("tricks.title")}
+          aria-expanded={panel === "tricks"}
+          className={cn(toolClass, panel === "tricks" && "bg-primary text-primary-foreground hover:bg-primary")}
+        >
+          <Sparkles className="size-5" />
+          <span className="hidden sm:inline">{t("tricks.title")}</span>
+        </button>
       </div>
 
       {panel === "wardrobe" && progress && <Wardrobe progress={progress} onWear={wear} onClose={() => setPanel(null)} />}
+      {panel === "tricks" && progress && <TricksPanel progress={progress} onDo={perform} onClose={() => setPanel(null)} />}
 
       <div ref={treatEl} className="pointer-events-none fixed top-0 left-0 z-10 size-9 opacity-0" aria-hidden>
         <TreatLook />

@@ -9,7 +9,7 @@
   "rally": "{count} in a row",
   "best": "Best {count}",
   "hintBall": "Flick the ball to Pebble",
-  "hintKeys": "Space throws · T treat · W wardrobe · Esc leaves",
+  "hintKeys": "Space throws · T treat · W wardrobe · K tricks · Esc leaves",
   "pet": "Pet Pebble",
   "ball": "Ball",
   "error": "Pebble couldn't save that. Try again in a moment.",
@@ -55,5 +55,29 @@
       "crown": "Crown",
       "starBall": "Star ball"
     }
+  },
+  "tricks": {
+    "title": "Tricks",
+    "close": "Close tricks",
+    "hint": "Draw on the screen to ask Pebble for a trick. Practice makes it showier.",
+    "names": {
+      "spin": "Spin",
+      "jump": "Jump",
+      "wave": "Wave",
+      "bow": "Bow"
+    },
+    "gestures": {
+      "circle": "Draw a circle",
+      "up": "Swipe up",
+      "wiggle": "Wiggle side to side",
+      "down": "Swipe down"
+    },
+    "stars": "{level, plural, =0 {Not learned yet} other {Level # of 3}}",
+    "next": "{done} / {need} to level {level}",
+    "mastered": "Mastered",
+    "unlock": "Learns it at level {level}",
+    "locked": "Pebble learns {name} at level {level}.",
+    "do": "Do it",
+    "new": "Not learned yet: try it!"
   }
 }

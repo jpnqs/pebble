@@ -57,7 +57,7 @@ export function Wardrobe({
     <div
       role="dialog"
       aria-label={t("title")}
-      className="absolute inset-x-2 bottom-2 z-20 mx-auto max-w-xl rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur md:bottom-4 md:p-4 animate-in slide-in-from-bottom-4 fade-in duration-200"
+      className="absolute inset-x-2 bottom-2 z-20 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur animate-in slide-in-from-bottom-4 fade-in duration-200 md:top-20 md:right-4 md:bottom-auto md:left-auto md:mx-0 md:max-h-[calc(100dvh-7rem)] md:w-96 md:p-4 md:slide-in-from-right-4"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="mb-3 flex items-center gap-2">
