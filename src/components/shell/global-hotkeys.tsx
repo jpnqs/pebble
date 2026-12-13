@@ -32,6 +32,7 @@ export function GlobalHotkeys() {
     },
     { keys: SHORTCUTS.buddyChat, handler: buddyChat.toggle },
     { keys: SHORTCUTS.pebbleMode, handler: pebbleMode.open },
+    { keys: SHORTCUTS.breathe, handler: () => router.push("/routines/run/breathe") },
     // Only bound while focus mode is on, so Esc stays untouched everywhere else.
     ...(focusMode
       ? [

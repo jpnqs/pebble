@@ -13,6 +13,7 @@ export const SHORTCUTS = {
   voiceAdd: "v",
   buddyChat: "b",
   pebbleMode: "shift+p",
+  breathe: "shift+b",
 } as const;
 
 export const goToShortcut = (goKey: string) => `g ${goKey}`;

@@ -18,6 +18,7 @@ import {
 import { useBuddyCommands } from "@/features/buddy/commands";
 import { usePebbleCommands } from "@/features/pebble/commands";
 import { useMeetingsCommands } from "@/features/meetings/commands";
+import { useMindfulCommands } from "@/features/mindful/commands";
 import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
 import { useQuickAddCommands } from "@/features/quick-add/commands";
@@ -155,6 +156,7 @@ export function CommandPalette() {
     ...usePeopleCommands(),
     ...useMeetingsCommands(),
     ...useRoutinesCommands(),
+    ...useMindfulCommands(),
     ...useSettingsCommands(),
     ...useBuddyCommands(),
     ...usePebbleCommands(),
