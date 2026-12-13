@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { normalizeMindful } from "@/features/mindful/lib/schedule";
 import { SettingsView } from "@/features/settings/settings-view";
 import { getAiSettingsView } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
@@ -36,6 +37,7 @@ async function SettingsLoader() {
         eveningRoutineTime: settings.eveningRoutineTime,
         weeklyReviewDay: settings.weeklyReviewDay,
       }}
+      mindful={normalizeMindful(settings.mindful)}
       ai={ai}
     />
   );

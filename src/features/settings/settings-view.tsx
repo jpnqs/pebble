@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PebblePhoneSettings } from "@/features/buddy/pebble-settings";
+import { MindfulSettingsCard } from "@/features/mindful/mindful-settings";
+import type { MindfulSettings } from "@/features/mindful/lib/schedule";
 import type { AiSettingsView } from "@/server/ai/config";
 import { updateProfile, updateSettings, type SettingsPatch } from "./actions";
 import { AiSettings } from "./ai-settings";
@@ -39,10 +41,12 @@ const noopSubscribe = () => () => {};
 export function SettingsView({
   user,
   settings: initial,
+  mindful,
   ai,
 }: {
   user: { name: string; email: string };
   settings: SettingsValues;
+  mindful: MindfulSettings;
   ai: AiSettingsView;
 }) {
   const t = useTranslations("settings");
@@ -250,6 +254,8 @@ export function SettingsView({
           />
         </Row>
       </Section>
+
+      <MindfulSettingsCard initial={mindful} weekStartsOn={settings.weekStartsOn} />
 
       <Section id="appearance" title={t("appearance.title")} description={t("appearance.description")}>
         <Row label={t("appearance.theme")}>
