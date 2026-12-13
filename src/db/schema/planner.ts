@@ -46,6 +46,8 @@ export const userSettings = pgTable("user_settings", {
   eveningRoutineTime: time().notNull().default("17:30"),
   /** 0 = Sunday … 6 = Saturday. */
   weeklyReviewDay: smallint().notNull().default(5),
+  /** Mindful moment reminders; read through `normalizeMindful()` (features/mindful/lib/schedule.ts). */
+  mindful: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   ...timestamps,
 });
 
@@ -280,7 +282,7 @@ export const routineRuns = pgTable(
   {
     id: id(),
     userId: ownerId(),
-    /** "morning" | "evening" | "weekly" | "reset" | "inbox" | a custom routine id */
+    /** "morning" | "evening" | "weekly" | "reset" | "inbox" | "breathe" | a custom routine id; "stand" / "walk" are logged mindful moments (always completed) */
     routineKey: text().notNull(),
     date: date().notNull(),
     currentStep: integer().notNull().default(0),
