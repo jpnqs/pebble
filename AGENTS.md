@@ -175,6 +175,7 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   (`server/pebble/progress.ts`) pays out finished tasks once (`pebble_rewards`) and applies every change in one locked
   transaction; `pebble/actions.ts` exposes them. Game elements (XP, levels, streak) stay inside Pebble Mode; only the
   outfit shows elsewhere (`useOutfit()`). Ball play runs in a rAF loop on refs, not React state.
+  While open it swallows all keys (capture phase): Space throws, `T` treat, `W` wardrobe, `K` tricks, `A` achievements, Esc.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

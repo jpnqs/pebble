@@ -109,7 +109,7 @@ Tables:
    - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
    - ✅ Buddy chat (`B`): ask about the plan in plain words; Claude looks things up through tools and suggests
      changes that the user applies (bring your own key)
-8. **Pebble Mode** (`P`): a fullscreen playground with a big Pebble. ⏳
+8. **Pebble Mode** (`Shift+P`): a fullscreen playground with a big Pebble. ✅
    - Play ball (catch streaks), treats (drag to Pebble), dress up (hat, face, neck; worn across the app),
      tricks taught by gestures (circle → spin, swipe up → jump, wiggle → wave, swipe down → bow; three levels each).
    - Planning pays: a finished task +10 XP and 1 treat (focus task +15, finished project +50), counted once
