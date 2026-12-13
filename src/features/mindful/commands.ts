@@ -1,0 +1,84 @@
+"use client";
+
+import { ArrowUpFromLine, BellOff, BellRing, Footprints, Settings2, Wind } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import type { PaletteCommand } from "@/components/shell/commands";
+import { SHORTCUTS } from "@/components/shell/shortcuts";
+import { anyReminderOn } from "./lib/schedule";
+import { logMomentWithToast } from "./log";
+import { isPausedToday, mindful, useMindfulConfig } from "./store";
+
+/** Palette commands contributed by mindful moments. */
+export function useMindfulCommands(): PaletteCommand[] {
+  const t = useTranslations("mindful");
+  const router = useRouter();
+  const config = useMindfulConfig();
+  const remindersOn = config ? anyReminderOn(config.settings) : false;
+  const paused = remindersOn && typeof window !== "undefined" && isPausedToday();
+  const messages = { ok: t("logged"), error: t("nudge.error") };
+
+  return [
+    {
+      id: "mindful-breathe",
+      group: "routines",
+      label: t("commands.breathe"),
+      icon: Wind,
+      keywords: ["breath", "calm", "pause", "mindful", "meditate", "routine"],
+      shortcut: SHORTCUTS.breathe,
+      run: () => router.push("/routines/run/breathe"),
+    },
+    {
+      id: "mindful-stood",
+      group: "actions",
+      label: t("commands.stood"),
+      icon: ArrowUpFromLine,
+      keywords: ["stand", "stretch", "break", "mindful"],
+      run: () => logMomentWithToast("stand", messages),
+    },
+    {
+      id: "mindful-walked",
+      group: "actions",
+      label: t("commands.walked"),
+      icon: Footprints,
+      keywords: ["walk", "break", "outside", "mindful"],
+      run: () => logMomentWithToast("walk", messages),
+    },
+    ...(remindersOn
+      ? [
+          paused
+            ? {
+                id: "mindful-resume",
+                group: "preferences" as const,
+                label: t("commands.resume"),
+                icon: BellRing,
+                keywords: ["reminders", "mindful", "nudges"],
+                run: () => {
+                  mindful.resume();
+                  toast(t("resumed"));
+                },
+              }
+            : {
+                id: "mindful-pause",
+                group: "preferences" as const,
+                label: t("commands.pause"),
+                icon: BellOff,
+                keywords: ["reminders", "mindful", "nudges", "quiet", "mute"],
+                run: () => {
+                  mindful.pauseToday();
+                  toast(t("paused"));
+                },
+              },
+        ]
+      : []),
+    {
+      id: "mindful-settings",
+      group: "preferences",
+      label: t("commands.settings"),
+      icon: Settings2,
+      keywords: ["reminders", "breathe", "stand", "walk", "notifications", "mindful"],
+      run: () => router.push("/settings#mindful"),
+    },
+  ];
+}
