@@ -1,10 +1,10 @@
 "use client";
 
 import { CalendarRange, Sunrise } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { BreathCircle } from "@/features/mindful/breath-circle";
 import { setFocus } from "@/server/tasks/actions";
 import { isLeftover, isOnDay } from "../../lib/pool";
 import { RESET_KEEP_MAX } from "../../lib/steps";
@@ -12,41 +12,14 @@ import { useRunner, useStepKeys, useStepValue } from "../context";
 import { digitIndex, OptionButton, PickRow, StepHeading } from "../ui";
 import { EmptyNote, TaskLines } from "./common";
 
-const BREATH_MS = 4000;
+/** Even 4-second breaths: no counting needed when it all feels like a lot. */
+const RESET_BREATH = [4, 0, 4, 0] as const;
 
 export function BreatheStep() {
   const t = useTranslations("routines.steps.breathe");
-  const reduceMotion = useReducedMotion();
-  const [inhale, setInhale] = useState(true);
-  useEffect(() => {
-    const timer = setInterval(() => setInhale((v) => !v), BREATH_MS);
-    return () => clearInterval(timer);
-  }, []);
   return (
     <div className="flex flex-col items-center gap-10 pt-4">
-      <div className="relative grid size-44 place-items-center">
-        <motion.span
-          className="absolute inset-0 rounded-full bg-accent"
-          animate={reduceMotion ? { opacity: inhale ? 1 : 0.6 } : { scale: inhale ? 1 : 0.62 }}
-          initial={{ scale: 0.62 }}
-          transition={{ duration: BREATH_MS / 1000, ease: "easeInOut" }}
-        />
-        <motion.span
-          className="absolute inset-8 rounded-full bg-primary/15"
-          animate={reduceMotion ? {} : { scale: inhale ? 1 : 0.7 }}
-          initial={{ scale: 0.7 }}
-          transition={{ duration: BREATH_MS / 1000, ease: "easeInOut" }}
-        />
-        <motion.span
-          key={inhale ? "in" : "out"}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8 }}
-          className="relative text-sm font-medium text-accent-foreground"
-        >
-          {inhale ? t("inhale") : t("exhale")}
-        </motion.span>
-      </div>
+      <BreathCircle pattern={RESET_BREATH} />
       <StepHeading title={t("title")} body={t("body")} />
     </div>
   );

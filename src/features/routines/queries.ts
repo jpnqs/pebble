@@ -157,6 +157,7 @@ async function loadPool(ctx: UserContext, key: BuiltinKey | "custom"): Promise<T
     }
     case "inbox":
       return getInboxTasks(ctx);
+    case "breathe":
     case "custom":
       return [];
   }

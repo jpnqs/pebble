@@ -292,7 +292,8 @@ function ActionBar({
   onNext: () => void;
 }) {
   const t = useTranslations("routines.runner");
-  const primary = step === "greeting" || step === "breathe" ? t("begin") : t("next");
+  const primary =
+    step === "greeting" || step === "breathe" || step === "breathSetup" ? t("begin") : step === "breathing" ? t("finish") : t("next");
   return (
     <footer data-runner-footer className="fixed inset-x-0 bottom-0 z-10 border-t border-border/50 bg-background/90 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:border-0 md:bg-transparent md:pb-6 md:backdrop-blur-none">
       <div className="mx-auto flex w-full max-w-xl items-center gap-2">

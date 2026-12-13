@@ -2,6 +2,7 @@
 
 import type { StepId } from "../lib/steps";
 import { StepIdContext } from "./context";
+import { BreathingStep, BreathSetupStep } from "./steps/breathe";
 import { DoneStep, CheckStep } from "./steps/closing";
 import { InboxStep } from "./steps/common";
 import { BrainDumpStep, FinishedStep, ReflectionStep, StillOpenStep, TomorrowStep } from "./steps/evening";
@@ -68,6 +69,10 @@ function StepBody({ step, returnTo }: { step: StepId; returnTo: string }) {
       return <PickStep />;
     case "rest":
       return <RestStep />;
+    case "breathSetup":
+      return <BreathSetupStep />;
+    case "breathing":
+      return <BreathingStep />;
     case "done":
       return <DoneStep returnTo={returnTo} />;
     default:

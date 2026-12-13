@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CloudSun, Inbox, ListChecks, Moon, Sparkles, Sunrise } from "lucide-react";
+import { Check, CloudSun, Inbox, ListChecks, Moon, Sparkles, Sunrise, Wind } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,7 +10,7 @@ import { isBuiltinKey, landingFor } from "../../lib/steps";
 import { useRunner, useStepKeys, useStepValue } from "../context";
 import { KeyCap, StepHeading } from "../ui";
 
-const ICONS = { morning: Sunrise, evening: Moon, weekly: Sparkles, reset: CloudSun, inbox: Inbox } as const;
+const ICONS = { morning: Sunrise, evening: Moon, weekly: Sparkles, reset: CloudSun, inbox: Inbox, breathe: Wind } as const;
 const LANDING_DELAY_MS = 3200;
 
 /** A custom routine's checklist item: one big "done" toggle. Enter checks it and moves on. */
@@ -73,7 +73,7 @@ export function DoneStep({ returnTo }: { returnTo: string }) {
   const { data } = useRunner();
   const key = isBuiltinKey(data.key) ? data.key : null;
   const Icon = key ? ICONS[key] : ListChecks;
-  const landing = key ? landingFor(key) : returnTo;
+  const landing = key ? landingFor(key, returnTo) : returnTo;
   const go = useCallback(() => router.push(landing), [router, landing]);
 
   useEffect(() => {

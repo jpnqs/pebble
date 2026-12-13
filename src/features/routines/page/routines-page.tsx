@@ -22,13 +22,20 @@ export async function RoutinesPage() {
   );
 }
 
+const MINDFUL_KEYS = ["breathe", "stand", "walk"];
+
 async function RoutinesData() {
   const ctx = await getUserContext();
   const [history, custom] = await Promise.all([getRoutineHistory(ctx), listCustomRoutines(ctx)]);
-  const item = (key: string): Pick<RoutineListItem, "lastRun" | "rhythm"> => ({
-    lastRun: history.last.get(key) ?? null,
-    rhythm: rhythmDays(ctx.today, history.marks.get(key) ?? []),
-  });
+  const item = (key: string): Pick<RoutineListItem, "lastRun" | "rhythm"> => {
+    // The Breathe card's dots count every mindful moment: breaths, stand-ups and walks.
+    const keys = key === "breathe" ? MINDFUL_KEYS : [key];
+    const last = keys.map((k) => history.last.get(k)).filter((d): d is string => Boolean(d)).sort().at(-1);
+    return {
+      lastRun: last ?? null,
+      rhythm: rhythmDays(ctx.today, keys.flatMap((k) => history.marks.get(k) ?? [])),
+    };
+  };
 
   return (
     <RoutinesView

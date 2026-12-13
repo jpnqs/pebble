@@ -4,21 +4,24 @@
     "evening": "Evening wrap-up",
     "weekly": "Weekly review",
     "reset": "Reset",
-    "inbox": "Inbox zero"
+    "inbox": "Inbox zero",
+    "breathe": "Breathe"
   },
   "blurbs": {
     "morning": "Shape your day before it shapes you.",
     "evening": "Close the day and let it go.",
     "weekly": "Look back, then give next week a shape.",
     "reset": "For when it all feels like a lot.",
-    "inbox": "Give every new thing a place."
+    "inbox": "Give every new thing a place.",
+    "breathe": "A calm minute or three. Its dots count every mindful moment."
   },
   "durations": {
     "morning": "About 3 min",
     "evening": "About 3 min",
     "weekly": "About 10 min",
     "reset": "About 2 min",
-    "inbox": "1–3 min"
+    "inbox": "1–3 min",
+    "breathe": "1–3 min"
   },
   "runner": {
     "pause": "Pause",
@@ -35,7 +38,8 @@
     "leave": "Leave for now",
     "more": "and {count} more",
     "swipeHint": "Swipe right for {right}, left for {left}.",
-    "swipeKeys": "Or use the arrow keys."
+    "swipeKeys": "Or use the arrow keys.",
+    "finish": "Finish"
   },
   "place": {
     "today": "Today",
@@ -191,9 +195,7 @@
     },
     "breathe": {
       "title": "Let's breathe for a moment",
-      "body": "In through the nose, slowly out. Nothing needs you right now.",
-      "inhale": "Breathe in",
-      "exhale": "Breathe out"
+      "body": "In through the nose, slowly out. Nothing needs you right now."
     },
     "everything": {
       "title": "This is everything",
@@ -217,6 +219,14 @@
       "progress": "{step} of {total}",
       "done": "Done",
       "mark": "Mark as done"
+    },
+    "breathSetup": {
+      "title": "Take a breath",
+      "body": "Pick a rhythm. Pebble remembers it for next time."
+    },
+    "breathing": {
+      "body": "Just follow the circle.",
+      "left": "{time} left"
     }
   },
   "done": {
@@ -226,7 +236,8 @@
     "reset": "Lighter now.",
     "inbox": "Inbox clear. Nice and quiet.",
     "custom": "All done. Nicely done.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "breathe": "Breathed. Take the calm with you."
   },
   "card": {
     "morning": {
@@ -282,7 +293,8 @@
       "evening": "Evenings after {time}",
       "weekly": "{day}s after {time}",
       "reset": "Whenever it feels like a lot",
-      "inbox": "Whenever the inbox grows"
+      "inbox": "Whenever the inbox grows",
+      "breathe": "Anytime, or when Pebble nudges you"
     },
     "schedule": "{days} · {time}",
     "scheduleNoTime": "{days}",

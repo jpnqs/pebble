@@ -5,7 +5,7 @@
  * so sorting the inbox empty mid-step never shifts the steps under the user's feet.
  */
 
-export const BUILTIN_KEYS = ["morning", "evening", "weekly", "reset", "inbox"] as const;
+export const BUILTIN_KEYS = ["morning", "evening", "weekly", "reset", "inbox", "breathe"] as const;
 export type BuiltinKey = (typeof BUILTIN_KEYS)[number];
 
 export function isBuiltinKey(key: string): key is BuiltinKey {
@@ -49,6 +49,9 @@ export type BuiltinStepId =
   | "rest"
   // inbox zero
   | "sort"
+  // breathe
+  | "breathSetup"
+  | "breathing"
   // everyone ends here
   | "done";
 
@@ -119,6 +122,8 @@ export function buildSteps(key: string, snap: StepSnapshot, customSteps: { id: s
       }
       case "inbox":
         return [snap.inbox > 0 && "sort"];
+      case "breathe":
+        return ["breathSetup", "breathing"];
       default:
         return customSteps.map((s) => `check:${s.id}` as const);
     }
@@ -143,8 +148,8 @@ export function stepTo(steps: StepId[], index: number, dir: 1 | -1) {
   return Math.max(0, Math.min(steps.length - 1, index + dir));
 }
 
-/** Where to land after a routine finishes. */
-export function landingFor(key: string): string {
+/** Where to land after a routine finishes (`from`: where it was started, for routines that go back there). */
+export function landingFor(key: string, from = "/routines"): string {
   switch (key) {
     case "weekly":
       return "/week";
@@ -154,6 +159,8 @@ export function landingFor(key: string): string {
     case "evening":
     case "reset":
       return "/today";
+    case "breathe":
+      return from;
     default:
       return "/routines";
   }

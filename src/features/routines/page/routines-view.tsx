@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sunrise,
   Trash2,
+  Wind,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -46,6 +47,7 @@ const ICONS: Record<BuiltinKey, React.ComponentType<{ className?: string }>> = {
   weekly: Sparkles,
   reset: CloudSun,
   inbox: Inbox,
+  breathe: Wind,
 };
 
 

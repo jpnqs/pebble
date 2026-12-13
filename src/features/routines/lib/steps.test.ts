@@ -97,6 +97,13 @@ describe("stepTo / keys / landing", () => {
     expect(isRoutineKey("morning")).toBe(true);
     expect(isRoutineKey("6f1c0f9e-1d5b-4b7a-9c39-2b8f4f1e0a11")).toBe(true);
     expect(isRoutineKey("nope")).toBe(false);
+    expect(isRoutineKey("breathe")).toBe(true);
+    // Logged mindful moments are not routines that can be run.
+    expect(isRoutineKey("stand")).toBe(false);
+  });
+
+  it("breathes: pick a rhythm, then breathe", () => {
+    expect(buildSteps("breathe", EMPTY_SNAPSHOT)).toEqual(["breathSetup", "breathing", "done"]);
   });
 
   it("lands on the relevant view", () => {
@@ -104,5 +111,8 @@ describe("stepTo / keys / landing", () => {
     expect(landingFor("inbox")).toBe("/inbox");
     expect(landingFor("morning")).toBe("/today");
     expect(landingFor("6f1c0f9e-1d5b-4b7a-9c39-2b8f4f1e0a11")).toBe("/routines");
+    // A breath goes back to where it was started.
+    expect(landingFor("breathe", "/inbox")).toBe("/inbox");
+    expect(landingFor("breathe")).toBe("/routines");
   });
 });
