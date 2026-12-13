@@ -16,7 +16,7 @@ We follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Scopes (use when helpful):** `auth`, `db`, `ui`, `shell`, `palette`, `tasks`, `projects`, `people`, `meetings`, `i18n`, `deploy`
+- **Scopes (use when helpful):** `auth`, `db`, `ui`, `shell`, `palette`, `tasks`, `projects`, `people`, `meetings`, `routines`, `mindful`, `i18n`, `deploy`
 - Description: imperative, lowercase, no trailing period, max ~72 chars (`feat(tasks): add quick add parser`)
 - Breaking changes: `feat(db)!: ...` and/or a `BREAKING CHANGE:` footer
 - **Commit small and often:** one logical change per commit (a dependency setup, a component, a feature slice). Never mix refactors with features.
@@ -103,7 +103,7 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`, `mindful`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
   Typing also searches tasks, projects and people on the server (`features/search/actions.ts`, debounced in
@@ -176,6 +176,12 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   transaction; `pebble/actions.ts` exposes them. Game elements (XP, levels, streak) stay inside Pebble Mode; only the
   outfit shows elsewhere (`useOutfit()`). Ball play runs in a rAF loop on refs, not React state.
   While open it swallows all keys (capture phase): Space throws, `T` treat, `W` wardrobe, `K` tricks, `A` achievements, Esc.
+- **Mindful moments** (`features/mindful/`): reminders to breathe, stand up or walk. Rules are pure and tested in
+  `mindful/lib/` (`schedule.ts`: when a nudge is due; `breath.ts`: patterns and session timing). Settings live in
+  `user_settings.mindful` (jsonb, always read through `normalizeMindful()`); timers, snooze, "paused today" and
+  browser notifications are per device (`store.ts`). `MindfulHost` (app shell) checks every 30 s and waits while the
+  user is busy. The Breathe session is the built-in `breathe` routine (`Shift+B`) and shares `BreathCircle` with
+  Reset. Stand-ups and walks are logged as completed `routine_runs` (`stand` / `walk`) for the rhythm dots.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

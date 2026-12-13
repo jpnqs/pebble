@@ -38,10 +38,22 @@ Each step is small and skippable. When a routine is done there's a quiet closing
 | **Weekly review** (about 10 min) | Your weekly review day (default Friday) | 1. Inbox to zero · 2. Last week's wins · 3. Each active project: has a next step? status ok? · 4. Waiting-on: follow up / resolve · 5. Skim Someday (promote or let go) · 6. Plan next week (assign days) · 7. Weekly intention |
 | **Reset** (about 2 min) | Anytime you feel overwhelmed (palette or Today) | Shows everything on today → pick at most 3 that truly matter → the rest moves to tomorrow / this week in one step → breathe |
 | **Inbox zero** (1–3 min) | Anytime the inbox grows | One item at a time: Today / Week / Someday / Project / Delete, keyboard only |
+| **Breathe** (1–3 min) | Anytime (`Shift+B`, palette), or from a mindful nudge | 1. Pick a rhythm (calm 4/6, box 4-4-4-4, 4-7-8) and a length (remembered per device) · 2. Follow the pacing circle; ends on a whole breath |
 | **Custom checklist routines** | Your own, optionally on weekdays + time | e.g. "Monday kickoff", "1:1 prep", "Sprint planning prep": a named list of checklist steps, run like the others |
 
 Principles: no guilt, no streak pressure (just a quiet "rhythm" dot row of completed routines), never more than one thing on screen,
 everything skippable, resumable mid-run. Later ideas: focus session (one task + timer, everything else hidden), meeting prep from a person's open items, monthly review.
+
+### Mindful moments
+
+Gentle in-app nudges to **breathe**, **stand up** or **take a walk** (Settings → Mindful moments; all off by default).
+- Each reminder runs on an interval ("every 50 min") inside a work window (hours + days, per account).
+- Counting restarts after each moment and after time away (app closed, laptop asleep), so there's never an instant nudge.
+- Pebble waits during focus mode, routines, Pebble Mode, open dialogs and timed blocks on Today.
+- A nudge offers Start (breathe) or Done (stand / walk), "In 10 min" and Skip. Ignoring it costs nothing: no streaks.
+- Optional browser notifications from a background tab, per device. Only while Pebble is open (no push yet).
+- Logged stand-ups and walks count in the Breathe card's rhythm dots, like routines. Palette: log a stand-up or walk,
+  pause reminders for today.
 
 ## Interaction
 
@@ -52,7 +64,7 @@ everything skippable, resumable mid-run. Later ideas: focus session (one task + 
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
 - `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines
-- `/` search · `?` cheat sheet · `Ctrl Z` undo everything
+- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe
 - In meeting notes: `Ctrl Enter` on a line → turns it into a task (keeps a link back to the meeting)
 
 **Feel:** check-off animation, optimistic updates, undo toasts instead of confirm dialogs, a quiet "day done" moment.
@@ -82,7 +94,7 @@ everything skippable, resumable mid-run. Later ideas: focus session (one task + 
 - `focusDate` marks a task as one of that day's (max 3) focus tasks
 
 Tables:
-- `user_settings`: timezone, week start, daily capacity (min), morning/evening routine time, weekly review day
+- `user_settings`: timezone, week start, daily capacity (min), morning/evening routine time, weekly review day, mindful (jsonb reminder settings)
 - `projects`: name, color, status (active/paused/done), notes (md), rank
 - `tasks`: title, notes, status (open/done/cancelled), list, scheduledDate, scheduledWeek, scheduledTime, dueDate, focusDate, priority (0–3), estimateMin, projectId, parentId, meetingId, recurrence (RRULE), recurrenceSourceId, rank, completedAt
 - `people`: name, team, notes, isTeam
@@ -93,7 +105,7 @@ Tables:
 - `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt
 - `week_logs`: weekStart, intention, wins
 - `routines` (custom checklist routines): name, steps (jsonb), weekdays, time, active, rank
-- `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | custom id), date, currentStep, data (jsonb), startedAt, completedAt
+- `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | `breathe` | custom id; `stand` / `walk` = logged mindful moments), date, currentStep, data (jsonb), startedAt, completedAt
 - Auth tables managed by Better Auth
 
 ## Phases
@@ -116,6 +128,8 @@ Tables:
      (`pebble_rewards`) and only after the first visit. Play earns at most 50 XP a day; a treat gives +5 XP.
    - Levels 1–20 unlock items; 15 achievements; a gentle daily streak (finish a task or play; one missed day a
      week forgiven, no guilt). No sound; game elements stay inside Pebble Mode. Saved per account.
-9. **Later:** read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
+9. **Mindful moments:** ✅ Breathe routine, ✅ in-app reminders to breathe / stand up / walk (interval + work window),
+   ✅ per-device browser notifications, ✅ moments in the rhythm dots
+10. **Later:** Web Push for mindful reminders (service worker, phones, closed tabs), read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"
