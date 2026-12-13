@@ -71,6 +71,13 @@
       "when": 1797204899232,
       "tag": "0009_mindful_moments",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797206213094,
+      "tag": "0010_focus_sessions",
+      "breakpoints": true
     }
   ]
 }
