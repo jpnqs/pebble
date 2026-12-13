@@ -4,6 +4,7 @@ import { Timer } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { BreathCircle } from "@/features/mindful/breath-circle";
+import { mindful } from "@/features/mindful/store";
 import {
   BREATH_MINUTES,
   BREATH_PATTERN_IDS,
@@ -130,6 +131,9 @@ export function BreathingStep() {
   const pattern = BREATH_PATTERNS[prefs.pattern];
   const total = sessionMs(pattern, prefs.minutes);
   const [left, setLeft] = useState(total);
+
+  // However the breath was started, it counts: the breathe reminder starts over.
+  useEffect(() => mindful.acknowledge("breathe"), []);
 
   useEffect(() => {
     const start = performance.now();
