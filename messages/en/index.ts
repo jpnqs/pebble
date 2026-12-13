@@ -16,6 +16,7 @@ import settings from "./settings.json";
 import ai from "./ai.json";
 import buddy from "./buddy.json";
 import pebble from "./pebble.json";
+import mindful from "./mindful.json";
 
-const messages = { common, auth, nav, shell, palette, shortcuts, tasks, quickAdd, week, projects, people, meetings, routines, settings, ai, buddy, pebble };
+const messages = { common, auth, nav, shell, palette, shortcuts, tasks, quickAdd, week, projects, people, meetings, routines, settings, ai, buddy, pebble, mindful };
 export default messages;
