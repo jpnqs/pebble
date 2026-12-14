@@ -22,6 +22,7 @@ export function ShortcutsDialog() {
     { label: t("shortcuts.pebbleMode"), keys: SHORTCUTS.pebbleMode },
     { label: t("shortcuts.breathe"), keys: SHORTCUTS.breathe },
     { label: t("shortcuts.focusSession"), keys: SHORTCUTS.focusSession },
+    { label: t("shortcuts.moodCheckIn"), keys: SHORTCUTS.moodCheckIn },
     ...NAV_SHORTCUTS.map((n) => ({ label: `${t("palette.groupNavigation")} ${t(`nav.${n.key}`)}`, keys: n.keys })),
   ];
 

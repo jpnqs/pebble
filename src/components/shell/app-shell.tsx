@@ -6,6 +6,7 @@ import { InstallDialog } from "@/features/buddy/install-dialog";
 import { ConnectionsHost } from "@/features/connections/connections-host";
 import { FocusHost } from "@/features/focus/focus-host";
 import { MindfulHost } from "@/features/mindful/nudge-host";
+import { CheckInHost } from "@/features/mood/check-in-host";
 import { PebbleModeHost } from "@/features/pebble/pebble-mode-host";
 import { QuickAddHost } from "@/features/quick-add/host";
 import { SettingsHost } from "@/features/settings/host";
@@ -47,6 +48,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       <FocusHost />
       <ConnectionsHost />
       <MindfulHost />
+      <CheckInHost />
     </ShellProvider>
   );
 }

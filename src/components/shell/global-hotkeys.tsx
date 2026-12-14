@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import { buddyChat } from "@/features/buddy/chat/store";
 import { startFocus } from "@/features/focus/commands";
+import { checkInDialog } from "@/features/mood/store";
 import { pebbleMode } from "@/features/pebble/store";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { setFocusMode, toggleFocusMode, useFocusMode } from "./focus-mode";
@@ -35,6 +36,7 @@ export function GlobalHotkeys() {
     { keys: SHORTCUTS.pebbleMode, handler: pebbleMode.open },
     { keys: SHORTCUTS.breathe, handler: () => router.push("/routines/run/breathe") },
     { keys: SHORTCUTS.focusSession, handler: startFocus },
+    { keys: SHORTCUTS.moodCheckIn, handler: checkInDialog.open },
     // Only bound while focus mode is on, so Esc stays untouched everywhere else.
     ...(focusMode
       ? [

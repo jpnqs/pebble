@@ -20,6 +20,7 @@ import { usePebbleCommands } from "@/features/pebble/commands";
 import { useMeetingsCommands } from "@/features/meetings/commands";
 import { useMindfulCommands } from "@/features/mindful/commands";
 import { useFocusCommands } from "@/features/focus/commands";
+import { useMoodCommands } from "@/features/mood/commands";
 import { useConnectionsCommands } from "@/features/connections/commands";
 import { usePeopleCommands } from "@/features/people/commands";
 import { useProjectsCommands } from "@/features/projects/commands";
@@ -160,6 +161,7 @@ export function CommandPalette() {
     ...useRoutinesCommands(),
     ...useFocusCommands(),
     ...useMindfulCommands(),
+    ...useMoodCommands(),
     ...useConnectionsCommands(),
     ...useSettingsCommands(),
     ...useBuddyCommands(),

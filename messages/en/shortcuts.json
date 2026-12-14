@@ -9,6 +9,7 @@
   "pebbleMode": "Play with Pebble",
   "breathe": "Take a breath",
   "focusSession": "Start a focus session",
+  "moodCheckIn": "How are you today?",
   "pages": {
     "section": "On specific pages",
     "weekNav": "This Week: previous / next week",
