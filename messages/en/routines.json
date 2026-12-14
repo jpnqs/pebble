@@ -150,6 +150,7 @@
     "reflection": {
       "title": "How was today?",
       "body": "All optional. A word or two is plenty.",
+      "mood": "How do you feel?",
       "energy": "Energy",
       "energyLevel": "Energy {level} of 5",
       "wentWell": "What went well?",

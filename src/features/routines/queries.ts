@@ -5,6 +5,7 @@ import "server-only";
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { normalizeWellbeing } from "@/features/mood/lib/mood";
 import { dailyLogs, projects, routineRuns, routines, taskPeople, tasks, weekLogs, type Routine } from "@/db/schema";
 import { addDaysISO, dayBoundsIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
@@ -33,7 +34,9 @@ export type RunnerData = {
   ai: boolean;
   tasks: TaskView[];
   projects: ProjectSummary[];
-  log: { intention: string | null; energy: number | null; wentWell: string | null; gotInWay: string | null };
+  log: { intention: string | null; energy: number | null; wentWell: string | null; gotInWay: string | null; mood: number | null };
+  /** Mood check-in is on (Settings → Well-being): the evening reflection asks "How are you today?". */
+  moodCheckIn: boolean;
   week: { wins: string | null; nextIntention: string | null };
   /** The task picked as "first thing tomorrow" during last night's wrap-up. */
   lastNightPick: string | null;
@@ -216,7 +219,9 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
       energy: log?.energy ?? null,
       wentWell: log?.wentWell ?? null,
       gotInWay: log?.gotInWay ?? null,
+      mood: log?.mood ?? null,
     },
+    moodCheckIn: normalizeWellbeing(ctx.settings.wellbeing).checkIn,
     week: {
       wins: weekRows.find((w) => w.weekStart === ctx.weekStart)?.wins ?? null,
       nextIntention: weekRows.find((w) => w.weekStart === nextWeek)?.intention ?? null,

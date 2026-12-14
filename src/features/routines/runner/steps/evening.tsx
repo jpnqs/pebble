@@ -6,6 +6,10 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { MicButton } from "@/components/mic-button";
 import { Input } from "@/components/ui/input";
+import { buddy } from "@/features/buddy/store";
+import { saveMood } from "@/features/mood/actions";
+import { isMoodLevel, reactionFor, type MoodLevel } from "@/features/mood/lib/mood";
+import { MoodFaces } from "@/features/mood/mood-faces";
 import { addDaysISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { saveDailyLog } from "../../actions";
@@ -181,18 +185,35 @@ export function ReflectionStep() {
   const [energy, setEnergy] = useStepValue<number | null>("energy", data.log.energy);
   const [wentWell, setWentWell] = useStepValue<string>("wentWell", data.log.wentWell ?? "");
   const [gotInWay, setGotInWay] = useStepValue<string>("gotInWay", data.log.gotInWay ?? "");
+  const [mood, setMood] = useStepValue<number | null>("mood", data.log.mood);
+
+  /** Saved right away, like the check-in on Today (it is the same check-in). */
+  function pickMood(level: MoodLevel) {
+    if (level === mood) return;
+    setMood(level);
+    buddy.feel(reactionFor(level));
+    void saveMood({ mood: level });
+  }
 
   useStepCommit(() => saveDailyLog({ energy, wentWell, gotInWay }));
   useStepKeys((e, typing) => {
     const i = digitIndex(e);
     if (typing || i < 0 || i > 4) return false;
-    setEnergy(i + 1);
+    // With the check-in on, 1–5 picks the mood face; energy stays a tap away.
+    if (data.moodCheckIn) pickMood((i + 1) as MoodLevel);
+    else setEnergy(i + 1);
     return true;
   });
 
   return (
     <div className="space-y-8">
       <StepHeading title={t("title")} body={t("body")} />
+      {data.moodCheckIn && (
+        <div className="space-y-2">
+          <p className="text-center text-sm font-medium text-muted-foreground">{t("mood")}</p>
+          <MoodFaces value={isMoodLevel(mood) ? mood : null} onChange={pickMood} size="sm" />
+        </div>
+      )}
       <div className="space-y-2">
         <p className="text-center text-sm font-medium text-muted-foreground">{t("energy")}</p>
         <EnergyDots value={energy} onChange={setEnergy} label={(n) => t("energyLevel", { level: n })} />
