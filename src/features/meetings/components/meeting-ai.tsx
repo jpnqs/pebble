@@ -19,6 +19,8 @@ import { notesFingerprint, type ActionItemSuggestion } from "../lib/ai";
 import { setMeetingAiActions } from "../lib/ai-store";
 import { MARKDOWN } from "./notes-editor";
 import { buddy } from "@/features/buddy/store";
+import { listConnectedPeople, sendTask } from "@/features/connections/actions";
+import type { ConnectedPerson } from "@/server/connections/queries";
 
 type Busy = "summary" | "actions" | null;
 
@@ -55,7 +57,14 @@ export function MeetingAi({
   const [busy, setBusy] = useState<Busy>(null);
   const [suggestions, setSuggestions] = useState<ActionItemSuggestion[] | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  /** Items to also send to the owner's Pebble (connected people only; off until ticked). */
+  const [sendTo, setSendTo] = useState<Set<number>>(new Set());
+  const [connected, setConnected] = useState<ConnectedPerson[]>([]);
   const [adding, setAdding] = useState(false);
+
+  /** The connection an item's owner matches by name, if they take tasks. */
+  const connectionFor = (owner: string | null) =>
+    owner ? connected.find((p) => p.delivery !== null && p.name.trim().toLowerCase() === owner.trim().toLowerCase()) : undefined;
 
   function showError(error: AiErrorCode) {
     const fixInSettings = error === "no_key" || error === "invalid_key" || error === "model_unavailable";
@@ -96,6 +105,8 @@ export function MeetingAi({
     }
     setSuggestions(res.data);
     setPicked(new Set(res.data.map((_, i) => i)));
+    setSendTo(new Set());
+    if (res.data.some((item) => item.owner)) void listConnectedPeople().then(setConnected, () => setConnected([]));
   }
 
   function removeSummary() {
@@ -122,11 +133,12 @@ export function MeetingAi({
 
   async function addPicked() {
     if (!suggestions || adding) return;
-    const chosen = suggestions.filter((_, i) => picked.has(i));
+    const chosen = suggestions.map((item, i) => ({ item, i })).filter(({ i }) => picked.has(i));
     if (chosen.length === 0) return;
     setAdding(true);
     const ids: string[] = [];
-    for (const item of chosen) {
+    let sent = 0;
+    for (const { item, i } of chosen) {
       const res = await createTask({
         title: item.title,
         ...(item.notes && { notes: item.notes }),
@@ -143,10 +155,17 @@ export function MeetingAi({
         break;
       }
       ids.push(res.data.id);
+      // An AI suggestion the user ticked: sent to the owner's Pebble, logged as such on both sides.
+      const connection = sendTo.has(i) ? connectionFor(item.owner) : undefined;
+      if (connection) {
+        const out = await sendTask({ taskId: res.data.id, connectionId: connection.connectionId, source: "ai", includeNotes: true }).catch(() => ({ ok: false as const }));
+        if (out.ok) sent++;
+      }
     }
     setAdding(false);
     if (ids.length === 0) return;
     setSuggestions(null);
+    if (sent > 0) toast.success(t("sent", { count: sent }));
     toast(t("added", { count: ids.length }), {
       action: {
         label: t("undo"),
@@ -297,6 +316,32 @@ export function MeetingAi({
                         </span>
                       </span>
                     </label>
+                    {(() => {
+                      const connection = connectionFor(item.owner);
+                      if (!connection || !picked.has(i)) return null;
+                      const sendId = `ai-send-${i}`;
+                      return (
+                        <label
+                          htmlFor={sendId}
+                          title={t("sendToHint", { name: connection.name, delivery: connection.delivery ?? "request" })}
+                          className="ml-9 flex w-fit cursor-pointer items-center gap-2 rounded-lg px-2 pb-2 text-xs text-muted-foreground"
+                        >
+                          <Checkbox
+                            id={sendId}
+                            checked={sendTo.has(i)}
+                            onCheckedChange={(checked) =>
+                              setSendTo((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(i);
+                                else next.delete(i);
+                                return next;
+                              })
+                            }
+                          />
+                          {t("sendTo", { name: connection.name })}
+                        </label>
+                      );
+                    })()}
                   </li>
                 );
               })}
