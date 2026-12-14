@@ -240,6 +240,7 @@ export function TaskDetailBody({
 
         {/* Focus */}
         <Section label={t("detail.focus")}>
+          <div className="flex flex-col items-start gap-1.5">
           <Button
             variant={focused ? "secondary" : "outline"}
             size="sm"
@@ -250,11 +251,11 @@ export function TaskDetailBody({
             <Star className={cn(focused && "fill-primary text-primary")} />
             {focused ? t("detail.focusOn") : t("detail.focusOff")}
           </Button>
+          {/* Focus session (owned by the focus feature) */}
+          <TaskFocusField task={{ id: task.id, title: task.title, status: task.status }} />
+          </div>
         </Section>
       </div>
-
-      {/* Focus session (owned by the focus feature) */}
-      <TaskFocusField task={{ id: task.id, title: task.title, status: task.status }} />
 
       {/* Priority */}
       <Section label={t("detail.priority")}>
