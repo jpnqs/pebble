@@ -48,6 +48,8 @@ export const userSettings = pgTable("user_settings", {
   weeklyReviewDay: smallint().notNull().default(5),
   /** Mindful moment reminders; read through `normalizeMindful()` (features/mindful/lib/schedule.ts). */
   mindful: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  /** Mood check-in settings; read through `normalizeWellbeing()` (features/mood/lib/mood.ts). */
+  wellbeing: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   ...timestamps,
 });
 
@@ -236,6 +238,12 @@ export const dailyLogs = pgTable(
     energy: smallint(),
     wentWell: text(),
     gotInWay: text(),
+    /** "How are you today?": 1 rough · 2 low · 3 okay · 4 good · 5 great. Health data: never shared, never sent to AI unasked. */
+    mood: smallint(),
+    /** Tag keys from MOOD_TAGS (features/mood/lib/mood.ts). */
+    moodTags: text().array(),
+    moodNote: text(),
+    moodAt: timestamp({ withTimezone: true }),
     morningDoneAt: timestamp({ withTimezone: true }),
     eveningDoneAt: timestamp({ withTimezone: true }),
     ...timestamps,

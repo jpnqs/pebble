@@ -92,6 +92,13 @@
       "when": 1797207448464,
       "tag": "0012_event_clock_time",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797240298837,
+      "tag": "0013_mood_checkin",
+      "breakpoints": true
     }
   ]
 }
