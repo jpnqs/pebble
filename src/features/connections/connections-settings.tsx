@@ -48,12 +48,14 @@ export function ConnectionsSettingsCard() {
     showError(res.error);
   }
 
-  async function revoke(id: string) {
-    setInvites((l) => l.filter((i) => i.id !== id));
-    const res = await revokeInvite(id).catch(() => ({ ok: false as const, error: "failed" }));
-    if (res.ok) toast(t("settings.revoked"));
+  async function revokeAll() {
+    const ids = invites.map((i) => i.id);
+    setInvites([]);
+    const results = await Promise.all(ids.map((id) => revokeInvite(id).catch(() => ({ ok: false as const, error: "failed" }))));
+    const failed = results.find((r) => !r.ok);
+    if (!failed) toast(t("settings.revoked", { count: ids.length }));
     else {
-      showError(res.error);
+      if (!failed.ok) showError(failed.error);
       load();
     }
   }
@@ -95,12 +97,13 @@ export function ConnectionsSettingsCard() {
         <InviteButton onCreated={load} />
         {invites.length > 0 && (
           <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {t("settings.invites", { count: invites.length })}
-            {invites.map((i) => (
-              <Button key={i.id} variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => void revoke(i.id)} title={t("invite.expires", { date: format(new Date(i.expiresAt), "d MMM, HH:mm") })}>
-                {t("settings.revoke")} ({format(new Date(i.createdAt), "d MMM")})
-              </Button>
-            ))}
+            <span title={t("invite.expires", { date: format(new Date(Math.max(...invites.map((i) => +new Date(i.expiresAt)))), "d MMM, HH:mm") })}>
+              {t("settings.invites", { count: invites.length })}
+            </span>
+            <span aria-hidden>·</span>
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => void revokeAll()}>
+              {t("settings.revoke")}
+            </Button>
           </span>
         )}
       </div>

@@ -25,7 +25,7 @@
     "invite": "Create invite link",
     "invites": "{count, plural, one {# open invite link} other {# open invite links}}",
     "revoke": "Revoke",
-    "revoked": "Invite link revoked"
+    "revoked": "{count, plural, one {Invite link revoked} other {# invite links revoked}}"
   },
   "invite": {
     "title": "Invite link",
