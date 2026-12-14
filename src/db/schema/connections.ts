@@ -10,7 +10,11 @@ import { users } from "./auth";
 import { people, tasks } from "./planner";
 import { id, ownerId } from "./_shared";
 
-/** What a user lets the other side do: ask first, add straight to the Inbox, or nothing. */
+/**
+ * What a user lets the other side do: send tasks as requests ("ask") or nothing ("off").
+ * "inbox" (straight into the Inbox) is retired: migration 0014 moved it to "ask" and `normalizeRule()`
+ * reads any leftover as "ask". It stays in the enum because Postgres can't drop an enum value cheaply.
+ */
 export const connectionRule = pgEnum("connection_rule", ["ask", "inbox", "off"]);
 export const connectionStatus = pgEnum("connection_status", ["active", "ended"]);
 export const handoffStatus = pgEnum("handoff_status", ["pending", "accepted", "declined", "done", "withdrawn"]);
