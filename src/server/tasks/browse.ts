@@ -17,7 +17,6 @@ import {
   isNull,
   lt,
   lte,
-  ne,
   or,
   sql,
   type SQL,
@@ -240,7 +239,7 @@ export async function getTaskFilterOptions(ctx: Pick<UserContext, "userId">): Pr
     db
       .select({ id: tags.id, name: tags.name })
       .from(tags)
-      .where(and(eq(tags.userId, ctx.userId), ne(tags.name, "")))
+      .where(eq(tags.userId, ctx.userId))
       .orderBy(asc(tags.name)),
   ]);
   return { projects: projectRows, people: peopleRows, tags: tagRows };
