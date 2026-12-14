@@ -45,6 +45,26 @@
     "dark": "Dark",
     "system": "System"
   },
+  "navigation": {
+    "title": "Navigation",
+    "description": "Choose the places in your sidebar and their order. Hidden places stay one search away.",
+    "phoneHint": "Pin up to {max} places to the phone's tab bar. The rest are under More.",
+    "divider": "Divider",
+    "dividerHint": "Splits the sidebar into two groups",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "show": "Show {name}",
+    "hide": "Hide {name}",
+    "pinTab": "Pin {name} to the phone tab bar",
+    "unpinTab": "Move {name} back under More",
+    "tabsFull": "The tab bar holds {max} places. Unpin one first.",
+    "hiddenLabel": "Hidden",
+    "tabLabel": "Tab bar",
+    "keysHint": "Alt+↑/↓ moves the focused place.",
+    "reset": "Reset to default",
+    "resetDone": "Navigation reset",
+    "undo": "Undo"
+  },
   "ai": {
     "title": "AI assistant",
     "description": "Bring your own Anthropic API key and Pebble helps out in quick add, meetings, tasks and projects. The key is stored encrypted and only used for your own requests, which your Anthropic account pays for.",
@@ -114,6 +134,7 @@
     "weekStart": "Change week start",
     "routineTimes": "Change routine times",
     "changePassword": "Change password",
-    "editProfile": "Edit profile"
+    "editProfile": "Edit profile",
+    "customizeNav": "Customize navigation"
   }
 }
