@@ -62,11 +62,11 @@ export function MoodCardView() {
               <p className="text-sm text-muted-foreground">{t("card.body")}</p>
             </div>
             {checkIn.changed ? (
-              <Button variant="ghost" size="sm" onClick={checkIn.undo} className="h-9 shrink-0 text-muted-foreground sm:h-8">
+              <Button variant="ghost" onClick={checkIn.undo} className="-mr-2.5 h-9 shrink-0 text-muted-foreground sm:h-8">
                 {t("form.undo")}
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => void notToday()} className="h-9 shrink-0 text-muted-foreground sm:h-8">
+              <Button variant="ghost" onClick={() => void notToday()} className="-mr-2.5 h-9 shrink-0 text-muted-foreground sm:h-8">
                 {t("card.notToday")}
               </Button>
             )}
