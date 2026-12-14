@@ -104,6 +104,10 @@ export type TaskListProps = {
   renderActions?: (task: TaskView) => React.ReactNode;
   /** A badge at the end of every row, whatever its status (see `TaskRow`'s `badge`). */
   renderBadge?: (task: TaskView) => React.ReactNode;
+  /** Lowercased search words to mark in titles. */
+  highlight?: readonly string[];
+  /** An extra line under each row's meta line (see `TaskRow`'s `detail`). */
+  renderDetail?: (task: TaskView) => React.ReactNode;
   className?: string;
   "aria-label"?: string;
 };
@@ -132,6 +136,8 @@ export function TaskList({
   focusToggle = true,
   renderActions,
   renderBadge,
+  highlight,
+  renderDetail,
   className,
   "aria-label": ariaLabel,
 }: TaskListProps) {
@@ -329,6 +335,8 @@ export function TaskList({
                 onPlace={(p) => void actions.move(task, p)}
                 actions={renderActions?.(task)}
                 badge={renderBadge?.(task)}
+                highlight={highlight}
+                detail={renderDetail?.(task)}
               />
             </motion.div>
           ))}

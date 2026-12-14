@@ -16,6 +16,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
+import { highlightSegments } from "../lib/highlight";
 import type { TaskListCtx, TaskView } from "../lib/model";
 import { COARSE_POINTER_QUERY, useMediaQuery } from "../lib/use-media-query";
 import { PlacementPicker } from "./placement-picker";
@@ -55,6 +56,10 @@ export type TaskRowProps = {
   actions?: React.ReactNode;
   /** Shown at the end of every row, whatever its status (e.g. "Done 12 Dec" in All tasks). */
   badge?: React.ReactNode;
+  /** Lowercased search words to mark in the title (see `searchWords()`). */
+  highlight?: readonly string[];
+  /** An extra quiet line under the meta line (e.g. where a search hit in the notes). */
+  detail?: React.ReactNode;
   /**
    * Touch swipe gestures (touch devices only): right completes, left reschedules (needs `onPlace`).
    * Default true.
@@ -80,6 +85,8 @@ export function TaskRow({
   onPlace,
   actions,
   badge,
+  highlight,
+  detail,
   swipeable = true,
 }: TaskRowProps) {
   const t = useTranslations("tasks");
@@ -214,9 +221,20 @@ export function TaskRow({
                   task.status === "cancelled" && "text-muted-foreground",
                 )}
               >
-                {task.title}
+                {highlight?.length
+                  ? highlightSegments(task.title, [...highlight]).map((s, i) =>
+                      s.hit ? (
+                        <mark key={i} className="rounded-sm bg-primary/20 text-inherit">
+                          {s.text}
+                        </mark>
+                      ) : (
+                        s.text
+                      ),
+                    )
+                  : task.title}
               </div>
               <TaskMeta task={task} ctx={ctx} showDate={showDate} showProject={showProject} hidePeople={hidePeople} className="mt-0.5" />
+              {detail}
             </div>
 
             {badge && <div className="shrink-0">{badge}</div>}
