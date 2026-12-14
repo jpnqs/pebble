@@ -30,7 +30,7 @@ export type NavItem = {
   icon: LucideIcon;
   /** Second key of the `g <key>` go-to sequence. */
   goKey?: string;
-  /** Shown in the mobile bottom bar (others live under "More"). */
+  /** In the phone tab bar by default (others live under "More"); people can change it in Settings. */
   mobile?: boolean;
 };
 
@@ -53,6 +53,13 @@ export const SECONDARY_NAV: NavItem[] = [
 ];
 
 export const ALL_NAV = [...PRIMARY_NAV, ...SECONDARY_NAV];
+
+const BY_KEY = new Map(ALL_NAV.map((n) => [n.key, n]));
+
+/** The nav item for a key (keys come from `NavKey`, so it always exists). */
+export function navItem(key: NavKey): NavItem {
+  return BY_KEY.get(key)!;
+}
 
 export function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);

@@ -16,39 +16,43 @@ import { FocusModeAttribute } from "./focus-mode";
 import { FocusModeBar } from "./focus-mode-bar";
 import { GlobalHotkeys } from "./global-hotkeys";
 import { MobileTabBar, MobileTopBar } from "./mobile-nav";
+import type { NavLayout } from "./nav-layout";
+import { NavLayoutProvider } from "./nav-layout-context";
 import { ShellProvider, type ShellUser } from "./shell-context";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 
-export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+export function AppShell({ user, nav, children }: { user: ShellUser; nav: NavLayout; children: React.ReactNode }) {
   return (
     <ShellProvider user={user}>
-      <div className="flex min-h-dvh">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <MobileTopBar />
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 transition-[padding] md:px-8 md:pt-10 md:pb-10 focus-mode:max-w-2xl focus-mode:pt-12 focus-mode:pb-32 md:focus-mode:pt-20">
-            {children}
-          </main>
+      <NavLayoutProvider initial={nav}>
+        <div className="flex min-h-dvh">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <MobileTopBar />
+            <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 transition-[padding] md:px-8 md:pt-10 md:pb-10 focus-mode:max-w-2xl focus-mode:pt-12 focus-mode:pb-32 md:focus-mode:pt-20">
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-      <MobileTabBar />
-      <FocusModeAttribute />
-      <FocusModeBar />
-      <GlobalHotkeys />
-      <CommandPalette />
-      <ShortcutsDialog />
-      <QuickAddHost />
-      <TaskDetailHost />
-      <SettingsHost />
-      <Buddy />
-      <BuddyChat />
-      <InstallDialog />
-      <PebbleModeHost />
-      <FocusHost />
-      <ConnectionsHost />
-      <MindfulHost />
-      <CheckInHost />
+        <MobileTabBar />
+        <FocusModeAttribute />
+        <FocusModeBar />
+        <GlobalHotkeys />
+        <CommandPalette />
+        <ShortcutsDialog />
+        <QuickAddHost />
+        <TaskDetailHost />
+        <SettingsHost />
+        <Buddy />
+        <BuddyChat />
+        <InstallDialog />
+        <PebbleModeHost />
+        <FocusHost />
+        <ConnectionsHost />
+        <MindfulHost />
+        <CheckInHost />
+      </NavLayoutProvider>
     </ShellProvider>
   );
 }

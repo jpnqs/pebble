@@ -4,11 +4,13 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Shortcut } from "@/components/shortcut";
 import { cn } from "@/lib/utils";
-import { isActive, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav";
+import { isActive, navItem, type NavItem } from "./nav";
+import { sidebarGroups } from "./nav-layout";
+import { useNavLayout } from "./nav-layout-context";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
 import { SHORTCUTS } from "./shortcuts";
@@ -23,6 +25,7 @@ export function Sidebar() {
   // Room for the buddy in its corner; none once it has been dragged elsewhere.
   const buddySpot = useBuddySpot();
   const buddyInCorner = !buddyHidden && !buddySpot;
+  const groups = sidebarGroups(useNavLayout());
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground md:flex focus-mode:hidden">
@@ -51,9 +54,17 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto">
-        <NavGroup items={PRIMARY_NAV} />
-        <NavGroup items={SECONDARY_NAV} />
+      <nav className="group/nav flex-1 space-y-5 overflow-y-auto">
+        {groups.map((keys, i) => (
+          <NavGroup key={i} items={keys.map(navItem)} />
+        ))}
+        <Link
+          href="/settings#navigation"
+          className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/nav:opacity-100 hover:text-foreground focus-visible:opacity-100"
+        >
+          <SlidersHorizontal className="size-3.5" />
+          {t("nav.customize")}
+        </Link>
       </nav>
 
       {/* Room for the buddy (features/buddy), which floats here. */}
