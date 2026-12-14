@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskFocusField } from "@/features/focus/task-focus-field";
 import { TaskPeopleField } from "@/features/people/task-people-field";
 import { ProjectField } from "@/features/projects/project-field";
 import type { UpdateTaskInput } from "@/server/tasks/actions";
@@ -250,6 +251,9 @@ export function TaskDetailBody({
           </Button>
         </Section>
       </div>
+
+      {/* Focus session (owned by the focus feature) */}
+      <TaskFocusField task={{ id: task.id, title: task.title, status: task.status }} />
 
       {/* Priority */}
       <Section label={t("detail.priority")}>

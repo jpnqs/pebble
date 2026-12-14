@@ -21,6 +21,7 @@ export function ShortcutsDialog() {
     { label: t("shortcuts.buddyChat"), keys: SHORTCUTS.buddyChat },
     { label: t("shortcuts.pebbleMode"), keys: SHORTCUTS.pebbleMode },
     { label: t("shortcuts.breathe"), keys: SHORTCUTS.breathe },
+    { label: t("shortcuts.focusSession"), keys: SHORTCUTS.focusSession },
     ...NAV_SHORTCUTS.map((n) => ({ label: `${t("palette.groupNavigation")} ${t(`nav.${n.key}`)}`, keys: n.keys })),
   ];
 

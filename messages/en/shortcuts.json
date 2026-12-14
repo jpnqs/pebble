@@ -8,6 +8,7 @@
   "buddyChat": "Chat with Pebble",
   "pebbleMode": "Play with Pebble",
   "breathe": "Take a breath",
+  "focusSession": "Start a focus session",
   "pages": {
     "section": "On specific pages",
     "weekNav": "This Week: previous / next week",

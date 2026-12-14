@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { LATE_SLEEP_AFTER_MS, moodOf, WORKING_FOR_MS, type Mood } from "./mood";
 import { BuddyHelp } from "./buddy-help";
 import { useOutfit, usePebbleModeOpen } from "@/features/pebble/store";
+import { useFocusScreen } from "@/features/focus/store";
 import { renewMotionPermission, useShake } from "./motion";
 import { spotFromDrop, spotPosition, type BuddySpot, type Insets } from "./spot";
 import {
@@ -131,6 +132,8 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
   const t = useTranslations("buddy");
   const hidden = useBuddyHidden();
   const playing = usePebbleModeOpen();
+  // The focus screen shows its own big Pebble.
+  const focusing = useFocusScreen().open;
   const outfit = useOutfit();
   const [line, say] = useSpeech();
   const ready = useIdleMount(() => {
@@ -271,7 +274,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     if (Math.random() < 0.5) say(pick([t("say.pet1"), t("say.pet2"), t("say.pet3")]));
   }
 
-  if (hidden || !ready || playing) return null;
+  if (hidden || !ready || playing || focusing) return null;
 
   return (
     <motion.div

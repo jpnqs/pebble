@@ -14,6 +14,7 @@ export const SHORTCUTS = {
   buddyChat: "b",
   pebbleMode: "shift+p",
   breathe: "shift+b",
+  focusSession: "shift+f",
 } as const;
 
 export const goToShortcut = (goKey: string) => `g ${goKey}`;

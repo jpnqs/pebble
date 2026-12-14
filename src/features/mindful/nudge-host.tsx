@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusMode } from "@/components/shell/focus-mode";
 import { Button } from "@/components/ui/button";
 import { usePebbleModeOpen } from "@/features/pebble/store";
+import { useFocusScreen } from "@/features/focus/store";
 import { getMindfulState } from "./actions";
 import { anyReminderOn, clockIn, inBlock, snooze, tick, type MomentKind } from "./lib/schedule";
 import { logMomentWithToast } from "./log";
@@ -43,6 +44,7 @@ export function MindfulHost() {
   const config = useMindfulConfig();
   const focus = useFocusMode();
   const pebbleOpen = usePebbleModeOpen();
+  const focusing = useFocusScreen().open;
   const [due, setDue] = useState<MomentKind | null>(null);
   const notified = useRef<string | null>(null);
 
@@ -77,6 +79,7 @@ export function MindfulHost() {
     const busy =
       focus ||
       pebbleOpen ||
+      focusing ||
       dialogOpen() ||
       (config.today === clock.date && inBlock(config.blocks, clock.minutes));
     const result = tick({ settings: config.settings, clock, state: readNudgeState(now), now, busy });
@@ -101,7 +104,7 @@ export function MindfulHost() {
         // Some browsers (Android Chrome) only allow notifications from a service worker.
       }
     }
-  }, [config, focus, pebbleOpen, t]);
+  }, [config, focus, focusing, pebbleOpen, t]);
 
   useEffect(() => {
     const first = setTimeout(check, 0);
