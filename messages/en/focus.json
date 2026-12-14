@@ -1,0 +1,63 @@
+{
+  "title": "Focus",
+  "close": "Close",
+  "end": "End session",
+  "endHint": "End and save the session (Esc)",
+  "pet": "Pet Pebble",
+  "now": "Now",
+  "paused": "Paused",
+  "openEnded": "No timer, end whenever you like",
+  "done": "Done",
+  "keepGoing": "10 more min",
+  "pause": "Pause",
+  "resume": "Resume",
+  "hintRunning": "Space pause · D done · Esc end",
+  "hintOver": "D done · G keep going · B break · Esc end",
+  "keys": {
+    "done": "Mark the task done (D)",
+    "keepGoing": "Ten more minutes (G)",
+    "break": "Take a break (B)",
+    "pause": "Pause or resume (Space)"
+  },
+  "over": {
+    "title": "Time's up",
+    "short": "Time's up",
+    "body": "{count} minutes of focus. Nicely done. Finished, a few more minutes, or a break?"
+  },
+  "break": {
+    "label": "Break",
+    "prompt": "A good break:",
+    "breathe": "Breathe",
+    "walk": "Take a walk",
+    "rest": "Just stop",
+    "walkToast": "{count, plural, =0 {Enjoy the walk} one {# min of focus saved. Enjoy the walk} other {# min of focus saved. Enjoy the walk}}",
+    "restToast": "{count, plural, =0 {Session ended} one {# min of focus saved} other {# min of focus saved}}"
+  },
+  "saved": "{count, plural, one {# min of focus saved} other {# min of focus saved}}",
+  "saveError": "Couldn't save the session",
+  "doneError": "Couldn't mark the task done",
+  "doneWith": "Done: {title} · {count} min focused",
+  "doneShort": "Done: {title}",
+  "undo": "Undo",
+  "pick": {
+    "title": "What are you focusing on?",
+    "focusedToday": "{count} min focused today",
+    "emptyTitle": "Nothing planned for today",
+    "empty": "Plan a task for today, or open one and choose \"Focus on this\".",
+    "focusTask": "Focus",
+    "leftover": "Earlier",
+    "length": "Timer",
+    "open": "No timer",
+    "minutes": "{count} min",
+    "start": "Start",
+    "hint": "J/K choose · 1–3 timer · Enter start · Esc close"
+  },
+  "task": {
+    "start": "Focus on this",
+    "stats": "{count, plural, one {Focused once} other {Focused #×}} · {minutes} min"
+  },
+  "commands": {
+    "start": "Start a focus session",
+    "startOn": "Focus on “{title}”"
+  }
+}
