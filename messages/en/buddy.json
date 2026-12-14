@@ -148,7 +148,9 @@
       "hint": "Estimated from Anthropic's list prices ({asOf}) for {models}. Billed to your own Anthropic key.",
       "unknown": "no price known for {models}",
       "estimated": " (est.)",
-      "standIn": "{pair}: newer than the price list, so priced like the newest listed model of its line."
+      "standIn": "{pair}: newer than the price list, so priced like the newest listed model of its line.",
+      "more": "Show cost details",
+      "less": "Hide cost details"
     },
     "stop": "Stop",
     "stopped": "Stopped",

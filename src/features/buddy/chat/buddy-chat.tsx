@@ -5,6 +5,8 @@ import {
   ArrowUp,
   CalendarClock,
   Check,
+  ChevronDown,
+  ChevronUp,
   CircleCheck,
   Circle,
   CircleDot,
@@ -42,6 +44,7 @@ import { applyChanges } from "./apply";
 import type { ChatChange, ChatRef } from "./lib";
 import { liveText, MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, newMessageId, useBuddyChat, type ChatMessage } from "./store";
+import { useKeyboard } from "./use-keyboard";
 
 /** Starters that fit the time of day (keys under `buddy.chat.suggestions`). */
 function suggestionsFor(hour: number) {
@@ -54,6 +57,10 @@ function suggestionsFor(hour: number) {
 const TOOL_STATUS = new Set(["tasks", "find", "details", "propose"]);
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+/** Pulled this far down (px), or flicked, the phone sheet closes. */
+const SWIPE_CLOSE = 110;
+/** Within this distance of the bottom (px), the list follows new text. */
+const STICK = 80;
 /** Undo for changes applied in this page visit, by message id. */
 const undos = new Map<string, () => Promise<void>>();
 
@@ -71,16 +78,61 @@ export function BuddyChat() {
   const hydrated = useHydrated();
   const desktop = !useMediaQuery(NARROW_QUERY, true);
   const input = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** Follow new text only while the user is reading the end, not when they scrolled up. */
+  const stick = useRef(true);
+  const phone = hydrated && open && !desktop;
+  const keys = useKeyboard(phone);
+  const typing = (keys?.keyboard ?? 0) > 80;
+  /** Swipe down on the phone sheet's handle to close it. */
+  const [pull, setPull] = useState(0);
+  const drag = useRef<{ y: number; at: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   /** The reply being written: shown as it streams, saved to the chat when it's finished. */
   const [live, setLive] = useState<{ text: string; tool: string | null } | null>(null);
   const stopper = useRef<AbortController | null>(null);
 
+  // Jump to the end when the chat opens.
   useEffect(() => {
     if (!open) return;
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    end.current?.scrollIntoView({ block: "end", behavior: smooth ? "smooth" : "auto" });
-  }, [open, messages.length, pending, live?.text.length]);
+    stick.current = true;
+    const frame = requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight }));
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  // Follow new messages and streamed text, unless the user scrolled up to read.
+  useEffect(() => {
+    const el = list.current;
+    if (!open || !el || !stick.current) return;
+    const smooth = !live && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }, [open, messages.length, pending, live, live?.text.length, typing]);
+
+  function startPull(e: React.PointerEvent) {
+    if (desktop || (e.target as HTMLElement).closest("button")) return;
+    drag.current = { y: e.clientY, at: performance.now() };
+    setDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function movePull(e: React.PointerEvent) {
+    if (drag.current) setPull(Math.max(0, e.clientY - drag.current.y));
+  }
+
+  function endPull(e: React.PointerEvent) {
+    const start = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (!start) return;
+    const distance = Math.max(0, e.clientY - start.y);
+    const speed = distance / Math.max(1, performance.now() - start.at);
+    if (distance > SWIPE_CLOSE || (distance > 24 && speed > 0.6)) {
+      input.current?.blur();
+      buddyChat.close();
+      // Let the closing animation start from where the finger let go.
+      setTimeout(() => setPull(0), 250);
+    } else setPull(0);
+  }
 
   function clear() {
     const previous = buddyChat.get().messages;
@@ -103,6 +155,7 @@ export function BuddyChat() {
     const text = raw.trim().slice(0, MESSAGE_CHARS);
     if (!text || buddyChat.get().pending) return;
     const history = historyOf(buddyChat.get().messages);
+    stick.current = true;
     buddyChat.add({ id: newMessageId(), role: "user", text });
     buddyChat.setDraft("");
     buddyChat.setPending(true);
@@ -157,27 +210,65 @@ export function BuddyChat() {
         onCloseAutoFocus={(e) => e.preventDefault()}
         // On desktop the page stays usable next to the chat; close it with Esc or the button.
         onInteractOutside={(e) => desktop && e.preventDefault()}
+        style={
+          desktop
+            ? undefined
+            : {
+                // Above the on-screen keyboard, filling what's left of the screen while typing.
+                ...(typing && keys && { bottom: keys.keyboard, height: keys.visible - 8 }),
+                translate: pull ? `0 ${pull}px` : undefined,
+                transition: dragging ? "none" : undefined,
+              }
+        }
         className={cn(
           "gap-0",
           desktop
             ? "data-[side=right]:w-full data-[side=right]:sm:max-w-md"
-            : "h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
+            : cn(
+                "overflow-hidden rounded-t-2xl data-[side=bottom]:h-[90dvh] [&>[data-slot=sheet-close]]:top-4 [&>[data-slot=sheet-close]]:size-9",
+                !typing && "pb-[env(safe-area-inset-bottom)]",
+              ),
         )}
       >
-        <SheetHeader className="flex-row items-center gap-2 border-b px-4 py-3 pr-12">
+        <SheetHeader
+          className={cn(
+            "relative flex-row items-center gap-2 border-b px-4 py-3 pr-12",
+            !desktop && "touch-none pt-5 select-none",
+          )}
+          onPointerDown={startPull}
+          onPointerMove={movePull}
+          onPointerUp={endPull}
+          onPointerCancel={endPull}
+        >
+          {!desktop && <span aria-hidden className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30" />}
           <SheetTitle className="flex-1 text-base">{t("title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("description")}</SheetDescription>
           {messages.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 text-muted-foreground" onClick={clear} disabled={pending}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-muted-foreground pointer-coarse:h-9"
+              onClick={clear}
+              disabled={pending}
+            >
               <RotateCcw />
               {t("clear")}
             </Button>
           )}
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+        <div
+          ref={list}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK;
+          }}
+          className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4"
+          aria-live="polite"
+        >
           {messages.length === 0 ? (
-            <div className="space-y-4">
+            // On phones the starters sit at the bottom, near the thumb and the field.
+            <div className={cn("space-y-4", !desktop && "mt-auto")}>
               <p className="text-sm leading-relaxed text-muted-foreground">{ai === false ? t("noKey") : t("greeting")}</p>
               {ai === false && (
                 <Button
@@ -198,7 +289,7 @@ export function BuddyChat() {
                       key={s}
                       type="button"
                       onClick={() => send(t(`suggestions.${s}`))}
-                      className="lift rounded-full border bg-background px-3 py-1.5 text-sm hover:bg-accent"
+                      className="lift rounded-full border bg-background px-3 py-1.5 text-sm hover:bg-accent pointer-coarse:py-2"
                     >
                       {t(`suggestions.${s}`)}
                     </button>
@@ -238,7 +329,6 @@ export function BuddyChat() {
               )}
             </ul>
           )}
-          <div ref={end} />
         </div>
 
         <form
@@ -259,11 +349,12 @@ export function BuddyChat() {
               }
             }}
             rows={1}
+            enterKeyHint="send"
             maxLength={MESSAGE_CHARS}
             placeholder={t("placeholder")}
             aria-label={t("placeholder")}
             disabled={ai === false}
-            className="field-sizing-content max-h-32 min-h-9 flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="field-sizing-content max-h-32 min-h-9 flex-1 pointer-coarse:min-h-11 pointer-coarse:py-2.5 resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           {ai !== false && (
             <MicButton
@@ -276,18 +367,23 @@ export function BuddyChat() {
             />
           )}
           {pending ? (
-            <Button type="button" size="icon" variant="secondary" className="size-9 rounded-xl" onClick={() => stopper.current?.abort()}>
+            <Button
+              type="button"
+              size="icon"
+              variant="secondary"
+              className="size-9 rounded-xl pointer-coarse:size-11"
+              onClick={() => stopper.current?.abort()}>
               <Square className="size-3.5 fill-current" />
               <span className="sr-only">{t("stop")}</span>
             </Button>
           ) : (
-            <Button type="submit" size="icon" className="size-9 rounded-xl" disabled={!draft.trim() || ai === false}>
+            <Button type="submit" size="icon" className="size-9 rounded-xl pointer-coarse:size-11" disabled={!draft.trim() || ai === false}>
               <ArrowUp />
               <span className="sr-only">{t("send")}</span>
             </Button>
           )}
         </form>
-        <ChatCost messages={messages} />
+        {!typing && <ChatCost messages={messages} compact={!desktop} />}
       </SheetContent>
     </Sheet>
   );
@@ -297,8 +393,10 @@ export function BuddyChat() {
  * What this conversation has cost on the user's key, estimated from list prices, plus what a
  * hundred more messages like these would cost. Hidden until there's a reply to price.
  */
-function ChatCost({ messages }: { messages: ChatMessage[] }) {
+function ChatCost({ messages, compact: small }: { messages: ChatMessage[]; compact: boolean }) {
   const t = useTranslations("buddy.chat.cost");
+  // Phones show only the total; a tap shows the rest (there's no hover for the details).
+  const [more, setMore] = useState(false);
   const priced = messages.flatMap((m) => (m.usage ? [m.usage] : []));
   if (priced.length === 0) return null;
   const tokens = priced.reduce((n, u) => n + u.input + u.output + u.cacheRead + u.cacheWrite, 0);
@@ -309,11 +407,36 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
   const total = known.reduce((n, c) => n + c.cost!, 0);
   const avg = known.length ? total / known.length : 0;
   const models = [...new Set(costs.map((c) => c.model))].join(", ");
+  const hint = [t("hint", { asOf: PRICES_AS_OF, models }), ...standIns.map((pair) => t("standIn", { pair }))];
+  if (small && !more) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMore(true)}
+        aria-expanded={false}
+        title={t("more")}
+        className="flex w-full items-center gap-2 border-t bg-muted/30 px-4 py-2 text-left text-[11px] text-muted-foreground tabular-nums"
+      >
+        <span className="font-medium text-foreground/80">
+          {known.length > 0 ? t("total", { cost: formatCost(total) }) : t("replies", { count: priced.length, tokens: compact.format(tokens) })}
+        </span>
+        <ChevronUp className="ml-auto size-3.5" />
+      </button>
+    );
+  }
   return (
     <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums"
-      title={[t("hint", { asOf: PRICES_AS_OF, models }), ...standIns.map((pair) => t("standIn", { pair }))].join("\n")}
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t bg-muted/30 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums",
+        small && "py-2",
+      )}
+      title={small ? undefined : hint.join("\n")}
     >
+      {small && (
+        <button type="button" onClick={() => setMore(false)} aria-expanded className="order-last -my-1 ml-auto p-1" aria-label={t("less")}>
+          <ChevronDown className="size-3.5" />
+        </button>
+      )}
       {known.length > 0 && (
         <span className="font-medium text-foreground/80">
           {t("total", { cost: formatCost(total) })}
@@ -323,8 +446,9 @@ function ChatCost({ messages }: { messages: ChatMessage[] }) {
       <span>{t("replies", { count: priced.length, tokens: compact.format(tokens) })}</span>
       {unknownModels.length > 0 && <span>{t("unknown", { models: unknownModels.join(", ") })}</span>}
       {known.length > 0 && (
-        <span className="ml-auto">{t("projection", { avg: formatCost(avg), hundred: formatCost(avg * 100) })}</span>
+        <span className={cn(!small && "ml-auto")}>{t("projection", { avg: formatCost(avg), hundred: formatCost(avg * 100) })}</span>
       )}
+      {small && hint.map((line) => <p key={line} className="basis-full pt-1 leading-snug text-muted-foreground/80">{line}</p>)}
     </div>
   );
 }
@@ -352,7 +476,7 @@ function Message({
         <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive/80" />
         <p className="flex-1">{message.text}</p>
         {onRetry && (
-          <Button size="sm" variant="ghost" className="-my-1 h-7 text-foreground" onClick={onRetry}>
+          <Button size="sm" variant="ghost" className="-my-1 h-7 text-foreground pointer-coarse:h-9" onClick={onRetry}>
             <RotateCcw />
             {t("retry")}
           </Button>
@@ -474,7 +598,7 @@ function RefChip({ target, onNavigate }: { target: ChatRef; onNavigate: () => vo
     <button
       type="button"
       onClick={open}
-      className="mx-0.5 inline-flex max-w-full items-baseline gap-1 rounded-md bg-accent px-1.5 py-px text-left align-baseline font-medium text-foreground hover:bg-accent/70"
+      className="mx-0.5 inline-flex max-w-full items-baseline gap-1 rounded-md bg-accent px-1.5 py-px text-left align-baseline font-medium text-foreground hover:bg-accent/70 active:bg-accent/60 pointer-coarse:py-0.5"
     >
       <Icon className="size-3 shrink-0 translate-y-px self-center text-muted-foreground" />
       <span className="truncate">{target.title}</span>
@@ -531,10 +655,10 @@ function ChangeCard({ message }: { message: ChatMessage }) {
           />
         ))}
       </ul>
-      <div className="mt-2 flex items-center gap-2 px-1">
+      <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
         {state === "open" ? (
           <>
-            <Button size="sm" className="h-7" onClick={apply} disabled={busy || chosen.length === 0}>
+            <Button size="sm" className="h-7 pointer-coarse:h-9" onClick={apply} disabled={busy || chosen.length === 0}>
               <Check />
               {changes.length === 1
                 ? t("apply")
@@ -545,19 +669,23 @@ function ChangeCard({ message }: { message: ChatMessage }) {
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 text-muted-foreground"
+              className="h-7 text-muted-foreground pointer-coarse:h-9"
               disabled={busy}
               onClick={() => buddyChat.update(message.id, { changeState: "dismissed" })}
             >
               {t("skip")}
             </Button>
-            {choosable && <span className="ml-auto text-[11px] text-muted-foreground/70">{t("tapToSkip")}</span>}
+            {choosable && (
+              <span className="ml-auto text-[11px] text-muted-foreground/70 max-sm:order-first max-sm:ml-0 max-sm:basis-full">
+                {t("tapToSkip")}
+              </span>
+            )}
           </>
         ) : (
           <>
             <span className="text-xs text-muted-foreground">{t(`state.${state}`)}</span>
             {state === "applied" && undos.has(message.id) && (
-              <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" onClick={() => void undo()}>
+              <Button size="sm" variant="ghost" className="h-7 text-muted-foreground pointer-coarse:h-9" onClick={() => void undo()}>
                 {t("undo")}
               </Button>
             )}
@@ -679,7 +807,7 @@ function ChangeRow({
           role="checkbox"
           aria-checked={!off}
           onClick={onToggle}
-          className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left text-sm hover:bg-accent/60"
+          className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1 text-left text-sm hover:bg-accent/60 active:bg-accent/60 pointer-coarse:py-2"
         >
           {body}
           {off ? (
