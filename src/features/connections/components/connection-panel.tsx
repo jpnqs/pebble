@@ -15,9 +15,9 @@ import { ActivityLog, RuleSelect, useConnectionError } from "./shared";
 
 const STATUS_TONE: Record<HandoffStatus, string> = {
   pending: "text-amber-700 dark:text-amber-400",
-  accepted: "text-primary",
+  accepted: "text-foreground/80",
   declined: "text-muted-foreground",
-  done: "text-chart-2",
+  done: "text-primary",
   withdrawn: "text-muted-foreground",
 };
 
@@ -44,7 +44,7 @@ export function ConnectionPanel({ connection: c }: { connection: PersonConnectio
   return (
     <section aria-labelledby="connection-title" className="space-y-5 rounded-2xl border bg-card p-4 md:p-5">
       <header className="flex items-center gap-2">
-        <span className="size-2 rounded-full bg-chart-2" aria-hidden />
+        <span className="size-2 rounded-full bg-primary" aria-hidden />
         <h2 id="connection-title" className="text-sm font-medium">
           {t("panel.connected")}
         </h2>
@@ -61,7 +61,7 @@ export function ConnectionPanel({ connection: c }: { connection: PersonConnectio
       {c.handoffs.length > 0 && (
         <div className="space-y-1.5">
           <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("panel.handoffs")}</h3>
-          <ul className="space-y-1.5">
+          <ul className="space-y-2.5">
             {c.handoffs.slice(0, 6).map((h) => (
               <HandoffRow key={h.id} h={h} />
             ))}
@@ -84,23 +84,21 @@ export function ConnectionPanel({ connection: c }: { connection: PersonConnectio
 function HandoffRow({ h }: { h: HandoffView }) {
   const t = useTranslations("connections");
   return (
-    <li className="text-sm">
-      <div className="flex items-baseline gap-2">
-        <span className="shrink-0 text-xs text-muted-foreground">{h.direction === "sent" ? t("panel.sent") : t("panel.received")}</span>
-        <span className="min-w-0 flex-1 truncate">{h.title}</span>
-        <span className={cn("shrink-0 text-xs", STATUS_TONE[h.status])}>{t(`status.${h.status}`)}</span>
-      </div>
-      {(h.reply || h.source === "ai") && (
-        <p className="truncate pl-0.5 text-xs text-muted-foreground">
-          {h.source === "ai" && (
-            <span className="mr-1.5 inline-flex items-center gap-0.5">
-              <Sparkles className="size-3" />
-              {t("panel.fromAi")}
-            </span>
-          )}
-          {h.reply && <span className="italic">“{h.reply}”</span>}
-        </p>
-      )}
+    <li className="min-w-0 space-y-0.5">
+      <p className="truncate text-sm">{h.title}</p>
+      <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="shrink-0">{h.direction === "sent" ? t("panel.sent") : t("panel.received")}</span>
+        <span aria-hidden>·</span>
+        <span className={cn("shrink-0", STATUS_TONE[h.status])}>{t(`status.${h.status}`)}</span>
+        {h.source === "ai" && (
+          <span className="inline-flex shrink-0 items-center gap-0.5">
+            <span aria-hidden>·</span>
+            <Sparkles className="size-3" />
+            {t("panel.fromAi")}
+          </span>
+        )}
+        {h.reply && <span className="min-w-0 truncate italic">· “{h.reply}”</span>}
+      </p>
     </li>
   );
 }
