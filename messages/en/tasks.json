@@ -195,7 +195,6 @@
     "searchPlaceholder": "Search titles and notes…",
     "searchLabel": "Search tasks",
     "count": "{count, plural, =0 {No tasks} one {# task} other {# tasks}}",
-    "shown": "{shown} of {total}",
     "loadMore": "Show more",
     "loading": "Loading…",
     "loadError": "Couldn't load more tasks.",
@@ -223,9 +222,9 @@
       "q": "Search"
     },
     "chip": {
-      "q": "“{value}”",
       "values": "{label}: {values}",
-      "more": "{first} +{count}"
+      "more": "{first} +{count}",
+      "withRole": "{values} · {role}"
     },
     "status": {
       "open": "Open",
@@ -310,6 +309,8 @@
       "title": "Title (A–Z)"
     },
     "noMatches": "No matches.",
-    "focusSearch": "Search all tasks"
+    "focusSearch": "Search all tasks",
+    "filtersLabel": "Filters",
+    "clearSearch": "Clear search"
   }
 }

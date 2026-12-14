@@ -9,14 +9,14 @@ import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { todayIn } from "@/lib/dates";
-import { activeFilterKeys, filtersToQuery, stillMatches, type TaskFilters } from "@/lib/tasks/filters";
+import { activeFilterKeys, clearAllFilters, filtersToQuery, stillMatches, type TaskFilters } from "@/lib/tasks/filters";
 import { cn } from "@/lib/utils";
 import type { BrowseResult, TaskFilterOptions } from "@/server/tasks/browse";
 import { loadTaskPage } from "../browse-actions";
 import { TaskList } from "../components/task-list";
 import { useDayLabel } from "../components/task-meta";
 import type { TaskListCtx, TaskView } from "../lib/model";
-import { AllTasksChips, AllTasksFilterBar } from "./all-tasks-filters";
+import { AllTasksFilterBar } from "./all-tasks-filters";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -185,7 +185,7 @@ export function AllTasksView({
         {text ? (
           <button
             type="button"
-            aria-label={t("clearAll")}
+            aria-label={t("clearSearch")}
             onClick={() => {
               setText("");
               inputRef.current?.focus();
@@ -202,12 +202,20 @@ export function AllTasksView({
       </div>
 
       <AllTasksFilterBar filters={shown} options={options} today={ctx.today} onChange={change} />
-      <AllTasksChips filters={shown} options={options} today={ctx.today} onChange={change} />
 
-      <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground" aria-live="polite">
-        <span>{t("count", { count: page.total })}</span>
-        {tasks.length < page.total && <span>· {t("shown", { shown: tasks.length, total: page.total })}</span>}
+      <div className="flex h-7 items-center gap-2 text-xs text-muted-foreground">
+        <span aria-live="polite">{t("count", { count: page.total })}</span>
         {pending && <Loader2 className="size-3.5 animate-spin" aria-label={t("loading")} />}
+        {activeFilterKeys(shown).length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-7 px-2 text-xs text-muted-foreground focus-mode:hidden"
+            onClick={() => change(clearAllFilters(shownRef.current))}
+          >
+            {t("clearAll")}
+          </Button>
+        )}
       </div>
 
       <div className={cn("transition-opacity", pending && "opacity-60")}>

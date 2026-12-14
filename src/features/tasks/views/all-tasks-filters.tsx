@@ -10,8 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  activeFilterKeys,
-  clearAllFilters,
   clearFilter,
   COMPLETED_PRESETS,
   DUE_RANGES,
@@ -118,20 +116,44 @@ export function AllTasksFilterBar({
 }) {
   const t = useTranslations("tasks.all");
   const lists = useFilterOptions(options);
+  const dayLabel = useDayLabel(today);
+
+  /** What an active filter is set to, in words ("Open, Done"); null when it isn't set. */
+  function summary(key: BarKey): string | null {
+    if (key === "completed") return filters.completed ? completedLabel(filters.completed) : null;
+    const names = selectedValues(filters, key).map((v) => lists[key].find((o) => o.value === v)?.label ?? "…");
+    if (key === "person" && filters.role) {
+      const role = t(`role.${filters.role}`);
+      return names.length ? t("chip.withRole", { values: joinNames(names), role }) : role;
+    }
+    return names.length ? joinNames(names) : null;
+  }
+
+  function joinNames(names: string[]) {
+    return names.length > 2 ? t("chip.more", { first: names.slice(0, 2).join(", "), count: names.length - 2 }) : names.join(", ");
+  }
+
+  function completedLabel(value: string) {
+    if (isCompletedPreset(value)) return t(`completed.${value}`);
+    const [from, to] = value.split("..");
+    if (from && to) return t("completed.range", { from: dayLabel(from), to: dayLabel(to) });
+    return from ? t("completed.since", { from: dayLabel(from) }) : t("completed.until", { to: dayLabel(to!) });
+  }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 focus-mode:hidden" role="toolbar" aria-label={t("title")}>
+    <div className="flex flex-wrap items-center gap-1 focus-mode:hidden" role="toolbar" aria-label={t("filtersLabel")}>
       {BAR_KEYS.map((key) => (
         <FilterButton
           key={key}
           label={t(`filters.${key}`)}
-          count={selectedValues(filters, key).length + (key === "person" && filters.role ? 1 : 0)}
+          summary={summary(key)}
           options={lists[key]}
           selected={selectedValues(filters, key)}
           searchable={SEARCHABLE.has(key)}
           searchPlaceholder={key === "project" ? t("project.search") : key === "person" ? t("person.search") : undefined}
           emptyText={key === "tag" ? t("tag.empty") : t("noMatches")}
           onPick={(value) => onChange(pick(filters, key, value))}
+          onClear={() => onChange(key === "person" ? { ...filters, person: [], role: null } : clearFilter(filters, key))}
           footer={
             key === "person" ? (
               <RolePicker value={filters.role} onChange={(role) => onChange({ ...filters, role })} />
@@ -146,46 +168,68 @@ export function AllTasksFilterBar({
   );
 }
 
+/**
+ * One filter. Unset it is a quiet button; set it becomes a pill that says what it's set to
+ * ("Status: Open, Done") with its own × to clear it, so the bar doubles as the row of chips.
+ */
 function FilterButton({
   label,
-  count,
+  summary,
   options,
   selected,
   searchable,
   searchPlaceholder,
   emptyText,
   onPick,
+  onClear,
   footer,
 }: {
   label: string;
-  count: number;
+  summary: string | null;
   options: Option[];
   selected: string[];
   searchable: boolean;
   searchPlaceholder?: string;
   emptyText: string;
   onPick: (value: string) => void;
+  onClear: () => void;
   footer?: React.ReactNode;
 }) {
-  const active = count > 0;
+  const t = useTranslations("tasks.all");
+  const active = summary !== null;
+  const text = active ? t("chip.values", { label, values: summary }) : label;
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant={active ? "secondary" : "outline"}
-          size="sm"
-          className={cn("h-8 gap-1 rounded-lg px-2.5 font-normal", active && "text-foreground")}
-          aria-label={active ? `${label} (${count})` : label}
-        >
-          {label}
-          {active && (
-            <span className="grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground">
-              {count}
-            </span>
-          )}
-          <ChevronDown className="size-3.5 text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
+      <span
+        className={cn(
+          "inline-flex h-8 max-w-full items-center rounded-full transition-colors",
+          active ? "bg-accent text-accent-foreground" : "text-muted-foreground",
+        )}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            title={active ? text : undefined}
+            className={cn(
+              "inline-flex h-full min-w-0 items-center gap-1 rounded-full text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              active ? "pr-1 pl-3 hover:bg-background/40" : "px-3 hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground",
+            )}
+          >
+            <span className="max-w-56 truncate">{text}</span>
+            {!active && <ChevronDown className="size-3.5 shrink-0 opacity-60" />}
+          </button>
+        </PopoverTrigger>
+        {active && (
+          <button
+            type="button"
+            aria-label={t("removeFilter", { label: text })}
+            onClick={onClear}
+            className="mr-1 grid size-6 shrink-0 place-items-center rounded-full outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
+      </span>
       <PopoverContent
         align="start"
         className="w-64 p-0"
@@ -301,9 +345,10 @@ function SortPicker({ value, onChange }: { value: TaskSort; onChange: (sort: Tas
   const t = useTranslations("tasks.all");
   return (
     <Select value={value} onValueChange={(v) => onChange(v as TaskSort)}>
-      <SelectTrigger size="sm" className="ml-auto h-8 shrink-0 gap-1.5 rounded-lg" aria-label={t("sortLabel")}>
+      <SelectTrigger size="sm" className="ml-auto h-8 shrink-0 gap-1.5 rounded-full border-0 bg-transparent text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted" aria-label={t("sortLabel")}>
         <ArrowDownUp className="size-3.5 text-muted-foreground" />
-        <SelectValue />
+        {/* Explicit text, so the label is there before the menu has mounted (no empty flash). */}
+        <SelectValue>{t(`sort.${value}`)}</SelectValue>
       </SelectTrigger>
       <SelectContent align="end">
         {SORTS.map((s) => (
@@ -313,77 +358,5 @@ function SortPicker({ value, onChange }: { value: TaskSort; onChange: (sort: Tas
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-/** One removable chip per active filter, plus "Clear all". */
-export function AllTasksChips({
-  filters,
-  options,
-  today,
-  onChange,
-}: {
-  filters: TaskFilters;
-  options: TaskFilterOptions;
-  today: string;
-  onChange: (next: TaskFilters) => void;
-}) {
-  const t = useTranslations("tasks.all");
-  const lists = useFilterOptions(options);
-  const dayLabel = useDayLabel(today);
-  const keys = activeFilterKeys(filters);
-  if (keys.length === 0) return null;
-
-  function valuesLabel(key: BarKey) {
-    const names = selectedValues(filters, key).map(
-      (v) => lists[key].find((o) => o.value === v)?.label ?? "…",
-    );
-    return names.length > 2 ? t("chip.more", { first: names.slice(0, 2).join(", "), count: names.length - 2 }) : names.join(", ");
-  }
-
-  function completedLabel(value: string) {
-    if (isCompletedPreset(value)) return t(`completed.${value}`);
-    const [from, to] = value.split("..");
-    if (from && to) return t("completed.range", { from: dayLabel(from), to: dayLabel(to) });
-    return from ? t("completed.since", { from: dayLabel(from) }) : t("completed.until", { to: dayLabel(to!) });
-  }
-
-  function label(key: FilterKey) {
-    if (key === "q") return t("chip.q", { value: filters.q });
-    if (key === "role") return t("chip.values", { label: t("filters.role"), values: t(`role.${filters.role!}`) });
-    if (key === "completed") return t("chip.values", { label: t("filters.completed"), values: completedLabel(filters.completed!) });
-    return t("chip.values", { label: t(`filters.${key}`), values: valuesLabel(key) });
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 focus-mode:hidden">
-      {keys.map((key) => {
-        const text = label(key);
-        return (
-          <span
-            key={key}
-            className="inline-flex h-7 max-w-full items-center gap-1 rounded-full bg-accent pr-1 pl-2.5 text-xs text-accent-foreground"
-          >
-            <span className="truncate">{text}</span>
-            <button
-              type="button"
-              aria-label={t("removeFilter", { label: text })}
-              onClick={() => onChange(clearFilter(filters, key))}
-              className="grid size-5 place-items-center rounded-full hover:bg-background/70"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
-        );
-      })}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 px-2 text-xs text-muted-foreground"
-        onClick={() => onChange(clearAllFilters(filters))}
-      >
-        {t("clearAll")}
-      </Button>
-    </div>
   );
 }
