@@ -102,6 +102,8 @@ export type TaskListProps = {
   focusToggle?: boolean;
   /** Extra controls at the end of each open row. */
   renderActions?: (task: TaskView) => React.ReactNode;
+  /** A badge at the end of every row, whatever its status (see `TaskRow`'s `badge`). */
+  renderBadge?: (task: TaskView) => React.ReactNode;
   className?: string;
   "aria-label"?: string;
 };
@@ -129,6 +131,7 @@ export function TaskList({
   sortable = true,
   focusToggle = true,
   renderActions,
+  renderBadge,
   className,
   "aria-label": ariaLabel,
 }: TaskListProps) {
@@ -325,6 +328,7 @@ export function TaskList({
                 onDatePickerOpenChange={(open) => setDatePickerFor(open ? task.id : null)}
                 onPlace={(p) => void actions.move(task, p)}
                 actions={renderActions?.(task)}
+                badge={renderBadge?.(task)}
               />
             </motion.div>
           ))}

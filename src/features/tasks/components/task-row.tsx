@@ -53,6 +53,8 @@ export type TaskRowProps = {
   onPlace?: (placement: Placement) => void;
   /** Extra controls at the end of the row (e.g. Leftovers quick moves). */
   actions?: React.ReactNode;
+  /** Shown at the end of every row, whatever its status (e.g. "Done 12 Dec" in All tasks). */
+  badge?: React.ReactNode;
   /**
    * Touch swipe gestures (touch devices only): right completes, left reschedules (needs `onPlace`).
    * Default true.
@@ -77,6 +79,7 @@ export function TaskRow({
   onDatePickerOpenChange,
   onPlace,
   actions,
+  badge,
   swipeable = true,
 }: TaskRowProps) {
   const t = useTranslations("tasks");
@@ -208,6 +211,7 @@ export function TaskRow({
                   // Phones wrap long titles to two lines instead of cutting them off.
                   "text-[15px] leading-snug break-words transition-colors duration-300 max-md:line-clamp-2 md:truncate md:text-sm",
                   done && "text-muted-foreground line-through decoration-muted-foreground/50",
+                  task.status === "cancelled" && "text-muted-foreground",
                 )}
               >
                 {task.title}
@@ -215,6 +219,7 @@ export function TaskRow({
               <TaskMeta task={task} ctx={ctx} showDate={showDate} showProject={showProject} hidePeople={hidePeople} className="mt-0.5" />
             </div>
 
+            {badge && <div className="shrink-0">{badge}</div>}
             {focused && !onToggleFocus && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-hidden />}
             {task.status === "open" && !completing && (
               <div className="flex shrink-0 items-center gap-0.5">
