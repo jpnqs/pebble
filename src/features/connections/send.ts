@@ -5,14 +5,13 @@ import { sendTask, withdrawHandoff } from "./actions";
 
 type Messages = {
   sentRequest: string;
-  sentInbox: string;
   withdraw: string;
   withdrawn: string;
   error: (code: string) => void;
 };
 
 /**
- * Sends a task to a connection and says where it landed, with "Withdraw" while it's only a request.
+ * Sends a task to a connection and says it's waiting for their answer.
  * Returns whether it was sent.
  */
 export async function sendTaskWithToast(
@@ -24,8 +23,7 @@ export async function sendTaskWithToast(
     messages.error(res.error);
     return false;
   }
-  if (res.data.delivery === "inbox") toast.success(messages.sentInbox);
-  else toast.success(messages.sentRequest);
+  toast.success(messages.sentRequest);
   return true;
 }
 

@@ -89,13 +89,13 @@ export async function namesFor(viewer: string, list: Connection[]): Promise<Map<
 
 const DEFAULT_FOLLOW_UP_DAYS = 3;
 
-/** A new handoff, landing as a request or (by the receiver's Inbox rule) straight in their Inbox. */
+/** A new handoff: a request at the top of the receiver's Inbox, until they accept or decline it. */
 export async function createHandoff(
   tx: Tx,
   c: Connection,
   from: string,
   task: { id: string; title: string; notes: string; dueDate: string | null },
-  opts: { delivery: "request" | "inbox"; source: "manual" | "ai"; today: string },
+  opts: { source: "manual" | "ai"; today: string },
 ) {
   const to = otherUser(c, from);
   const [h] = await tx
@@ -119,15 +119,15 @@ export async function createHandoff(
     actorId: from,
     type: "task_sent",
     handoffId: h!.id,
-    data: { title: task.title, via: opts.source, delivery: opts.delivery, notes: task.notes !== "", receiver: to },
+    data: { title: task.title, via: opts.source, delivery: "request", notes: task.notes !== "", receiver: to },
   });
-  if (opts.delivery === "inbox") return applyHandoff(tx, c, h!, "accept", { actorId: null, via: "rule" });
   return h!;
 }
 
 /**
  * Changes a handoff (accept, decline, withdraw, done, reopen) if the rules allow it for this side,
- * with what follows on both sides, and logs it. `actorId` null = the receiver's Inbox rule.
+ * with what follows on both sides, and logs it. `actorId` null = done by the system (older logs: the
+ * retired Inbox rule accepting on the receiver's behalf).
  */
 export async function applyHandoff(
   tx: Tx,

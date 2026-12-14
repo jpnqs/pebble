@@ -323,7 +323,7 @@ export function MeetingAi({
                       return (
                         <label
                           htmlFor={sendId}
-                          title={t("sendToHint", { name: connection.name, delivery: connection.delivery ?? "request" })}
+                          title={t("sendToHint", { name: connection.name })}
                           className="ml-9 flex w-fit cursor-pointer items-center gap-2 rounded-lg px-2 pb-2 text-xs text-muted-foreground"
                         >
                           <Checkbox

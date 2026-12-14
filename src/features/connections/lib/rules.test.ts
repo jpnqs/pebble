@@ -6,16 +6,17 @@ import {
   cleanReply,
   inviteExpiry,
   isMember,
+  normalizeRule,
   otherUser,
   pairKey,
   personOf,
   ruleOf,
   sideOf,
   transition,
-  type Rule,
+  type StoredRule,
 } from "./rules";
 
-const conn = (ruleA: Rule = "ask", ruleB: Rule = "ask", status: "active" | "ended" = "active") => ({
+const conn = (ruleA: StoredRule = "ask", ruleB: StoredRule = "ask", status: "active" | "ended" = "active") => ({
   userA: "ann",
   userB: "ben",
   status,
@@ -40,8 +41,8 @@ describe("membership", () => {
   });
 
   it("gives each side its own rule and Person", () => {
-    const c = conn("inbox", "off");
-    expect(ruleOf(c, "ann")).toBe("inbox");
+    const c = conn("ask", "off");
+    expect(ruleOf(c, "ann")).toBe("ask");
     expect(ruleOf(c, "ben")).toBe("off");
     expect(personOf(c, "ann")).toBe("p-ben");
     expect(personOf(c, "ben")).toBe("p-ann");
@@ -52,13 +53,21 @@ describe("membership", () => {
   });
 });
 
+describe("retired inbox rule", () => {
+  it("counts as ask, so a send still waits for an answer", () => {
+    expect(normalizeRule("inbox")).toBe("ask");
+    expect(normalizeRule("off")).toBe("off");
+    expect(ruleOf(conn("ask", "inbox"), "ben")).toBe("ask");
+    expect(checkSend(conn("ask", "inbox"), "ann", 0)).toEqual({ ok: true, to: "ben" });
+  });
+});
+
 describe("checkSend", () => {
   it("follows the receiver's rule", () => {
-    expect(checkSend(conn("ask", "ask"), "ann", 0)).toEqual({ ok: true, delivery: "request", to: "ben" });
-    expect(checkSend(conn("ask", "inbox"), "ann", 0)).toEqual({ ok: true, delivery: "inbox", to: "ben" });
+    expect(checkSend(conn("ask", "ask"), "ann", 0)).toEqual({ ok: true, to: "ben" });
     expect(checkSend(conn("ask", "off"), "ann", 0)).toEqual({ ok: false, error: "blocked" });
     // The sender's own rule doesn't matter.
-    expect(checkSend(conn("off", "inbox"), "ann", 0)).toMatchObject({ ok: true, delivery: "inbox" });
+    expect(checkSend(conn("off", "ask"), "ann", 0)).toEqual({ ok: true, to: "ben" });
   });
 
   it("refuses outsiders, ended connections and too many sends", () => {

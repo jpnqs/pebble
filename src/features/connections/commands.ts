@@ -91,7 +91,6 @@ export function useConnectionsCommands(): PaletteCommand[] {
             { taskId: task.id, connectionId: p.connectionId },
             {
               sentRequest: t("send.sentRequest", { name: p.name }),
-              sentInbox: t("send.sentInbox", { name: p.name }),
               withdraw: t("send.withdraw"),
               withdrawn: t("send.withdrawn"),
               error: showError,

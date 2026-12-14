@@ -1,6 +1,6 @@
 "use client";
 
-import { Inbox, Loader2, MessageSquare, Send, UserRoundCheck } from "lucide-react";
+import { Loader2, MessageSquare, Send, UserRoundCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -41,7 +41,6 @@ export function TaskHandoffField({ task }: { task: { id: string; title: string; 
 
   const messages = (name: string) => ({
     sentRequest: t("send.sentRequest", { name }),
-    sentInbox: t("send.sentInbox", { name }),
     withdraw: t("send.withdraw"),
     withdrawn: t("send.withdrawn"),
     error: showError,
@@ -170,9 +169,9 @@ function SendPicker({
                   "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-muted disabled:opacity-50 disabled:hover:bg-transparent",
                 )}
               >
-                {busy === p.connectionId ? <Loader2 className="size-4 animate-spin" /> : p.delivery === "inbox" ? <Inbox className="size-4 text-muted-foreground" /> : <Send className="size-4 text-muted-foreground" />}
+                {busy === p.connectionId ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4 text-muted-foreground" />}
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                <span className="text-xs text-muted-foreground">{p.delivery === null ? t("off") : p.delivery === "inbox" ? t("inbox") : t("asks")}</span>
+                <span className="text-xs text-muted-foreground">{p.delivery === null ? t("off") : t("asks")}</span>
               </button>
             </li>
           ))}

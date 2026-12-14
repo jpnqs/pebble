@@ -2,18 +2,16 @@
   "title": "Connections",
   "rules": {
     "ask": "Ask me",
-    "inbox": "Add to my inbox",
+    "inbox": "Add to my inbox (retired)",
     "off": "Off"
   },
   "ruleHints": {
-    "ask": "Their tasks arrive as requests you accept or decline",
-    "inbox": "Their tasks go straight into your Inbox, never onto a day",
+    "ask": "Their tasks wait at the top of your Inbox until you accept or decline them",
     "off": "They can't send you tasks"
   },
   "ruleLabel": "Tasks from {name}",
   "theirRule": {
     "ask": "{name} accepts your tasks as requests",
-    "inbox": "Your tasks go straight into {name}'s Inbox",
     "off": "{name} isn't taking tasks right now"
   },
   "settings": {
@@ -84,10 +82,8 @@
     "none": "Connect with someone first (Settings → Connections)",
     "includeNotes": "Include notes",
     "asks": "asks first",
-    "inbox": "straight to inbox",
     "off": "not taking tasks",
-    "sentRequest": "Sent to {name}: waiting for an answer",
-    "sentInbox": "Sent to {name}: it's in their Inbox",
+    "sentRequest": "Sent to {name}: it waits in their Inbox for an answer",
     "withdraw": "Withdraw",
     "withdrawn": "Request withdrawn"
   },

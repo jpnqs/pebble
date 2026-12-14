@@ -4,8 +4,17 @@
  * Server code (`server/connections/*`) runs every read and write through these.
  */
 
-export const RULES = ["ask", "inbox", "off"] as const;
+/**
+ * What a user accepts from the other side: their tasks as requests to accept or decline, or none.
+ * A sent task always waits in the receiver's Inbox for their answer; nothing lands unasked.
+ */
+export const RULES = ["ask", "off"] as const;
 export type Rule = (typeof RULES)[number];
+/** As stored: "inbox" (straight into the Inbox) was retired and counts as "ask". */
+export type StoredRule = Rule | "inbox";
+
+/** A stored rule as it applies today. */
+export const normalizeRule = (rule: StoredRule): Rule => (rule === "off" ? "off" : "ask");
 
 export const HANDOFF_STATUSES = ["pending", "accepted", "declined", "done", "withdrawn"] as const;
 export type HandoffStatus = (typeof HANDOFF_STATUSES)[number];
@@ -17,7 +26,7 @@ export const SEND_LIMIT_PER_DAY = 20;
 export const REPLY_MAX = 280;
 
 type Members = { userA: string; userB: string };
-type WithRules = Members & { status: "active" | "ended"; ruleA: Rule; ruleB: Rule };
+type WithRules = Members & { status: "active" | "ended"; ruleA: StoredRule; ruleB: StoredRule };
 type WithPeople = Members & { personA: string | null; personB: string | null };
 
 /** One connection per pair, whoever invited whom. */
@@ -42,7 +51,7 @@ export function otherUser(c: Members, userId: string) {
 export function ruleOf(c: WithRules, userId: string): Rule {
   const side = sideOf(c, userId);
   if (!side) throw new Error("not_member");
-  return side === "a" ? c.ruleA : c.ruleB;
+  return normalizeRule(side === "a" ? c.ruleA : c.ruleB);
 }
 
 /** `userId`'s own Person for the other side. */
@@ -56,10 +65,9 @@ export function personOf(c: WithPeople, userId: string) {
 export const ruleColumn = (side: "a" | "b") => (side === "a" ? "ruleA" : "ruleB");
 export const personColumn = (side: "a" | "b") => (side === "a" ? "personA" : "personB");
 
-export type Delivery = "request" | "inbox";
-export type SendCheck = { ok: true; delivery: Delivery; to: string } | { ok: false; error: "not_member" | "ended" | "blocked" | "limit" };
+export type SendCheck = { ok: true; to: string } | { ok: false; error: "not_member" | "ended" | "blocked" | "limit" };
 
-/** Can `from` send a task now, and where does it land? Decided by the receiver's rule. */
+/** Can `from` send a task now? Only the receiver's rule can stop it; it always arrives as a request. */
 export function checkSend(c: WithRules, from: string, sentLastDay: number): SendCheck {
   if (!isMember(c, from)) return { ok: false, error: "not_member" };
   if (c.status !== "active") return { ok: false, error: "ended" };
@@ -67,7 +75,7 @@ export function checkSend(c: WithRules, from: string, sentLastDay: number): Send
   const rule = ruleOf(c, to);
   if (rule === "off") return { ok: false, error: "blocked" };
   if (sentLastDay >= SEND_LIMIT_PER_DAY) return { ok: false, error: "limit" };
-  return { ok: true, delivery: rule === "inbox" ? "inbox" : "request", to };
+  return { ok: true, to };
 }
 
 export type HandoffAction = "accept" | "decline" | "withdraw" | "done" | "reopen";

@@ -218,13 +218,13 @@ const sendInput = z.object({
   includeNotes: z.boolean().default(false),
 });
 
-/** Sends one of my open tasks. Where it lands is up to their rule: a request, or their Inbox. */
-export async function sendTask(input: z.input<typeof sendInput>): Promise<ConnectionResult<{ delivery: "request" | "inbox"; name: string }>> {
+/** Sends one of my open tasks. It waits in their Inbox as a request until they accept or decline it. */
+export async function sendTask(input: z.input<typeof sendInput>): Promise<ConnectionResult<{ name: string }>> {
   try {
     const ctx = await getUserContext();
     const data = sendInput.parse(input);
     const sent = await sentLastDay(data.connectionId, ctx.userId);
-    const result = await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       const c = await memberConnection(tx, ctx.userId, data.connectionId, { lock: true });
       const check = checkSend(c, ctx.userId, sent);
       if (!check.ok) throw new ConnectionError(check.error);
@@ -244,12 +244,11 @@ export async function sendTask(input: z.input<typeof sendInput>): Promise<Connec
         c,
         ctx.userId,
         { id: task.id, title: task.title, notes: data.includeNotes ? task.notes : "", dueDate: task.dueDate },
-        { delivery: check.delivery, source: data.source, today: ctx.today },
+        { source: data.source, today: ctx.today },
       );
-      return { delivery: check.delivery };
     });
     const people = await connectedPeople(ctx.userId);
-    return done({ ...result, name: people.find((p) => p.connectionId === data.connectionId)?.name ?? "" });
+    return done({ name: people.find((p) => p.connectionId === data.connectionId)?.name ?? "" });
   } catch (e) {
     return failed(e);
   }

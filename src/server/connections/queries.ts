@@ -119,7 +119,8 @@ async function handoffsOf(userId: string, connectionId: string, limit = 20): Pro
   }));
 }
 
-export type ConnectedPerson = { connectionId: string; personId: string | null; name: string; delivery: "request" | "inbox" | null };
+/** `delivery` is null while they don't take tasks from me ("Off"); otherwise sends arrive as requests. */
+export type ConnectedPerson = { connectionId: string; personId: string | null; name: string; delivery: "request" | null };
 
 /** Who `userId` can send tasks to, and where they'd land (null = they're not taking any). */
 export async function connectedPeople(userId: string): Promise<ConnectedPerson[]> {
@@ -127,7 +128,7 @@ export async function connectedPeople(userId: string): Promise<ConnectedPerson[]
     connectionId: c.id,
     personId: c.personId,
     name: c.name,
-    delivery: c.theirRule === "off" ? null : c.theirRule === "inbox" ? "inbox" : "request",
+    delivery: c.theirRule === "off" ? null : "request",
   }));
 }
 

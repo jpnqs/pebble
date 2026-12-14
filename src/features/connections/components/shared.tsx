@@ -6,7 +6,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { RULES, type Rule } from "../lib/rules";
+import { RULES, type Rule, type StoredRule } from "../lib/rules";
 import type { EventView } from "@/server/connections/queries";
 
 const noopSubscribe = () => () => {};
@@ -34,7 +34,7 @@ export function useConnectionError() {
   return useCallback((code: string) => toast.error(t(ERRORS.has(code) ? (code as "failed") : "failed")), [t]);
 }
 
-/** "Ask me / Add to my inbox / Off", with what each means. */
+/** "Ask me / Off", with what each means. */
 export function RuleSelect({
   value,
   onChange,
@@ -82,7 +82,7 @@ export function useEventLine() {
       let text: string;
       switch (e.type) {
         case "rule_changed":
-          text = t("events.rule_changed", { who, name, rule: t(`rules.${(e.data.rule as Rule) ?? "ask"}`) });
+          text = t("events.rule_changed", { who, name, rule: t(`rules.${(e.data.rule as StoredRule) ?? "ask"}`) });
           break;
         case "task_accepted":
           text = t("events.task_accepted", { who, name, title, toYou: String(e.toYou) });

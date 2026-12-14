@@ -97,7 +97,7 @@
     "mine": "For you",
     "waitingOn": "Waiting on {name}",
     "sendTo": "Send to {name}'s Pebble",
-    "sendToHint": "{name} is connected: they get it as {delivery, select, inbox {a task in their Inbox} other {a request to accept}}",
+    "sendToHint": "{name} is connected: they get it as a request to accept",
     "sent": "{count, plural, one {Sent # to a connection} other {Sent # to connections}}",
     "due": "Due {day}",
     "nudge": "Nudge {day}",
