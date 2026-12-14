@@ -1,7 +1,8 @@
 /**
  * Quick-add parser: turns one line like
  *   `Review gateway spec fri 14:00 #platform @anna !high ~30m`
- * into structured task fields. Pure and deterministic: "now" comes in as `today` (+ `weekStartsOn`),
+ * into structured task fields. `@anna` links a person (and sends the task when Anna is a connected Pebble
+ * user, decided by `pickRecipient()`); `!@anna` links her privately, never sent. Pure and deterministic: "now" comes in as `today` (+ `weekStartsOn`),
  * so the same input always gives the same output (and server/client agree).
  *
  * Philosophy: be conservative. A word is only eaten when it is unambiguously a token; anything
@@ -18,6 +19,7 @@ export type TokenKind =
   | "due"
   | "project"
   | "person"
+  | "privatePerson"
   | "waiting"
   | "priority"
   | "estimate"
@@ -42,7 +44,10 @@ export type ParsedQuickAdd = {
   priority?: number;
   estimateMin?: number;
   projectName?: string;
+  /** Everyone mentioned with `@` or `!@` (all get linked to the task). */
   people: string[];
+  /** The subset written `!@name`: linked, but never sent to their Pebble. */
+  privatePeople?: string[];
   waitingOn?: string[];
   /** RRULE string, e.g. `RRULE:FREQ=WEEKLY;BYDAY=MO`. */
   recurrence?: string;
@@ -187,6 +192,17 @@ export function parseQuickAdd(input: string, opts: ParseOptions): ParsedQuickAdd
     const name = cleanName(m[1]!);
     result.projectName = name;
     take(m.index!, m.index! + m[0].length, "project", name);
+  });
+
+  const samePerson = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  // !@person: linked privately (never sent). Before @person, which would otherwise not see the "!".
+  scanInput(new RegExp(`${B}!@${NAME}${E}`, "gu"), (m) => {
+    const name = cleanName(m[1]!);
+    if (!result.people.some((p) => samePerson(p, name))) result.people.push(name);
+    const priv = (result.privatePeople ??= []);
+    if (!priv.some((p) => samePerson(p, name))) priv.push(name);
+    take(m.index!, m.index! + m[0].length, "privatePerson", name);
   });
 
   // @person

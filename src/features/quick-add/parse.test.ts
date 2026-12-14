@@ -130,6 +130,20 @@ describe("parseQuickAdd", () => {
       expect(p('Spec #"Q1 Launch" now')).toMatchObject({ title: "Spec now", projectName: "Q1 Launch" });
     });
 
+    it("marks !@name as private, still linked", () => {
+      const r = p("Sync !@anna @ben !@\"Carla M\"");
+      expect(r.title).toBe("Sync");
+      expect(r.people).toEqual(["anna", "Carla M", "ben"]);
+      expect(r.privatePeople).toEqual(["anna", "Carla M"]);
+      expect(r.tokens.filter((t) => t.kind === "privatePerson").map((t) => t.label)).toEqual(["anna", "Carla M"]);
+    });
+
+    it("doesn't confuse !@ with priority and keeps plain @ public", () => {
+      const r = p("Call !@anna !high");
+      expect(r).toMatchObject({ title: "Call", priority: 3, people: ["anna"], privatePeople: ["anna"] });
+      expect(p("Call @anna").privatePeople).toBeUndefined();
+    });
+
     it("collects multiple people, dedupes, supports quotes", () => {
       const r = p('Sync @anna @Ben-Li @"Carla M" @Anna');
       expect(r.people).toEqual(["anna", "Ben Li", "Carla M"]);
