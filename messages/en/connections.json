@@ -34,7 +34,7 @@
     "copied": "Invite link copied",
     "expires": "Works once, until {date}",
     "fromPerson": "Connect on Pebble",
-    "fromPersonHint": "Send {name} an invite link to hand tasks to each other",
+    "fromPersonHint": "Send {name} an invite link to hand tasks to each other.",
     "share": "Pebble invite"
   },
   "accept": {
