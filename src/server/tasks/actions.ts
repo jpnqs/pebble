@@ -18,6 +18,7 @@ import {
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
+import { syncHandoffs } from "@/server/connections/sync";
 import { getUserContext } from "@/server/context";
 import { resolvePersonId, resolveProjectId } from "./resolve";
 
@@ -300,6 +301,8 @@ export async function setTaskStatus(
       else if (status === "open" && current.status === "done") occurrence = await removeNextOccurrence(tx, ctx, current);
       return occurrence ? { ...task!, occurrence } : task!;
     });
+    // A task someone sent you (or one you sent) tells the other side.
+    if (current.status !== status) await syncHandoffs(ctx.userId, id, status);
     return done(result);
   } catch (e) {
     return fail(e);
@@ -376,6 +379,7 @@ export async function deleteTask(id: string): Promise<ActionResult<Task>> {
   try {
     const ctx = await getUserContext();
     const task = await ownedTask(ctx.userId, id);
+    await syncHandoffs(ctx.userId, id, "deleted");
     await db.delete(tasks).where(eq(tasks.id, id));
     return done(task);
   } catch (e) {
