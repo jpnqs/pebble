@@ -203,8 +203,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Connections** (`features/connections/`): Pebble users connected by invite link hand each other tasks. These are
   the only tables two accounts share, so every read and write goes through `server/connections/*`, which checks
   membership with the pure rules in `connections/lib/rules.ts` (tested) and writes an event to the append-only
-  `connection_events` log in the same transaction (a trigger rejects edits). The receiver's rule decides delivery;
-  nothing lands on a day without them. Their copy is created with `server/tasks/system.ts`; `setTaskStatus` and
+  `connection_events` log in the same transaction (a trigger rejects edits). A sent task is always a request in the
+  receiver's Inbox until they accept or decline it (their rule is only `ask` or `off`; read it with `ruleOf()`, which
+  treats the retired `inbox` value as `ask`), and nothing lands on a day without them. Their copy is created with `server/tasks/system.ts`; `setTaskStatus` and
   `deleteTask` call `syncHandoffs()` so both sides stay in step. Show the other side only by name (their own Person's
   name or account name), never by email. New event types need a line in `messages/en/connections.json` `events`.
 - **All tasks** (`/tasks`, `features/tasks/views/all-tasks-*.tsx`, `G A`): filters live in the URL query string and are

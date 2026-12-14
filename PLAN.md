@@ -93,14 +93,16 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
 - **Send:** "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
   item's owner is a connected person, the AI suggestion offers "Send to Anna's Pebble", off until ticked. Notes only
   go along when asked. The sender's task becomes "waiting on" that person (follow-up on the due date or in 3 days).
-- **The receiver decides, per person:** *Ask me* (default: a request at the top of the Inbox to accept or decline,
-  with an optional reply line) · *Add to my inbox* (created straight away, but only in the Inbox, never on a day) ·
-  *Off* (they can't send). Max 20 sends per person a day.
+- **Always a request in the Inbox:** every sent task waits at the top of the receiver's Inbox ("Sent to you") until
+  they accept (it becomes their own Inbox task) or decline, with an optional reply line. Nothing lands unasked.
+  Per person the receiver can only switch sending *Off*. Max 20 sends per person a day. (Decided 14 Dec 2026: the
+  former "Add to my inbox" rule is retired; stored ones were moved to *Ask me*.)
 - **Linked status only:** the receiver gets their own task (rename, plan, private notes). The sender sees accepted /
   declined / done plus the reply; the receiver finishing closes the sender's task, reopening opens it again;
   cancelling or deleting their copy counts as declining. Deleting a task still waiting for an answer withdraws it.
 - **Audit:** each connection has an append-only activity log both sides see on the person's page (who, when, what,
-  and how: by hand, by the receiver's rule, from a confirmed AI suggestion, or by changing the task). A database
+  and how: by hand, from a confirmed AI suggestion, or by changing the task; older entries may say "by the
+  receiver's rule" from the retired Inbox rule). A database
   trigger rejects edits; disconnecting (either side, any time) withdraws open requests and keeps the Person and log.
 - Requests are checked about once a minute while Pebble is open (a quiet toast); no email or push yet.
 
@@ -226,10 +228,10 @@ Tables:
 - `focus_sessions`: taskId (kept null if the task is deleted), startedAt, endedAt, minutes, plannedMin, completedTask
 - `connection_invites`: inviter, tokenHash, personId (inviter's Person), expiresAt, usedAt, usedBy
 - `connections` (shared by two users): userA (inviter), userB, pairKey (one per pair, reused on reconnect), status,
-  ruleA / ruleB (`ask` | `inbox` | `off`: what each accepts from the other), personA / personB (each side's Person)
+  ruleA / ruleB (`ask` | `off`: what each accepts from the other; a leftover `inbox` reads as `ask`), personA / personB (each side's Person)
 - `handoffs`: connectionId, fromUser, toUser, senderTaskId, receiverTaskId, title, notes, dueDate, status
   (`pending` | `accepted` | `declined` | `done` | `withdrawn`), source (`manual` | `ai`), reply, respondedAt, doneAt
-- `connection_events` (append-only): connectionId, actorId (null = the receiver's rule), type, handoffId, data, at
+- `connection_events` (append-only): connectionId, actorId (null = the system, e.g. the retired Inbox rule), type, handoffId, data, at
 - Auth tables managed by Better Auth
 
 ## Phases
