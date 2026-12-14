@@ -351,3 +351,14 @@ export function completedRange(value: string | null, today: ISODate, weekStartsO
 export function isCompletedPreset(value: string | null): value is CompletedPreset {
   return value !== null && (COMPLETED_PRESETS as readonly string[]).includes(value);
 }
+
+/**
+ * Whether a task still belongs in the list after an optimistic change on the client. Only status and
+ * place are checked (the rest is left to the server's next render), so a task completed while the
+ * view shows open tasks leaves at once, and one reopened in a "done" view does too.
+ */
+export function stillMatches(task: { status: TaskStatus; list: TaskListKind }, filters: TaskFilters): boolean {
+  if (filters.status.length > 0 && !filters.status.includes(task.status)) return false;
+  if (filters.list.length > 0 && !filters.list.includes(task.list)) return false;
+  return true;
+}

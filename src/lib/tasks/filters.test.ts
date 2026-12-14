@@ -11,6 +11,7 @@ import {
   parseCompleted,
   parseFilters,
   serializeFilters,
+  stillMatches,
   toggleValue,
   whenRangeSpec,
   type TaskFilters,
@@ -183,5 +184,16 @@ describe("date ranges", () => {
     expect(completedRange("..2026-11-30", today, 1)).toEqual({ to: "2026-11-30" });
     expect(completedRange("nonsense", today, 1)).toBeNull();
     expect(completedRange(null, today, 1)).toBeNull();
+  });
+});
+
+describe("stillMatches", () => {
+  it("checks status and place only", () => {
+    const task = { status: "done" as const, list: "active" as const };
+    expect(stillMatches(task, EMPTY_FILTERS)).toBe(true);
+    expect(stillMatches(task, { ...EMPTY_FILTERS, status: ["open"] })).toBe(false);
+    expect(stillMatches(task, { ...EMPTY_FILTERS, status: ["open", "done"], list: ["active"] })).toBe(true);
+    expect(stillMatches(task, { ...EMPTY_FILTERS, list: ["inbox"] })).toBe(false);
+    expect(stillMatches(task, { ...EMPTY_FILTERS, priority: [3] })).toBe(true);
   });
 });
