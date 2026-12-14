@@ -42,7 +42,7 @@ Each step is small and skippable. When a routine is done there's a quiet closing
 | **Custom checklist routines** | Your own, optionally on weekdays + time | e.g. "Monday kickoff", "1:1 prep", "Sprint planning prep": a named list of checklist steps, run like the others |
 
 Principles: no guilt, no streak pressure (just a quiet "rhythm" dot row of completed routines), never more than one thing on screen,
-everything skippable, resumable mid-run. Later ideas: focus session (one task + timer, everything else hidden), meeting prep from a person's open items, monthly review.
+everything skippable, resumable mid-run. Later ideas: meeting prep from a person's open items, monthly review.
 
 ### Mindful moments
 
@@ -55,6 +55,37 @@ Gentle in-app nudges to **breathe**, **stand up** or **take a walk** (Settings �
 - Logged stand-ups and walks count in the Breathe card's rhythm dots, like routines. Palette: log a stand-up or walk,
   pause reminders for today.
 
+### Focus sessions
+
+A companion screen for heads-down work (`Shift+F`, palette, "Focus on this" in the task detail): Pebble large in
+the middle, one task and an optional timer below, for reading or typing next to it.
+- Pick a task (today's focus tasks first, then the rest of today, then leftovers) and 25 min, 50 min or no timer
+  (remembered per device). The clock also shows in the tab title.
+- Space pauses; when the timer ends Pebble cheers once (and a background tab notifies, if allowed):
+  **Done** (completes the task, with undo), **10 more min**, or **Break** → Breathe / take a walk / just stop. Esc ends.
+- The session lives on the device (survives a reload) and is saved when it ends (≥ 1 min): the task shows
+  "Focused 2× · 75 min". The corner Pebble and mindful reminders wait while it's open. No streaks, no stats page.
+
+## Connections (sending tasks to other Pebble users)
+
+Two Pebble users can connect and hand each other tasks. Nothing is fully automatic, and everything is on record.
+- **Connect:** a single-use invite link (Settings → Connections, a person's page, or the palette; valid 7 days, only a
+  hash is stored). Nobody can be searched for. Accepting links the connection to a Person on both sides (picked or
+  created; each side keeps its own name and notes).
+- **Send:** "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
+  item's owner is a connected person, the AI suggestion offers "Send to Anna's Pebble", off until ticked. Notes only
+  go along when asked. The sender's task becomes "waiting on" that person (follow-up on the due date or in 3 days).
+- **The receiver decides, per person:** *Ask me* (default: a request at the top of the Inbox to accept or decline,
+  with an optional reply line) · *Add to my inbox* (created straight away, but only in the Inbox, never on a day) ·
+  *Off* (they can't send). Max 20 sends per person a day.
+- **Linked status only:** the receiver gets their own task (rename, plan, private notes). The sender sees accepted /
+  declined / done plus the reply; the receiver finishing closes the sender's task, reopening opens it again;
+  cancelling or deleting their copy counts as declining. Deleting a task still waiting for an answer withdraws it.
+- **Audit:** each connection has an append-only activity log both sides see on the person's page (who, when, what,
+  and how: by hand, by the receiver's rule, from a confirmed AI suggestion, or by changing the task). A database
+  trigger rejects edits; disconnecting (either side, any time) withdraws open requests and keeps the Person and log.
+- Requests are checked about once a minute while Pebble is open (a quiet toast); no email or push yet.
+
 ## Interaction
 
 **Keyboard**
@@ -64,7 +95,7 @@ Gentle in-app nudges to **breathe**, **stand up** or **take a walk** (Settings �
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
 - `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines
-- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe
+- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session
 - In meeting notes: `Ctrl Enter` on a line → turns it into a task (keeps a link back to the meeting)
 
 **Feel:** check-off animation, optimistic updates, undo toasts instead of confirm dialogs, a quiet "day done" moment.
@@ -106,6 +137,13 @@ Tables:
 - `week_logs`: weekStart, intention, wins
 - `routines` (custom checklist routines): name, steps (jsonb), weekdays, time, active, rank
 - `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | `breathe` | custom id; `stand` / `walk` = logged mindful moments), date, currentStep, data (jsonb), startedAt, completedAt
+- `focus_sessions`: taskId (kept null if the task is deleted), startedAt, endedAt, minutes, plannedMin, completedTask
+- `connection_invites`: inviter, tokenHash, personId (inviter's Person), expiresAt, usedAt, usedBy
+- `connections` (shared by two users): userA (inviter), userB, pairKey (one per pair, reused on reconnect), status,
+  ruleA / ruleB (`ask` | `inbox` | `off`: what each accepts from the other), personA / personB (each side's Person)
+- `handoffs`: connectionId, fromUser, toUser, senderTaskId, receiverTaskId, title, notes, dueDate, status
+  (`pending` | `accepted` | `declined` | `done` | `withdrawn`), source (`manual` | `ai`), reply, respondedAt, doneAt
+- `connection_events` (append-only): connectionId, actorId (null = the receiver's rule), type, handoffId, data, at
 - Auth tables managed by Better Auth
 
 ## Phases
@@ -130,6 +168,11 @@ Tables:
      week forgiven, no guilt). No sound; game elements stay inside Pebble Mode. Saved per account.
 9. **Mindful moments:** ✅ Breathe routine, ✅ in-app reminders to breathe / stand up / walk (interval + work window),
    ✅ per-device browser notifications, ✅ moments in the rhythm dots
-10. **Later:** Web Push for mindful reminders (service worker, phones, closed tabs), read-only Outlook/M365 overlay, focus session with a timer (builds on focus mode), light stats,
+10. **Focus sessions** (`Shift+F`): ✅ companion screen with a big Pebble, one task, 25/50/open timer, Done / keep going /
+   break, ✅ sessions saved and shown on the task
+11. **Connections:** ✅ invite links, ✅ Person on both sides, ✅ send tasks (detail, palette, meeting AI suggestions),
+   ✅ per-person rule (ask / inbox / off), ✅ status sync and reply line, ✅ append-only activity log on the person page
+12. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+   connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"

@@ -16,7 +16,7 @@ We follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Scopes (use when helpful):** `auth`, `db`, `ui`, `shell`, `palette`, `tasks`, `projects`, `people`, `meetings`, `routines`, `mindful`, `i18n`, `deploy`
+- **Scopes (use when helpful):** `auth`, `db`, `ui`, `shell`, `palette`, `tasks`, `projects`, `people`, `meetings`, `routines`, `mindful`, `focus`, `connections`, `i18n`, `deploy`
 - Description: imperative, lowercase, no trailing period, max ~72 chars (`feat(tasks): add quick add parser`)
 - Breaking changes: `feat(db)!: ...` and/or a `BREAKING CHANGE:` footer
 - **Commit small and often:** one logical change per commit (a dependency setup, a component, a feature slice). Never mix refactors with features.
@@ -91,6 +91,8 @@ src/
   server/context.ts         getUserContext(): user, settings, today, weekStart (tz-aware)
   server/tasks/             task queries (listTasks, getTodayTasks, …) and actions (the only writer of tasks)
   server/ai/                per-user AI config (config.ts) and the only Claude caller (claude.ts)
+  server/connections/       the only reader/writer of tables shared by two users (core.ts, queries.ts, sync.ts)
+  server/tasks/system.ts    task writes made on a user's behalf (a task someone sent them, closing a waiting-on)
   lib/dates.ts              ISO-day helpers (todayIn, weekStartOf, dayBoundsIn, formatDay)
   lib/tasks/placement.ts    placement rules shared by server + optimistic client updates
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
@@ -103,7 +105,7 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`, `mindful`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`, `mindful`, `focus`, `connections`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
   Typing also searches tasks, projects and people on the server (`features/search/actions.ts`, debounced in
@@ -111,7 +113,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Integration slots:** components one feature renders and another owns are pre-created with fixed props, e.g.
   `features/routines/today-card.tsx` (rendered on Today), `features/week/today-timeline.tsx`,
   `features/projects/project-field.tsx` and `features/people/task-people-field.tsx` (task detail panel),
-  `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`.
+  `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`,
+  `features/focus/task-focus-field.tsx` and `features/connections/task-handoff-field.tsx` (task detail panel),
+  `features/connections/person-connection.tsx` (person page), `features/connections/incoming-requests.tsx` (Inbox).
   Keep their export names and props stable.
 - **Shared files** (schema, `server/tasks/*`, `lib/*`, shell, `messages/en/index.ts`, `package.json`): change only when
   necessary and in a dedicated commit; parallel work should stay inside its own feature folder.
@@ -182,6 +186,18 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   browser notifications are per device (`store.ts`). `MindfulHost` (app shell) checks every 30 s and waits while the
   user is busy. The Breathe session is the built-in `breathe` routine (`Shift+B`) and shares `BreathCircle` with
   Reset. Stand-ups and walks are logged as completed `routine_runs` (`stand` / `walk`) for the rhythm dots.
+- **Focus sessions** (`features/focus/`, `Shift+F`): a fullscreen companion screen (like Pebble Mode: lazy host in
+  the shell, owns the keys while open) with a big Pebble, one task and an optional timer. Timing is pure and tested
+  in `focus/lib/session.ts`; the running session lives on the device (`store.ts`, survives reloads) and is saved to
+  `focus_sessions` when it ends (≥ 1 min). Open it with `focusScreen.open(task?)`. The corner Pebble and
+  `MindfulHost` stay quiet while it's open.
+- **Connections** (`features/connections/`): Pebble users connected by invite link hand each other tasks. These are
+  the only tables two accounts share, so every read and write goes through `server/connections/*`, which checks
+  membership with the pure rules in `connections/lib/rules.ts` (tested) and writes an event to the append-only
+  `connection_events` log in the same transaction (a trigger rejects edits). The receiver's rule decides delivery;
+  nothing lands on a day without them. Their copy is created with `server/tasks/system.ts`; `setTaskStatus` and
+  `deleteTask` call `syncHandoffs()` so both sides stay in step. Show the other side only by name (their own Person's
+  name or account name), never by email. New event types need a line in `messages/en/connections.json` `events`.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
