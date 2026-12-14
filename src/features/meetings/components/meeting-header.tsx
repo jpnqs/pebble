@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
 import { ArrowLeft, CalendarDays, Check, FolderKanban, MoreHorizontal, Plus, Trash2, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import {
   DropdownMenu,
@@ -15,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDayLabel } from "@/features/tasks/components/task-meta";
 import { projectColor } from "@/features/tasks/lib/project-color";
 import { cn } from "@/lib/utils";
 import { deleteMeeting, restoreMeeting, setAttendees, updateMeeting, type UpdateMeetingInput } from "../actions";
@@ -25,7 +28,15 @@ import type { MeetingAttendee, MeetingDetail, MeetingProject } from "../queries"
 const pill =
   "inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40";
 
-export function MeetingHeader({ meeting, autoFocusTitle }: { meeting: MeetingDetail; autoFocusTitle?: boolean }) {
+export function MeetingHeader({
+  meeting,
+  ctx,
+  autoFocusTitle,
+}: {
+  meeting: MeetingDetail;
+  ctx: { today: string; weekStartsOn: number };
+  autoFocusTitle?: boolean;
+}) {
   const t = useTranslations("meetings");
   const router = useRouter();
   const [title, setTitle] = useState(meeting.title);
@@ -138,21 +149,50 @@ export function MeetingHeader({ meeting, autoFocusTitle }: { meeting: MeetingDet
       />
 
       <div className="-ml-2.5 flex flex-wrap items-center gap-1">
-        <label className={cn(pill, "relative cursor-pointer")}>
-          <CalendarDays className="size-4" />
-          <span className="sr-only">{t("header.date")}</span>
-          <input
-            type="date"
-            value={date}
-            required
-            onChange={(e) => changeDate(e.target.value)}
-            className="cursor-pointer bg-transparent text-sm text-foreground outline-none [color-scheme:light] dark:[color-scheme:dark]"
-          />
-        </label>
+        <DatePicker value={date} ctx={ctx} onChange={changeDate} />
         <ProjectPicker value={project} onChange={changeProject} />
         <AttendeePicker meetingId={meeting.id} initial={meeting.attendees} />
       </div>
     </header>
+  );
+}
+
+// ── Date picker ──────────────────────────────────────────────────────────────
+
+function DatePicker({
+  value,
+  ctx,
+  onChange,
+}: {
+  value: string;
+  ctx: { today: string; weekStartsOn: number };
+  onChange: (day: string) => void;
+}) {
+  const t = useTranslations("meetings.header");
+  const dayLabel = useDayLabel(ctx.today);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={cn(pill, "text-foreground")} aria-label={t("date")} title={format(parseISO(value), "PPPP")}>
+        <CalendarDays className="size-4 text-muted-foreground" />
+        {dayLabel(value)}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-2">
+        <Calendar
+          mode="single"
+          required
+          selected={parseISO(value)}
+          defaultMonth={parseISO(value)}
+          weekStartsOn={ctx.weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
+          onSelect={(d) => {
+            onChange(format(d, "yyyy-MM-dd"));
+            setOpen(false);
+          }}
+          className="p-0"
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 

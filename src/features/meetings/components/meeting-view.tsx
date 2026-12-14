@@ -39,7 +39,7 @@ export function MeetingView({
 
   return (
     <article>
-      <MeetingHeader meeting={meeting} autoFocusTitle={isNew} />
+      <MeetingHeader meeting={meeting} ctx={ctx} autoFocusTitle={isNew} />
       <NotesEditor meetingId={meeting.id} initialNotes={meeting.notes} onNotesChange={onNotesChange} />
       <MeetingAi
         meetingId={meeting.id}
