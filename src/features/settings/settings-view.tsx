@@ -19,6 +19,7 @@ import type { AiSettingsView } from "@/server/ai/config";
 import { updateProfile, updateSettings, type SettingsPatch } from "./actions";
 import { AiSettings } from "./ai-settings";
 import { DeleteAccount } from "./delete-account";
+import { NavSettingsCard } from "./nav-settings";
 import { PasswordForm } from "./password-form";
 import { Row, Section } from "./section";
 import { TimezoneSelect } from "./timezone-select";
@@ -287,6 +288,8 @@ export function SettingsView({
           </ToggleGroup>
         </Row>
       </Section>
+
+      <NavSettingsCard />
 
       <PebblePhoneSettings />
 

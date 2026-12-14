@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { userSettings } from "@/db/schema";
+import { normalizeNavLayout, type NavLayout } from "@/components/shell/nav-layout";
 import { isModelChoice, type AiModelInfo, type AiResult } from "@/lib/ai/models";
 import { auth } from "@/lib/auth";
 import { checkApiKey, listModels } from "@/server/ai/claude";
@@ -58,6 +59,27 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
   await db
     .update(userSettings)
     .set(parsed.data)
+    .where(eq(userSettings.userId, userId));
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const navLayoutInput = z
+  .object({
+    order: z.array(z.string()).max(40),
+    hidden: z.array(z.string()).max(40),
+    tabs: z.array(z.string()).max(10),
+  })
+  .strict();
+
+/** Replace the sidebar and phone tab bar layout (normalized before it's stored). */
+export async function saveNavLayout(input: NavLayout): Promise<ActionResult> {
+  const parsed = navLayoutInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { userId } = await getUserContext();
+  await db
+    .update(userSettings)
+    .set({ nav: normalizeNavLayout(parsed.data) })
     .where(eq(userSettings.userId, userId));
   revalidatePath("/", "layout");
   return { ok: true };

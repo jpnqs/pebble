@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, CalendarDays, Gauge, Globe, KeyRound, UserRound } from "lucide-react";
+import { AlarmClock, CalendarDays, Gauge, Globe, KeyRound, PanelLeft, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { PaletteCommand } from "@/components/shell/commands";
@@ -16,6 +16,7 @@ export function useSettingsCommands(): PaletteCommand[] {
     { id: "settings-capacity", group: "preferences", label: t("setCapacity"), icon: Gauge, keywords: ["settings", "focus", "hours"], run: go("planning") },
     { id: "settings-week-start", group: "preferences", label: t("weekStart"), icon: CalendarDays, keywords: ["settings", "monday", "sunday", "review"], run: go("planning") },
     { id: "settings-routines", group: "preferences", label: t("routineTimes"), icon: AlarmClock, keywords: ["settings", "morning", "evening"], run: go("routines") },
+    { id: "settings-navigation", group: "preferences", label: t("customizeNav"), icon: PanelLeft, keywords: ["settings", "sidebar", "tab bar", "menu", "hide", "reorder"], run: go("navigation") },
     { id: "settings-profile", group: "preferences", label: t("editProfile"), icon: UserRound, keywords: ["settings", "name", "account"], run: go("profile") },
     { id: "settings-password", group: "preferences", label: t("changePassword"), icon: KeyRound, keywords: ["settings", "security", "account"], run: go("profile") },
   ];
