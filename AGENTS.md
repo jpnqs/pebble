@@ -129,6 +129,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 
 - **Auth:** protect data in server code with `requireUser()` (`src/lib/session.ts`); `proxy.ts` is only an optimistic redirect. Every user-owned table gets a `user_id` and every query filters by it.
 - **Cache Components:** anything reading cookies/headers/session goes inside `<Suspense>`. Read `node_modules/next/dist/docs/` before using unfamiliar Next APIs.
+  Instant navigation checks run only on segments that export `instant` (`validationLevel: "manual-warning"` in
+  `next.config.ts`): the dev check renders without cookies, so every signed-in page would redirect to sign-in.
 - **DB:** columns are camelCase in TS, snake_case in SQL (`casing: "snake_case"`). Table names are plural.
 - **i18n:** no hardcoded UI strings; add keys to `messages/en/<namespace>.json` and use `useTranslations` / `getTranslations`.
 - **Dates:** days are ISO strings in the user's timezone (`ctx.today`); never use `new Date()` to decide what "today" is on the server.
