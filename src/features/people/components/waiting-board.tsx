@@ -166,7 +166,7 @@ export function WaitingBoard({
     const board = buildWaitingBoard(view, ctx.today, meta);
     if (board.due.length === 0 && board.groups.length === 0) return <>{emptyState}</>;
     return (
-      <div className="space-y-8">
+      <div className="@container space-y-8">
         {board.due.length > 0 && (
           <ListSection
             title={t("followUpToday")}
@@ -219,7 +219,9 @@ export function WaitingBoard({
         )
       : view.filter((task) => task.status === "open" && waitingLinks(task).length > 0);
 
+  // The row's extras follow the list's own width (a side column is narrower than the screen).
   return (
+    <div className="@container">
     <WaitingTaskList
       {...listProps}
       id={`${idPrefix}:list`}
@@ -228,6 +230,7 @@ export function WaitingBoard({
       hidePeople={mode === "person" && personId ? [personId] : undefined}
       emptyState={emptyState}
     />
+    </div>
   );
 }
 
@@ -333,7 +336,7 @@ function WaitingActions({
       {nudgee && <NudgeDraft taskId={task.id} personId={nudgee.id} personName={nudgee.name} daysWaiting={days} />}
       {days !== null && (
         <span
-          className="hidden items-center gap-1 px-1.5 text-xs text-muted-foreground tabular-nums sm:inline-flex"
+          className="hidden items-center gap-1 px-1.5 text-xs text-muted-foreground tabular-nums @2xl:inline-flex"
           title={t("sinceTitle", { date: dayLabel(since!) })}
         >
           <Hourglass className="size-3" />
@@ -352,7 +355,7 @@ function WaitingActions({
             aria-label={next ? t("followUp", { day: dayLabel(next) }) : t("noFollowUp")}
           >
             <BellRing />
-            <span className={cn(!next && "hidden md:inline")}>{next ? dayLabel(next) : t("noFollowUp")}</span>
+            <span className={cn(!next && "hidden @xl:inline")}>{next ? dayLabel(next) : t("noFollowUp")}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-auto min-w-64" onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -372,7 +375,7 @@ function WaitingActions({
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="font-normal text-muted-foreground" aria-label={t("gotIt")}>
             <Check />
-            <span className="hidden md:inline">{t("gotIt")}</span>
+            <span className="hidden @xl:inline">{t("gotIt")}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
