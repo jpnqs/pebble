@@ -381,7 +381,7 @@ export default function FocusScreen() {
                 )}
               </div>
             )}
-            <p className="hidden text-xs text-muted-foreground/80 md:block">{breakMenu ? t("hintBreak") : over ? t("hintOver") : t("hintRunning")}</p>
+            <p className="hidden text-xs text-muted-foreground/80 md:block">{breakMenu ? t("hintBreak") : over ? t("hintOver") : paused ? t("hintPaused") : t("hintRunning")}</p>
           </div>
         ) : (
           <Picker
@@ -401,7 +401,7 @@ export default function FocusScreen() {
   );
 }
 
-/** A soft ring around Pebble that fills as the timer runs (just the track for open-ended sessions). */
+/** A soft ring around Pebble that fills as the timer runs (a slowly turning arc for open-ended sessions). */
 function ProgressRing({ size, progress, dim, pulse }: { size: number; progress: number | null; dim: boolean; pulse: boolean }) {
   const stroke = 4;
   const r = size / 2 - stroke;
@@ -420,6 +420,21 @@ function ProgressRing({ size, progress, dim, pulse }: { size: number; progress: 
           strokeDasharray={length}
           strokeDashoffset={length * (1 - clamp(progress, 0, 1))}
           className="stroke-primary transition-[stroke-dashoffset] duration-1000 ease-linear"
+        />
+      )}
+      {progress === null && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${length * 0.12} ${length}`}
+          className={cn(
+            "origin-center stroke-primary/70 [transform-box:fill-box] motion-safe:animate-[spin_14s_linear_infinite]",
+            dim && "[animation-play-state:paused]",
+          )}
         />
       )}
     </svg>

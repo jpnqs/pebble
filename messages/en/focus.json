@@ -12,6 +12,7 @@
   "pause": "Pause",
   "resume": "Resume",
   "hintRunning": "Space pause · D done · Esc end",
+  "hintPaused": "Space resume · D done · Esc end",
   "hintOver": "D done · G keep going · B break · Esc end",
   "hintBreak": "1 breathe · 2 walk · 3 just stop · Esc back",
   "keys": {
