@@ -60,7 +60,11 @@ export function Sidebar() {
         ))}
         <Link
           href="/settings#navigation"
-          className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/nav:opacity-100 hover:text-foreground focus-visible:opacity-100"
+          className={cn(
+            "flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-opacity hover:text-foreground",
+            // Shown on hover; always when every place is hidden, so the way back is visible.
+            groups.length > 0 && "opacity-0 group-hover/nav:opacity-100 focus-visible:opacity-100",
+          )}
         >
           <SlidersHorizontal className="size-3.5" />
           {t("nav.customize")}
