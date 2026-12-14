@@ -69,6 +69,12 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
                   value={replies[r.id] ?? ""}
                   maxLength={REPLY_MAX}
                   onChange={(e) => setReplies((x) => ({ ...x, [r.id]: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing && busy === null) {
+                      e.preventDefault();
+                      void answer(r, "accept");
+                    }
+                  }}
                   placeholder={t("replyPlaceholder")}
                   aria-label={t("replyPlaceholder")}
                   className="h-8 bg-background text-sm sm:flex-1"
