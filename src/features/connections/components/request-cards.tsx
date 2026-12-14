@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDistanceToNowStrict } from "date-fns";
 import { Check, Send, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ import { useDayLabel } from "@/features/tasks";
 import type { IncomingRequest } from "@/server/connections/queries";
 import { respondToHandoff } from "../actions";
 import { REPLY_MAX } from "../lib/rules";
-import { useConnectionError } from "./shared";
+import { useConnectionError, useHydrated } from "./shared";
 
 /** Requests at the top of the Inbox: accept (it becomes your own task here) or decline, with a line back. */
 export function RequestCards({ requests, today, className }: { requests: IncomingRequest[]; today: string; className?: string }) {
@@ -20,6 +21,7 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
   const router = useRouter();
   const showError = useConnectionError();
   const dayLabel = useDayLabel(today);
+  const hydrated = useHydrated();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
             >
               <p className="text-xs text-muted-foreground">
                 {t("from", { name: r.from })}
+                {hydrated && ` · ${formatDistanceToNowStrict(new Date(r.createdAt), { addSuffix: true })}`}
                 {r.dueDate && ` · ${t("due", { day: dayLabel(r.dueDate) })}`}
                 {r.source === "ai" && (
                   <span className="ml-1.5 inline-flex items-center gap-0.5">

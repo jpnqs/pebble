@@ -10,6 +10,8 @@ import { RULES, type Rule } from "../lib/rules";
 import type { EventView } from "@/server/connections/queries";
 
 const noopSubscribe = () => () => {};
+/** True once hydrated: relative times and local clock times depend on the browser. */
+export const useHydrated = () => useSyncExternalStore(noopSubscribe, () => true, () => false);
 
 const ERRORS = new Set([
   "not_found",
@@ -101,8 +103,7 @@ export function ActivityLog({ events, name, limit = 5 }: { events: EventView[]; 
   const t = useTranslations("connections.panel");
   const line = useEventLine();
   const [all, setAll] = useState(false);
-  // Relative times and local clock times depend on the browser: only shown once hydrated.
-  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const mounted = useHydrated();
   if (events.length === 0) return <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>;
   const shown = all ? events : events.slice(0, limit);
   return (
