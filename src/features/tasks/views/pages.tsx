@@ -6,6 +6,7 @@ import { Cloud, Inbox } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { IncomingRequests } from "@/features/connections/incoming-requests";
 import { QuickAddViewDefaults } from "@/features/quick-add/view-defaults";
 import { TodayRoutineCard } from "@/features/routines/today-card";
 import { hasAiKey } from "@/server/ai/config";
@@ -41,6 +42,9 @@ async function InboxData() {
   const [tasks, ai] = await Promise.all([getInboxTasks(ctx), hasAiKey(ctx.userId)]);
   return (
     <>
+      <Suspense fallback={null}>
+        <IncomingRequests className="mb-6" />
+      </Suspense>
       {ai && <InboxTriage tasks={tasks} ctx={listCtx(ctx)} className="mb-4" />}
       <TaskList
         id="inbox"

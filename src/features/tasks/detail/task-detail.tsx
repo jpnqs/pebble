@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskHandoffField } from "@/features/connections/task-handoff-field";
 import { TaskFocusField } from "@/features/focus/task-focus-field";
 import { TaskPeopleField } from "@/features/people/task-people-field";
 import { ProjectField } from "@/features/projects/project-field";
@@ -340,6 +341,10 @@ export function TaskDetailBody({
       <div ref={peopleRef} tabIndex={-1} className="outline-none">
         <TaskPeopleField taskId={task.id} people={task.people} />
       </div>
+      <TaskHandoffField
+        key={`${task.id}:${task.status}`}
+        task={{ id: task.id, title: task.title, notes: task.notes, status: task.status, parentId: task.parentId }}
+      />
 
       {/* Notes */}
       <Section label={t("detail.notes")}>
