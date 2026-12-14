@@ -4,6 +4,7 @@ import {
   FolderKanban,
   Hourglass,
   Inbox,
+  ListTodo,
   NotebookPen,
   Sunrise,
   Sun,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 
 export type NavKey =
+  | "all"
   | "inbox"
   | "today"
   | "week"
@@ -41,8 +43,9 @@ export const PRIMARY_NAV: NavItem[] = [
   { key: "someday", href: "/someday", icon: Cloud, goKey: "s" },
 ];
 
-/** Rhythm and work context: routines, follow-ups, people and meetings. */
+/** Rhythm and work context: every task, routines, follow-ups, people and meetings. */
 export const SECONDARY_NAV: NavItem[] = [
+  { key: "all", href: "/tasks", icon: ListTodo, goKey: "a" },
   { key: "routines", href: "/routines", icon: Sunrise, goKey: "r" },
   { key: "waiting", href: "/waiting", icon: Hourglass, goKey: "o" },
   { key: "people", href: "/people", icon: Users, goKey: "e" },

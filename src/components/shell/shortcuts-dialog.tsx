@@ -29,6 +29,7 @@ export function ShortcutsDialog() {
   const pageRows: { id: string; label: string; keys: string[] }[] = [
     { id: "weekNav", label: t("shortcuts.pages.weekNav"), keys: [WEEK_KEYS.previous, WEEK_KEYS.next] },
     { id: "weekToday", label: t("shortcuts.pages.weekToday"), keys: [WEEK_KEYS.thisWeek] },
+    { id: "allSearch", label: t("shortcuts.pages.allSearch"), keys: ["/"] },
     { id: "waitingFollowUp", label: t("shortcuts.pages.waitingFollowUp"), keys: ["u"] },
     { id: "waitingResolve", label: t("shortcuts.pages.waitingResolve"), keys: ["r"] },
     { id: "newProject", label: t("shortcuts.pages.newProject"), keys: ["n"] },
