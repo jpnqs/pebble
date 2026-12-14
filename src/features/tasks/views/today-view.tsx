@@ -80,9 +80,10 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
         )}
       </header>
 
-      <div className="space-y-3 empty:hidden focus-mode:hidden">{routineCard}</div>
-
+      {/* First: a brand-new account sees how Pebble works before any routine or check-in card. */}
       {total === 0 && left.length === 0 && <WelcomeCard />}
+
+      <div className="space-y-3 empty:hidden focus-mode:hidden">{routineCard}</div>
 
       <AnimatePresence>
         {dayDone && (
