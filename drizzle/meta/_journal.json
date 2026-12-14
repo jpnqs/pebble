@@ -78,6 +78,13 @@
       "when": 1797206213094,
       "tag": "0010_focus_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797206477187,
+      "tag": "0011_connections",
+      "breakpoints": true
     }
   ]
 }

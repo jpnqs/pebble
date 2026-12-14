@@ -4,3 +4,4 @@ export * from "./planner";
 export * from "./ai";
 export * from "./pebble";
 export * from "./focus";
+export * from "./connections";
