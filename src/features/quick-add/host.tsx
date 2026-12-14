@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, CornerDownLeft, Folder, Sparkles, User } from "lucide-react";
+import { Check, ChevronDown, CornerDownLeft, Folder, Send, Sparkles, User } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,8 +14,10 @@ import type { AiErrorCode } from "@/lib/ai/models";
 import { todayIn } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
+import { sendTask } from "@/features/connections/actions";
+import { useConnectionError } from "@/features/connections/components/shared";
 import { createTask, deleteTask, setFocus } from "@/server/tasks/actions";
-import { interpretQuickAdd, listQuickAddOptions, type QuickAddOption, type QuickAddOptionsData } from "./actions";
+import { interpretQuickAdd, listQuickAddOptions, type QuickAddOptionsData, type QuickAddPerson } from "./actions";
 import type { AiDraft } from "./ai-draft";
 import { AiReview, AiThinking, withViewDefaults } from "./ai-review";
 import { applySuggestion, filterOptions, findTrigger, type Trigger } from "./autocomplete";
@@ -25,6 +27,7 @@ import { HighlightInput } from "./highlight-input";
 import { useQuickAddLabels } from "./labels";
 import { parseQuickAdd } from "./parse";
 import { PreviewChips } from "./preview-chips";
+import { pickRecipient } from "./recipient";
 import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type QuickAddDefaults } from "./store";
 import { AddedToast, placeHref } from "./added-toast";
 import { spokenToQuickAdd } from "./voice";
@@ -120,7 +123,7 @@ function oneLine(value: string) {
   return value.replace(/\s*\n\s*/g, " ");
 }
 
-type Suggestion = QuickAddOption & { kind: "project" | "person" };
+type Suggestion = QuickAddPerson & { kind: "project" | "person" };
 
 function QuickAddForm({
   prefill,
@@ -174,6 +177,9 @@ function QuickAddForm({
   const aiView: AiState = ai.status !== "idle" && ai.text !== text ? { status: "idle" } : ai;
   const aiRun = useRef(0);
   const built = useMemo(() => buildCreateInput(parsed, defaults, options?.projects), [parsed, defaults, options]);
+  // `@name` of a connected Pebble user sends the task to their Inbox; `!@name` keeps it private.
+  const recipient = useMemo(() => pickRecipient(parsed, options?.people ?? []), [parsed, options]);
+  const showConnectionError = useConnectionError();
 
   // Autocomplete for the #/@ word under the caret.
   const trigger: Trigger | null = dismissedAt === caret ? null : findTrigger(text, caret);
@@ -219,6 +225,7 @@ function QuickAddForm({
     if (!parsed.title) return;
     const source = text;
     const task = built;
+    const to = recipient;
     const place = task.placement.kind === "anytime" && task.projectName ? task.projectName : labels.place(task.placement);
 
     if (stayOpen) {
@@ -243,7 +250,19 @@ function QuickAddForm({
       const f = await setFocus(res.data.id, true);
       focusLimited = !f.ok && f.error === "focus_limit";
     }
-    announce(res.data.id, task.placement, focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place }));
+    let message = focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place });
+    if (to.sendTo) {
+      const sent = await sendTask({ taskId: res.data.id, connectionId: to.sendTo.connectionId }).catch(() => ({
+        ok: false as const,
+        error: "failed",
+      }));
+      if (sent.ok) message = t("toast.sentTo", { name: to.sendTo.name });
+      else showConnectionError(sent.error);
+      if (to.extra.length) toast(t("toast.onlyOne", { name: to.sendTo.name }));
+    }
+    // Undo deletes the task, which also withdraws a request that's still waiting for an answer.
+    announce(res.data.id, task.placement, message);
+    if (to.blocked.length) toast(t("toast.notTaking", { names: to.blocked.join(", "), count: to.blocked.length }));
   }
 
   /** "Added to Today · Undo · Open" toast for one new task. */
@@ -560,6 +579,12 @@ function QuickAddForm({
               >
                 <Icon className="size-3.5 text-muted-foreground" />
                 <span className="flex-1 truncate">{s.name}</span>
+                {s.kind === "person" && s.connection?.canSend && trigger?.prefix === "@" && (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Send className="size-3" />
+                    {t("suggestions.sends")}
+                  </span>
+                )}
                 {i === activeIndex && <CornerDownLeft className="size-3 text-muted-foreground" />}
               </li>
             );
@@ -579,7 +604,7 @@ function QuickAddForm({
           }}
         />
       ) : (
-        !aiMode && <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} />
+        !aiMode && <PreviewChips parsed={parsed} built={built} defaults={defaults} labels={labels} recipient={recipient} />
       )}
 
       <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground max-sm:order-[95]">

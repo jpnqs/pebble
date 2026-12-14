@@ -2,7 +2,7 @@
 
 export type Trigger = {
   kind: "project" | "person";
-  /** "#", "@" or "@waiting:" */
+  /** "#", "@", "!@" (private person) or "@waiting:" */
   prefix: string;
   /** Offset of the sigil and end of the word being typed (replacement range). */
   start: number;
@@ -13,12 +13,12 @@ export type Trigger = {
 /** The `#…` / `@…` word the caret is in, if any. */
 export function findTrigger(text: string, caret: number): Trigger | null {
   const before = text.slice(0, caret);
-  const m = before.match(/(?:^|[\s(])([#@])(wait(?:ing)?:)?("[^"]*|[\p{L}\p{N}_.'-]*)$/u);
+  const m = before.match(/(?:^|[\s(])(#|!?@)(wait(?:ing)?:)?("[^"]*|[\p{L}\p{N}_.'-]*)$/u);
   if (!m) return null;
   const sigil = m[1]!;
   const waiting = m[2] ?? "";
   const word = m[3]!;
-  const start = caret - word.length - waiting.length - 1;
+  const start = caret - word.length - waiting.length - sigil.length;
   const after = text.slice(caret).match(/^[^\s]*/)?.[0] ?? "";
   return {
     kind: sigil === "#" ? "project" : "person",

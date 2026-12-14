@@ -6,6 +6,7 @@ import { people, projects } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
 import { askClaude } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
+import { connectedPeople } from "@/server/connections/queries";
 import { getUserContext } from "@/server/context";
 import {
   aiQuickAddSchema,
@@ -18,21 +19,23 @@ import {
 } from "./ai-draft";
 
 export type QuickAddOption = { id: string; name: string };
+/** A person; `connection` is set when they're a connected Pebble user (then `@name` sends the task). */
+export type QuickAddPerson = QuickAddOption & { connection?: { id: string; canSend: boolean } };
 
 export type QuickAddOptionsData = {
   /** The user's "today" and week start, so the client parser agrees with the server. */
   today: string;
   weekStartsOn: number;
   projects: QuickAddOption[];
-  people: QuickAddOption[];
+  people: QuickAddPerson[];
   /** AI interpretation is available (the user saved a key and kept it switched on). */
   ai: boolean;
 };
 
-/** Read-only: autocomplete data for quick add (open projects + people of the signed-in user). */
+/** Read-only: autocomplete data for quick add (open projects + people of the signed-in user, and who's connected). */
 export async function listQuickAddOptions(): Promise<QuickAddOptionsData> {
   const ctx = await getUserContext();
-  const [projectRows, peopleRows, ai] = await Promise.all([
+  const [projectRows, peopleRows, ai, connected] = await Promise.all([
     db
       .select({ id: projects.id, name: projects.name })
       .from(projects)
@@ -44,12 +47,19 @@ export async function listQuickAddOptions(): Promise<QuickAddOptionsData> {
       .where(eq(people.userId, ctx.userId))
       .orderBy(asc(people.name)),
     getAiConfig(ctx.userId),
+    connectedPeople(ctx.userId),
   ]);
+  const connectionOf = new Map(
+    connected.filter((c) => c.personId).map((c) => [c.personId!, { id: c.connectionId, canSend: c.delivery !== null }]),
+  );
   return {
     today: ctx.today,
     weekStartsOn: ctx.weekStartsOn,
     projects: projectRows,
-    people: peopleRows,
+    people: peopleRows.map((p) => {
+      const connection = connectionOf.get(p.id);
+      return connection ? { ...p, connection } : p;
+    }),
     ai: Boolean(ai.apiKey && ai.quickAddEnabled),
   };
 }

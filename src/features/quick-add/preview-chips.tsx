@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { BuiltTask } from "./build-input";
 import type { useQuickAddLabels } from "./labels";
 import type { ParsedQuickAdd, TokenKind } from "./parse";
+import type { Recipient } from "./recipient";
 import type { QuickAddDefaults } from "./store";
 import { TOKEN_BG } from "./token-styles";
 
@@ -17,11 +18,14 @@ export function PreviewChips({
   built,
   defaults,
   labels,
+  recipient,
 }: {
   parsed: ParsedQuickAdd;
   built: BuiltTask;
   defaults: QuickAddDefaults;
   labels: ReturnType<typeof useQuickAddLabels>;
+  /** Who `@` sends the task to; shown on their chip before it happens. */
+  recipient?: Recipient;
 }) {
   const t = useTranslations("quickAdd");
   const chips: Chip[] = [];
@@ -40,7 +44,14 @@ export function PreviewChips({
     });
   }
   for (const name of parsed.waitingOn ?? []) chips.push({ key: `w-${name}`, kind: "waiting", label: t("chips.waiting", { name }) });
-  for (const name of parsed.people) chips.push({ key: `p-${name}`, kind: "person", label: `@${name}` });
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  for (const name of parsed.people) {
+    const key = `p-${name}`;
+    if (parsed.privatePeople?.some((p) => same(p, name))) chips.push({ key, kind: "privatePerson", label: t("chips.private", { name }) });
+    else if (recipient?.sendTo && same(recipient.sendTo.name, name)) chips.push({ key, kind: "person", label: t("chips.sendTo", { name: recipient.sendTo.name }) });
+    else if (recipient?.blocked.some((b) => same(b, name))) chips.push({ key, kind: "person", label: t("chips.notTaking", { name }) });
+    else chips.push({ key, kind: "person", label: `@${name}` });
+  }
   for (const name of defaults.people ?? []) {
     if (!parsed.people.some((p) => p.toLowerCase() === name.toLowerCase())) {
       chips.push({ key: `pd-${name}`, kind: "person", label: `@${name}`, fromDefault: true });

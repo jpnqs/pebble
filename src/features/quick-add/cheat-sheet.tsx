@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 
-const ROWS = ["when", "week", "time", "due", "project", "person", "waiting", "priority", "estimate", "focus", "repeat", "literal"] as const;
+const ROWS = ["when", "week", "time", "due", "project", "person", "private", "waiting", "priority", "estimate", "focus", "repeat", "literal"] as const;
 
 /** Small expandable syntax reference under the quick-add input. */
 export function CheatSheet() {

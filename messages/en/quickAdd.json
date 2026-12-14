@@ -40,7 +40,10 @@
     "hours": "{hours}h",
     "hoursMinutes": "{hours}h {minutes}m",
     "focus": "Focus",
-    "waiting": "Waiting on {name}"
+    "waiting": "Waiting on {name}",
+    "sendTo": "→ {name}'s Inbox",
+    "private": "@{name} · private",
+    "notTaking": "@{name} · not taking tasks"
   },
   "recurrence": {
     "daily": "Every day",
@@ -54,7 +57,8 @@
   "suggestions": {
     "projects": "Projects",
     "people": "People",
-    "label": "Suggestions"
+    "label": "Suggestions",
+    "sends": "sends"
   },
   "toast": {
     "addedTo": "Added to {place}",
@@ -63,7 +67,10 @@
     "undone": "Task removed",
     "error": "Couldn't add the task",
     "retry": "Try again",
-    "focusLimit": "Added, but you already have 3 focus tasks today"
+    "focusLimit": "Added, but you already have 3 focus tasks today",
+    "sentTo": "Sent to {name}: it waits in their Inbox for an answer",
+    "onlyOne": "Only {name} gets it: a task waits on one answer at a time",
+    "notTaking": "{names} {count, plural, one {isn't} other {aren't}} taking tasks right now, so only linked"
   },
   "cheat": {
     "heading": "Syntax",
@@ -73,7 +80,8 @@
       "time": { "syntax": "14:00 · 2pm · at 9", "meaning": "Start time (today if no day)" },
       "due": { "syntax": "due fri · by dec 12", "meaning": "Deadline" },
       "project": { "syntax": "#platform · #home-office · #\"Q1 Launch\"", "meaning": "Project (created if new)" },
-      "person": { "syntax": "@anna · @anna-lena", "meaning": "Related person" },
+      "person": { "syntax": "@anna · @anna-lena", "meaning": "Person (connected: sent to their Inbox)" },
+      "private": { "syntax": "!@anna", "meaning": "Person, private (never sent)" },
       "waiting": { "syntax": "@waiting:anna · wait @anna", "meaning": "Waiting on someone" },
       "priority": { "syntax": "!1 !2 !3 · !low !med !high", "meaning": "Priority" },
       "estimate": { "syntax": "~30m · ~1h · ~1.5h · ~90", "meaning": "Estimate" },

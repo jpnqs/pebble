@@ -12,6 +12,14 @@ describe("autocomplete", () => {
     expect(findTrigger("Fix #plat now", 13)).toBeNull();
   });
 
+  it("completes private !@ mentions and keeps the !", () => {
+    const trigger = findTrigger("Call !@an", 9);
+    expect(trigger).toMatchObject({ kind: "person", prefix: "!@", start: 5, end: 9, query: "an" });
+    const next = applySuggestion("Call !@an", trigger!, "Anna Weber");
+    expect(next.text).toBe("Call !@Anna-Weber ");
+    expect(parseQuickAdd(next.text, { today: "2026-12-10", weekStartsOn: 1 }).privatePeople).toEqual(["Anna Weber"]);
+  });
+
   it("filters by prefix first, then substring", () => {
     const opts = [{ name: "Home office" }, { name: "Platform" }, { name: "Office move" }];
     expect(filterOptions(opts, "off").map((o) => o.name)).toEqual(["Office move", "Home office"]);
