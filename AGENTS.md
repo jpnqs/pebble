@@ -135,6 +135,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Optimistic UI:** apply the change locally (`useOptimistic` / local state, using `placementPatch` for moves), call the action, show an undo toast; on error, toast and roll back.
 - **Keyboard first:** every new action gets a command in `components/shell/command-palette.tsx`; global keys are defined in `components/shell/shortcuts.ts` (the help dialog renders from it) and bound in `global-hotkeys.tsx` via `useHotkeys`.
 - **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
+  `@name` of a connected Pebble user sends the task (as a request) after it's created; `!@name` only links the
+  person. Who gets it is decided by the pure `pickRecipient()` (`quick-add/recipient.ts`, tested): the first
+  connected, non-private `@` person; waiting phrases and view defaults never send.
 - **Focus mode:** `components/shell/focus-mode.ts` sets `<html data-focus-mode>`; hide anything secondary with the
   `focus-mode:hidden` Tailwind variant (or `useFocusMode()` for logic). Toggle: `Z`, palette, Esc to leave.
 - **AI (bring your own key):** each user saves their own Anthropic key and a model per feature (Settings → AI assistant,

@@ -90,7 +90,7 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
 - **Connect:** a single-use invite link (Settings → Connections, a person's page, or the palette; valid 7 days, only a
   hash is stored). Nobody can be searched for. Accepting links the connection to a Person on both sides (picked or
   created; each side keeps its own name and notes).
-- **Send:** "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
+- **Send:** `@anna` in quick add (`!@anna` keeps it private), "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
   item's owner is a connected person, the AI suggestion offers "Send to Anna's Pebble", off until ticked. Notes only
   go along when asked. The sender's task becomes "waiting on" that person (follow-up on the due date or in 3 days).
 - **Always a request in the Inbox:** every sent task waits at the top of the receiver's Inbox ("Sent to you") until
@@ -180,6 +180,7 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 - `Ctrl/⌘ K` command palette (actions, navigation, search)
 - `Q` / `N` quick add anywhere: `Review gateway spec fri 14:00 #platform @anna !high ~30m`
   - `#project` `@person` `!priority` `~estimate`, natural-language date and time
+  - `@anna` sends the task to Anna's Inbox when she's a connected Pebble user (the first one only); `!@anna` links her privately
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
 - `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`/`A`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines / All tasks
