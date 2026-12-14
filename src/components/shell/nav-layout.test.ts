@@ -5,6 +5,7 @@ import {
   MAX_TABS,
   moreKeys,
   moveNavSlot,
+  moveNavSlotTo,
   NAV_DIVIDER,
   normalizeNavLayout,
   sidebarGroups,
@@ -67,6 +68,15 @@ describe("editing", () => {
     expect(down.order.slice(0, 2)).toEqual(["today", "inbox"]);
     expect(moveNavSlot(DEFAULT_NAV_LAYOUT, "inbox", -1)).toBe(DEFAULT_NAV_LAYOUT);
     expect(moveNavSlot(DEFAULT_NAV_LAYOUT, "meetings", 1)).toBe(DEFAULT_NAV_LAYOUT);
+  });
+
+  it("drops a place at a position", () => {
+    const layout = moveNavSlotTo(DEFAULT_NAV_LAYOUT, "meetings", 0);
+    expect(layout.order[0]).toBe("meetings");
+    expect(sidebarGroups(layout)[0]?.[0]).toBe("meetings");
+    expect(moveNavSlotTo(DEFAULT_NAV_LAYOUT, "inbox", 3).order.slice(0, 4)).toEqual(["today", "week", "projects", "inbox"]);
+    expect(moveNavSlotTo(DEFAULT_NAV_LAYOUT, "inbox", 99).order.at(-1)).toBe("inbox");
+    expect(moveNavSlotTo(DEFAULT_NAV_LAYOUT, "inbox", 0)).toBe(DEFAULT_NAV_LAYOUT);
   });
 
   it("moves the divider between the groups", () => {

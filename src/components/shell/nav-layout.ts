@@ -74,6 +74,16 @@ export function moveNavSlot(layout: NavLayout, slot: NavSlot, delta: -1 | 1): Na
   return normalizeNavLayout({ ...layout, order });
 }
 
+/** Move a place (or the divider) to a position in `order` (dropped by drag and drop). */
+export function moveNavSlotTo(layout: NavLayout, slot: NavSlot, index: number): NavLayout {
+  const from = layout.order.indexOf(slot);
+  const to = Math.max(0, Math.min(layout.order.length - 1, index));
+  if (from < 0 || from === to) return layout;
+  const order = layout.order.filter((s) => s !== slot);
+  order.splice(to, 0, slot);
+  return normalizeNavLayout({ ...layout, order });
+}
+
 /** Show or hide a place. Hiding one also takes it out of the tab bar. */
 export function toggleNavHidden(layout: NavLayout, key: NavKey): NavLayout {
   const hidden = layout.hidden.includes(key) ? layout.hidden.filter((k) => k !== key) : [...layout.hidden, key];
