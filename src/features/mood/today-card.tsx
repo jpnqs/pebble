@@ -8,8 +8,8 @@ import { CareCardView, MoodCardView } from "./today-card-view";
 
 export async function TodayMoodCard() {
   const ctx = await getUserContext();
-  const state = await getMoodCardState(ctx);
-  if (state === "care") return <CareCardView />;
-  if (state === "checkIn") return <MoodCardView />;
+  const { care, checkIn } = await getMoodCardState(ctx);
+  if (care) return <CareCardView thenCheckIn={checkIn} />;
+  if (checkIn) return <MoodCardView />;
   return null;
 }

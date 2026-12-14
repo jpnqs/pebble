@@ -51,7 +51,7 @@
     "title": "Well-being",
     "description": "A one-tap \"How are you today?\". Private: never shared with connections, never sent to AI.",
     "checkIn": "Daily check-in",
-    "checkInHint": "A card on Today after your morning time and a question in the evening wrap-up. Shift+M works either way.",
+    "checkInHint": "A card on Today after your morning time and a question in the evening wrap-up. You can always check in from the palette.",
     "export": "Your check-ins",
     "exportHint": "Download every check-in as a CSV file.",
     "exportButton": "Download",

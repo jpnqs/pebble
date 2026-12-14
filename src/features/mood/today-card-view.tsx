@@ -78,8 +78,11 @@ export function MoodCardView() {
   );
 }
 
-/** Shown at most once in two weeks when most check-ins were rough or low. No scores, no diagnosis. */
-export function CareCardView() {
+/**
+ * Shown at most once in two weeks when most check-ins were rough or low. No scores, no diagnosis.
+ * Once closed, today's check-in card (if still due) takes its place.
+ */
+export function CareCardView({ thenCheckIn }: { thenCheckIn: boolean }) {
   const t = useTranslations("mood.care");
   const [hidden, setHidden] = useState(false);
 
@@ -89,9 +92,11 @@ export function CareCardView() {
   }
 
   return (
-    <AnimatePresence initial={false}>
-      {!hidden && (
-        <motion.section {...enter} aria-labelledby="care-card-title" className={CARD}>
+    <AnimatePresence initial={false} mode="wait">
+      {hidden ? (
+        thenCheckIn && <MoodCardView key="check-in" />
+      ) : (
+        <motion.section key="care" {...enter} aria-labelledby="care-card-title" className={CARD}>
           <div className="flex items-start gap-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background/70 text-primary">
               <HeartHandshake className="size-5" />
