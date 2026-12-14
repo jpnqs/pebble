@@ -284,7 +284,7 @@ export default function FocusScreen() {
       role="dialog"
       aria-modal="true"
       aria-label={t("title")}
-      className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-gradient-to-b from-background via-background to-accent/40 select-none"
+      className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-background bg-gradient-to-b from-background via-background to-accent/40 select-none"
     >
       <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5 md:pt-4">
         <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -381,7 +381,7 @@ export default function FocusScreen() {
                 )}
               </div>
             )}
-            <p className="hidden text-xs text-muted-foreground/80 md:block">{over ? t("hintOver") : t("hintRunning")}</p>
+            <p className="hidden text-xs text-muted-foreground/80 md:block">{breakMenu ? t("hintBreak") : over ? t("hintOver") : t("hintRunning")}</p>
           </div>
         ) : (
           <Picker
