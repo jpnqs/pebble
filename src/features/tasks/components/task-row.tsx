@@ -235,9 +235,11 @@ export function TaskRow({
               </div>
               <TaskMeta task={task} ctx={ctx} showDate={showDate} showProject={showProject} hidePeople={hidePeople} className="mt-0.5" />
               {detail}
+              {/* Phones put the badge under the meta so the title keeps the row's width. */}
+              {badge && <div className="mt-1 flex md:hidden">{badge}</div>}
             </div>
 
-            {badge && <div className="shrink-0">{badge}</div>}
+            {badge && <div className="hidden shrink-0 md:block">{badge}</div>}
             {focused && !onToggleFocus && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-hidden />}
             {task.status === "open" && !completing && (
               <div className="flex shrink-0 items-center gap-0.5">
