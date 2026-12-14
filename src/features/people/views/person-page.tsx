@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { EmptyState } from "@/components/page-header";
+import { PersonConnection } from "@/features/connections/person-connection";
 import { PersonMeetings } from "@/features/meetings/person-meetings";
 import { QuickAddViewDefaults } from "@/features/quick-add/view-defaults";
 import { ListSection, TaskList, ViewSkeleton } from "@/features/tasks";
@@ -82,7 +83,12 @@ async function PersonData({ id }: { id: string }) {
             <PersonMeetings personId={person.id} />
           </Suspense>
         </div>
-        <PersonNotes key={person.id} personId={person.id} notes={person.notes} />
+        <div className="space-y-6">
+          <Suspense fallback={null}>
+            <PersonConnection person={{ id: person.id, name: person.name, isTeam: person.isTeam }} />
+          </Suspense>
+          <PersonNotes key={person.id} personId={person.id} notes={person.notes} />
+        </div>
       </div>
     </div>
   );
