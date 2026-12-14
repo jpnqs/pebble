@@ -307,7 +307,7 @@ export default function FocusScreen() {
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-8">
         <div className="relative grid shrink-0 place-items-center" style={{ width: size + 36, height: size + 36 }}>
-          {session && <ProgressRing size={size + 36} progress={over ? 1 : progress} dim={paused} />}
+          {session && <ProgressRing size={size + 36} progress={over ? 1 : progress} dim={paused} pulse={over && !breakMenu} />}
           <button
             type="button"
             aria-label={t("pet")}
@@ -332,7 +332,7 @@ export default function FocusScreen() {
         {session ? (
           <div className="space-y-5 text-center">
             <div className="space-y-1">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{over ? t("over.title") : paused ? t("paused") : t("now")}</p>
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{breakMenu ? t("break.label") : over ? t("over.title") : paused ? t("paused") : t("now")}</p>
               <h2 className="text-xl font-semibold text-balance md:text-2xl">{session.title}</h2>
             </div>
             {!over && (
@@ -402,14 +402,14 @@ export default function FocusScreen() {
 }
 
 /** A soft ring around Pebble that fills as the timer runs (just the track for open-ended sessions). */
-function ProgressRing({ size, progress, dim }: { size: number; progress: number | null; dim: boolean }) {
+function ProgressRing({ size, progress, dim, pulse }: { size: number; progress: number | null; dim: boolean; pulse: boolean }) {
   const stroke = 4;
   const r = size / 2 - stroke;
   const length = 2 * Math.PI * r;
   return (
-    <svg className={cn("pointer-events-none absolute inset-0 -rotate-90 transition-opacity", dim && "opacity-50")} width={size} height={size} aria-hidden>
+    <svg className={cn("pointer-events-none absolute inset-0 -rotate-90 transition-opacity", dim && "opacity-50", pulse && "motion-safe:animate-[pulse_3s_ease-in-out_infinite]")} width={size} height={size} aria-hidden>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
-      {progress !== null && (
+      {progress !== null && progress > 0.005 && (
         <circle
           cx={size / 2}
           cy={size / 2}
