@@ -50,6 +50,8 @@ export const userSettings = pgTable("user_settings", {
   mindful: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   /** Mood check-in settings; read through `normalizeWellbeing()` (features/mood/lib/mood.ts). */
   wellbeing: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  /** Sidebar and phone tab bar layout; read through `normalizeNavLayout()` (components/shell/nav-layout.ts). */
+  nav: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   ...timestamps,
 });
 
