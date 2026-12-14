@@ -34,7 +34,7 @@ async function WaitingData() {
       meta={meta}
       ctx={{ today: ctx.today, weekStartsOn: ctx.weekStartsOn }}
       showKeysHint
-      emptyState={<EmptyState icon={Hourglass}>{t("empty")}</EmptyState>}
+      emptyState={<EmptyState icon={Hourglass}>{t.rich("empty", { key: (key) => <span className="max-md:hidden">{key}</span> })}</EmptyState>}
     />
   );
 }

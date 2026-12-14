@@ -132,7 +132,7 @@
     "subtitleEmpty": "A clear day so far.",
     "progress": "{done} of {total} done",
     "focus": "Focus",
-    "focusHint": "Star up to three tasks that matter most today (F).",
+    "focusHint": "Star up to three tasks that matter most today<key> (F)</key>.",
     "rest": "Today",
     "empty": "Nothing planned yet. Add something, or enjoy the space.",
     "capacity": "About {planned} planned, more than your usual {capacity}. Maybe move something to tomorrow?",

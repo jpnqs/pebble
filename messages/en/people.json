@@ -51,7 +51,7 @@
     "subtitle": "What others owe you, and when to nudge them",
     "followUpToday": "Follow up today",
     "followUpTodayHint": "A gentle nudge is due for these.",
-    "empty": "You're not waiting on anyone. Mark a task as “waiting on” someone from its details (A).",
+    "empty": "You're not waiting on anyone. Mark a task as “waiting on” someone from its details<key> (A)</key>.",
     "count": "{count, plural, one {# item} other {# items}}",
     "since": "{days, plural, =0 {since today} one {# day} other {# days}}",
     "sinceTitle": "Waiting since {date}",

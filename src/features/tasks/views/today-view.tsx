@@ -115,7 +115,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
           title={t("focus")}
           icon={<Star className="size-3.5" />}
           count={focusCount}
-          hint={focusCount === 0 && open.length > 0 ? t("focusHint") : undefined}
+          hint={focusCount === 0 && open.length > 0 ? t.rich("focusHint", { key: (key) => <span className="max-md:hidden">{key}</span> }) : undefined}
         >
           <TaskList id="today:focus" tasks={today} ctx={ctx} match={isFocus} showDate={false} aria-label={t("focus")} />
         </ListSection>
