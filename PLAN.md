@@ -95,8 +95,8 @@ overall picture, so a few rough days don't make it feel like the whole week was 
 ### Mood check-in ("How are you today?")
 
 - **One tap, once a day:** five Pebble faces (rough · low · okay · good · great → `mood` 1–5). Optional, after the tap:
-  tags (slept well, moved, stressed, social, sick, outdoors; editable later), "moved today?" (no · a bit · workout) and
-  a one-line note. Changing it later the same day overwrites it; there is no second entry per day.
+  tags (slept well, moved, stressed, social, sick, outdoors; editable later) and a one-line note. No separate sport
+  tracking: "moved" is just a tag. Changing it later the same day overwrites it; there is no second entry per day.
 - **Where:** a small card on Today (after your morning time, gone once answered or dismissed for the day), the evening
   wrap-up's reflection step (mood next to energy, prefilled if already answered), palette "How are you today?", key
   `Shift+M`. On phones it is one tap on the card. Off switch in Settings → Well-being (hides the card and the step).
@@ -121,7 +121,7 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 | People | meetings held, waiting-ons resolved, tasks sent/received (`meetings`, `task_people`, `handoffs`) |
 | Rhythm | routines finished, breathe / stand / walk moments (`routine_runs`), as dots, not a score |
 | **How it felt** | the mood strip (one dot per day, coloured by mood, grey = not logged) and the headline share of logged days that were good or great, with okay and rough shown next to it: "5 of 7 days felt good. Tue and Wed were tougher." Year: a 365-dot calendar and the brightest month |
-| What helped | only with enough data (≥ 10 check-ins): "On days you moved, you felt better more often", told as an observation, never as advice |
+| What helped | only with enough data (≥ 10 check-ins): "On days you tagged *moved*, you felt better more often", told as an observation, never as advice |
 | In your words | a few of your own "went well" lines and weekly wins (`daily_logs`, `week_logs`) |
 | Next | optional intention for the next week/month/year, then back to Today |
 
@@ -139,7 +139,7 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 
 ### Data
 
-- `daily_logs` gets `mood` (1–5), `moodTags` (text[]), `movement` (0–2), `moodNote`, `moodAt`; one row per day is
+- `daily_logs` gets `mood` (1–5), `moodTags` (text[]), `moodNote`, `moodAt`; one row per day is
   already enforced.
 - `user_settings.wellbeing` (jsonb): check-in on/off, card time, tags.
 - `recaps`: kind (`week` | `month` | `year`), periodStart, seenAt, intention, aiTake, fingerprint. The numbers are
@@ -147,12 +147,12 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 - Code: `features/mood/` (check-in card, `Shift+M`, settings) and `features/review/` (queries, story, lib); routes
   `/recaps`, `/recaps/week/2026-12-07`, `/recaps/month/2026-12`, `/recaps/year/2026`.
 
-### Open questions for the stakeholder
+### Decided (14 Dec 2026)
 
-1. Five faces or a simpler three (rough · okay · good)?
-2. Is "moved today? no / a bit / workout" enough for sport, or are minutes and type wanted?
-3. Should the headline count "okay" days as fine ("6 of 7 days were okay or better") or only good/great?
-4. Shareable recap image in the first version, or later?
+1. Five faces (rough · low · okay · good · great); recaps group them into good / okay / rough.
+2. No sport tracking in the check-in: "moved" stays a tag.
+3. The headline counts only good and great days ("5 of 7 days felt good"); okay and rough are shown next to it.
+4. The share image comes later, not in the first version.
 
 ## Interaction
 
@@ -201,7 +201,7 @@ Tables:
 - `decisions`: projectId, title, context, decision, status (proposed/accepted/superseded), decidedAt
 - `meetings`: title, date, projectId, notes (md) · `meeting_people`
 - `tags` + `task_tags`
-- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt (planned: mood, moodTags, movement, moodNote, moodAt)
+- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt (planned: mood, moodTags, moodNote, moodAt)
 - `week_logs`: weekStart, intention, wins
 - `routines` (custom checklist routines): name, steps (jsonb), weekdays, time, active, rank
 - `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | `breathe` | custom id; `stand` / `walk` = logged mindful moments), date, currentStep, data (jsonb), startedAt, completedAt
@@ -240,7 +240,7 @@ Tables:
    break, ✅ sessions saved and shown on the task
 11. **Connections:** ✅ invite links, ✅ Person on both sides, ✅ send tasks (detail, palette, meeting AI suggestions),
    ✅ per-person rule (ask / inbox / off), ✅ status sync and reply line, ✅ append-only activity log on the person page
-12. **Mood & recaps** (concept above, open questions first): ⏳ mood check-in (Today card, evening step, `Shift+M`),
+12. **Mood & recaps** (concept above): ⏳ mood check-in (Today card, evening step, `Shift+M`),
    ⏳ week recap (in the weekly review), ⏳ month and year recaps + Recaps page, ⏳ "What helped" and Pebble's take
 13. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
