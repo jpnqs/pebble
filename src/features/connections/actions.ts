@@ -5,26 +5,26 @@
  * acts as the signed-in user; `server/connections/core.ts` checks membership and logs every change.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { connectionInvites, connections, handoffs, tasks, users } from "@/db/schema";
-import { ConnectionError, applyHandoff, createHandoff, ensurePerson, logEvent, memberConnection, memberHandoff, ownsPerson } from "@/server/connections/core";
+import { connectionInvites, connections, handoffs, users } from "@/db/schema";
+import { ConnectionError, applyHandoff, ensurePerson, logEvent, memberConnection, memberHandoff, ownsPerson } from "@/server/connections/core";
 import {
   connectedPeople,
   countIncoming,
   hashToken,
   listConnectionsFor,
   openInvites,
-  sentLastDay,
   taskHandoff,
   type ConnectedPerson,
   type ConnectionSummary,
   type TaskHandoff,
 } from "@/server/connections/queries";
+import { sendTaskAs } from "@/server/connections/send";
 import { getUserContext } from "@/server/context";
-import { RULES, checkInvite, checkSend, cleanReply, inviteExpiry, pairKey, personColumn, ruleColumn, ruleOf, sideOf } from "./lib/rules";
+import { RULES, checkInvite, cleanReply, inviteExpiry, pairKey, personColumn, ruleColumn, ruleOf, sideOf } from "./lib/rules";
 
 export type ConnectionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -223,30 +223,7 @@ export async function sendTask(input: z.input<typeof sendInput>): Promise<Connec
   try {
     const ctx = await getUserContext();
     const data = sendInput.parse(input);
-    const sent = await sentLastDay(data.connectionId, ctx.userId);
-    await db.transaction(async (tx) => {
-      const c = await memberConnection(tx, ctx.userId, data.connectionId, { lock: true });
-      const check = checkSend(c, ctx.userId, sent);
-      if (!check.ok) throw new ConnectionError(check.error);
-      const [task] = await tx
-        .select()
-        .from(tasks)
-        .where(and(eq(tasks.id, data.taskId), eq(tasks.userId, ctx.userId)));
-      if (!task || task.status !== "open") throw new ConnectionError("not_found");
-      const [open] = await tx
-        .select({ id: handoffs.id })
-        .from(handoffs)
-        .where(and(eq(handoffs.senderTaskId, task.id), inArray(handoffs.status, ["pending", "accepted"])))
-        .limit(1);
-      if (open) throw new ConnectionError("already_sent");
-      await createHandoff(
-        tx,
-        c,
-        ctx.userId,
-        { id: task.id, title: task.title, notes: data.includeNotes ? task.notes : "", dueDate: task.dueDate },
-        { source: data.source, today: ctx.today },
-      );
-    });
+    await sendTaskAs(ctx.userId, ctx.today, data);
     const people = await connectedPeople(ctx.userId);
     return done({ name: people.find((p) => p.connectionId === data.connectionId)?.name ?? "" });
   } catch (e) {

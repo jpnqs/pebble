@@ -18,6 +18,7 @@ import {
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
+import { syncLinkedPeople, type LinkSync } from "@/server/connections/send";
 import { syncHandoffs } from "@/server/connections/sync";
 import { getUserContext } from "@/server/context";
 import { resolvePersonId, resolveProjectId } from "./resolve";
@@ -110,10 +111,13 @@ async function edgeRank(userId: string, edge: "first" | "last") {
   return row?.rank ?? null;
 }
 
+/** Links people to a task; returns their ids in order. */
 async function linkPeople(userId: string, taskId: string, links: z.infer<typeof personLink>[]) {
+  const ids: string[] = [];
   for (const link of links) {
     const personId = link.personId ?? (link.name ? await resolvePersonId(userId, link.name) : null);
     if (!personId) continue;
+    ids.push(personId);
     await db
       .insert(taskPeople)
       .values({ taskId, personId, role: link.role, followUpDate: link.followUpDate ?? null })
@@ -122,6 +126,7 @@ async function linkPeople(userId: string, taskId: string, links: z.infer<typeof 
         set: { role: link.role, followUpDate: link.followUpDate ?? null },
       });
   }
+  return ids;
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
@@ -360,15 +365,21 @@ export async function reorderTask(
   }
 }
 
-/** Set (replace) the people linked to a task. */
-export async function setTaskPeople(id: string, links: z.input<typeof personLink>[]): Promise<ActionResult<null>> {
+/**
+ * Set (replace) the people linked to a task. Linking a connected Pebble user sends them the task
+ * as a request (the first one only); unlinking them takes back an unanswered one (`syncLinkedPeople`).
+ */
+export async function setTaskPeople(id: string, links: z.input<typeof personLink>[]): Promise<ActionResult<LinkSync>> {
   try {
     const ctx = await getUserContext();
     await ownedTask(ctx.userId, id);
     const parsed = z.array(personLink).parse(links);
+    const before = await db.select({ personId: taskPeople.personId }).from(taskPeople).where(eq(taskPeople.taskId, id));
     await db.delete(taskPeople).where(eq(taskPeople.taskId, id));
-    await linkPeople(ctx.userId, id, parsed);
-    return done(null);
+    const linked = await linkPeople(ctx.userId, id, parsed);
+    const added = linked.filter((p) => !before.some((b) => b.personId === p));
+    const removed = before.map((b) => b.personId).filter((p) => !linked.includes(p));
+    return done(await syncLinkedPeople(ctx.userId, ctx.today, id, { added, removed }));
   } catch (e) {
     return fail(e);
   }

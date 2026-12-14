@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  firstConnected,
   SEND_LIMIT_PER_DAY,
   checkInvite,
   checkSend,
@@ -120,5 +121,22 @@ describe("cleanReply", () => {
     expect(cleanReply("   ")).toBeNull();
     expect(cleanReply(null)).toBeNull();
     expect(cleanReply("x".repeat(400))).toHaveLength(280);
+  });
+});
+
+describe("firstConnected", () => {
+  const connected = [
+    { personId: "p-ben", connectionId: "c-ben" },
+    { personId: null, connectionId: "c-unlinked" },
+    { personId: "p-anna", connectionId: "c-anna" },
+  ];
+
+  it("picks the first linked person who is connected, in link order", () => {
+    expect(firstConnected(["p-dana", "p-anna", "p-ben"], connected)?.connectionId).toBe("c-anna");
+  });
+
+  it("finds nobody when no linked person is connected", () => {
+    expect(firstConnected(["p-dana"], connected)).toBeUndefined();
+    expect(firstConnected([], connected)).toBeUndefined();
   });
 });

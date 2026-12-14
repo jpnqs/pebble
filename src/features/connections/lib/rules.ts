@@ -78,6 +78,18 @@ export function checkSend(c: WithRules, from: string, sentLastDay: number): Send
   return { ok: true, to };
 }
 
+/**
+ * Who of the people just linked to a task gets it: the first one (in the order they were linked)
+ * who is one of my connected Pebble users.
+ */
+export function firstConnected<C extends { personId: string | null }>(personIds: readonly string[], connected: readonly C[]): C | undefined {
+  for (const id of personIds) {
+    const match = connected.find((c) => c.personId === id);
+    if (match) return match;
+  }
+  return undefined;
+}
+
 export type HandoffAction = "accept" | "decline" | "withdraw" | "done" | "reopen";
 
 const TRANSITIONS: Record<HandoffAction, { by: "sender" | "receiver"; from: HandoffStatus[]; to: HandoffStatus }> = {
