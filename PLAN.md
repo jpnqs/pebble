@@ -86,6 +86,74 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
   trigger rejects edits; disconnecting (either side, any time) withdraws open requests and keeps the Person and log.
 - Requests are checked about once a minute while Pebble is open (a quiet toast); no email or push yet.
 
+## Mood check-in & recaps (concept, not built yet)
+
+Stakeholder ask: a weekly / monthly / yearly look back in the spirit of a "year wrapped" story (what got done, what
+moved, how it felt), plus a daily "How are you today?" check-in for well-being, health and movement. **Goal:** an honest
+overall picture, so a few rough days don't make it feel like the whole week was bad ("5 of 7 days were good").
+
+### Mood check-in ("How are you today?")
+
+- **One tap, once a day:** five Pebble faces (rough · low · okay · good · great → `mood` 1–5). Optional, after the tap:
+  tags (slept well, moved, stressed, social, sick, outdoors; editable later), "moved today?" (no · a bit · workout) and
+  a one-line note. Changing it later the same day overwrites it; there is no second entry per day.
+- **Where:** a small card on Today (after your morning time, gone once answered or dismissed for the day), the evening
+  wrap-up's reflection step (mood next to energy, prefilled if already answered), palette "How are you today?", key
+  `Shift+M`. On phones it is one tap on the card. Off switch in Settings → Well-being (hides the card and the step).
+- **Pebble reacts, it doesn't judge:** a quiet hug for rough/low, a small hop for good/great; never cheering a bad day,
+  never a streak, no reminder beyond the card. A skipped day is "not logged", never counted as a bad day.
+- **Care line:** when most check-ins over two weeks are rough or low, the card gently says so once and offers Reset,
+  Breathe and "talking to someone you trust helps". No diagnosis, no scores, no more nudges than that.
+- **Private by default:** mood is health data. It never goes to connections, never to AI unless ticked per request
+  (see "Pebble's take"), and Settings → Well-being can export or delete all check-ins.
+
+### Recaps (week · month · year)
+
+A fullscreen story like the routines screen: one card at a time, `→`/`Space`/tap next, `←` back, `Esc` closes, Pebble
+in the corner. Every card is skippable and is left out when it has nothing to show (no empty "0 meetings" cards).
+
+| Card | Shows (from data we already keep) |
+|---|---|
+| Hello | "Your week · 7–13 Dec", Pebble in its outfit |
+| Done | tasks finished, busiest day, focus tasks done (`tasks.completedAt`, `focusDate`) |
+| Moved forward | top 3 projects by finished tasks, projects finished, decisions made |
+| Focus | focused minutes, sessions, longest one (`focus_sessions`) |
+| People | meetings held, waiting-ons resolved, tasks sent/received (`meetings`, `task_people`, `handoffs`) |
+| Rhythm | routines finished, breathe / stand / walk moments (`routine_runs`), as dots, not a score |
+| **How it felt** | the mood strip (one dot per day, coloured by mood, grey = not logged) and the headline share of logged days that were good or great, with okay and rough shown next to it: "5 of 7 days felt good. Tue and Wed were tougher." Year: a 365-dot calendar and the brightest month |
+| What helped | only with enough data (≥ 10 check-ins): "On days you moved, you felt better more often", told as an observation, never as advice |
+| In your words | a few of your own "went well" lines and weekly wins (`daily_logs`, `week_logs`) |
+| Next | optional intention for the next week/month/year, then back to Today |
+
+- **Mood maths (pure, tested in `features/review/lib/`):** good = 4–5, okay = 3, rough = 1–2, shares counted over
+  *logged* days only. Under 3 logged days in a week (8 in a month, 30 in a year) the card shows the dots without a
+  percentage. Energy from the evening wrap-up fills in as a fallback for days without a mood.
+- **When:** the week recap becomes step 2 of the weekly review (replaces "last week's wins") and a Today card on the
+  review day; month recap: a Today card on the first three days of a month; year recap: from 15 Dec to 7 Jan. All past
+  recaps stay on a Recaps page (`G` then `L`, palette "Show my week / month / year").
+- **Pebble's take (optional AI, bring your own key):** a click writes a two-sentence summary from the aggregates only
+  (counts, project names, no task titles); mood numbers only when "include how I felt" is ticked. Saved with a
+  `notesFingerprint`, so it is not asked twice.
+- **No game inside:** XP, levels and streaks stay in Pebble Mode; a recap never compares you with others.
+- **Later:** a share image (without mood unless chosen), stats from a phone's health app.
+
+### Data
+
+- `daily_logs` gets `mood` (1–5), `moodTags` (text[]), `movement` (0–2), `moodNote`, `moodAt`; one row per day is
+  already enforced.
+- `user_settings.wellbeing` (jsonb): check-in on/off, card time, tags.
+- `recaps`: kind (`week` | `month` | `year`), periodStart, seenAt, intention, aiTake, fingerprint. The numbers are
+  computed on request with the user's timezone (`dayBoundsIn`), never stored.
+- Code: `features/mood/` (check-in card, `Shift+M`, settings) and `features/review/` (queries, story, lib); routes
+  `/recaps`, `/recaps/week/2026-12-07`, `/recaps/month/2026-12`, `/recaps/year/2026`.
+
+### Open questions for the stakeholder
+
+1. Five faces or a simpler three (rough · okay · good)?
+2. Is "moved today? no / a bit / workout" enough for sport, or are minutes and type wanted?
+3. Should the headline count "okay" days as fine ("6 of 7 days were okay or better") or only good/great?
+4. Shareable recap image in the first version, or later?
+
 ## Interaction
 
 **Keyboard**
@@ -95,7 +163,7 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
 - `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines
-- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session
+- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session · `Shift+M` mood check-in (planned)
 - In meeting notes: `Ctrl Enter` on a line → turns it into a task (keeps a link back to the meeting)
 
 **Feel:** check-off animation, optimistic updates, undo toasts instead of confirm dialogs, a quiet "day done" moment.
@@ -133,7 +201,7 @@ Tables:
 - `decisions`: projectId, title, context, decision, status (proposed/accepted/superseded), decidedAt
 - `meetings`: title, date, projectId, notes (md) · `meeting_people`
 - `tags` + `task_tags`
-- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt
+- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt (planned: mood, moodTags, movement, moodNote, moodAt)
 - `week_logs`: weekStart, intention, wins
 - `routines` (custom checklist routines): name, steps (jsonb), weekdays, time, active, rank
 - `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | `breathe` | custom id; `stand` / `walk` = logged mindful moments), date, currentStep, data (jsonb), startedAt, completedAt
@@ -172,7 +240,9 @@ Tables:
    break, ✅ sessions saved and shown on the task
 11. **Connections:** ✅ invite links, ✅ Person on both sides, ✅ send tasks (detail, palette, meeting AI suggestions),
    ✅ per-person rule (ask / inbox / off), ✅ status sync and reply line, ✅ append-only activity log on the person page
-12. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+12. **Mood & recaps** (concept above, open questions first): ⏳ mood check-in (Today card, evening step, `Shift+M`),
+   ⏳ week recap (in the weekly review), ⏳ month and year recaps + Recaps page, ⏳ "What helped" and Pebble's take
+13. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"
