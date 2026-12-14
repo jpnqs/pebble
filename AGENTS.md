@@ -211,7 +211,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   parsed/serialised only through `lib/tasks/filters.ts` (pure, tested; invalid values are dropped, never an error).
   The query is `browseTasks()` in `server/tasks/browse.ts`; further pages come from `loadTaskPage()`
   (`features/tasks/browse-actions.ts`, re-parses the query string). A new task property needs a filter key there,
-  a condition in `browse.ts`, a menu in `all-tasks-filters.tsx` and strings under `tasks.all`.
+  a condition in `browse.ts`, a menu in `all-tasks-filters.tsx` and strings under `tasks.all`. Search hits are marked
+  with the pure helpers in `features/tasks/lib/highlight.ts` (rows take `highlight` words and a `detail` line).
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.

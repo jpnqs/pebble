@@ -28,12 +28,16 @@ Cross-cutting views: **Waiting on** (grouped by person, follow-up dates), **Peop
 ## All tasks (`/tasks`, `G` then `A`)
 
 One list of every task you have: open, done and cancelled, subtasks included. For finding things, not for planning.
-- **Search** over titles and notes (every word must match; `/` jumps to the field, debounced, server-side ILIKE).
+- **Search** over titles and notes (every word must match, from two characters; `/` jumps to the field, `↓`/`Enter`
+  moves on to the results; debounced, server-side ILIKE). Hits are marked in titles; a task found by its notes shows
+  the matching bit of the notes under its title.
 - **Filters**, combinable (values of one filter are OR, filters are AND): status · place (inbox / planned / someday) ·
   scheduled (overdue, today, tomorrow, this week, next week, later, no date; a week-only plan counts for its week) ·
   due (same ranges) · focus (today / ever / never) · priority · estimate (none, ≤ 15 min, 16–60, over an hour) ·
   project (or none) · people (+ role: related / waiting on) · tags · recurring · completed (presets or a custom range).
-  "Overdue" only counts open tasks. Each active filter shows as a chip; "Clear all" keeps the sort.
+  "Overdue" only counts open tasks. A set filter turns into a pill that says its value ("Status: Open, Done") with
+  its own ×; "Clear all" keeps the sort. On phones the filters are one row that scrolls sideways. Empty results offer
+  to clear the search or filters; ids deleted since a view was bookmarked are dropped.
 - **Sort:** recently changed (default), newest, due, scheduled, priority, recently completed, title.
 - **Shareable:** everything lives in the URL (`/tasks?status=open&when=overdue,today&prio=3&sort=due`), so a view can be
   bookmarked. Pages of 50 load as you scroll. Rows work like every list (`J`/`K`, `Enter`, `X`, …); done rows show
