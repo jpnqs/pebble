@@ -198,6 +198,8 @@ export function CommandPalette() {
                       key={cmd.id}
                       value={cmd.id}
                       keywords={[cmd.label, ...(cmd.keywords ?? [])]}
+                      // The item's hidden check icon would split the space and pull the shortcut to the middle.
+                      className="[&>svg:last-child]:hidden"
                       onSelect={() => {
                         setOpen(false);
                         void cmd.run();
