@@ -30,6 +30,8 @@ export type BuddySceneProps = {
   outfit?: Outfit;
   /** Bumped when Pebble eats a treat: it chomps, with hearts. */
   chomps?: number;
+  /** Bumped to comfort the user after a rough check-in: a slow, soft hug with closed eyes, no sparkles. */
+  comforts?: number;
   /** Where to look instead of the pointer (-1…1 on each axis, like the pointer), e.g. a ball. */
   lookRef?: { current: { x: number; y: number } | null };
 };
@@ -83,6 +85,9 @@ const HOVER_BOB_AMP = 0.014;
 /** Arm angles (rad) for raised arms and the hover wave; steeper ones vanish into the body. */
 const ARM_UP = 1.05;
 const ARM_WAVE = 0.92;
+/** Arms held out for a hug after a rough check-in, and how long it lasts. */
+const ARM_HUG = 0.8;
+const COMFORT_SECS = 2.4;
 /** Shoulder distance from the centre, and how far a raised arm slides out from it. */
 const ARM_X = 0.88;
 const ARM_SLIDE = 0.16;
@@ -119,7 +124,7 @@ function useStarGeometry() {
   }, []);
 }
 
-function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, lookRef, outfit, trick }: BuddySceneProps) {
+function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0, chomps = 0, comforts = 0, lookRef, outfit, trick }: BuddySceneProps) {
   const colors = dark ? PALETTE.dark : PALETTE.light;
   const gradient = useToonGradient();
   const starGeometry = useStarGeometry();
@@ -147,6 +152,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
   const pet = useRef(-10);
   const dizzyAt = useRef(-10);
   const chompAt = useRef(-10);
+  const comfortAt = useRef(-10);
   const trickAt = useRef<{ id: string | null; at: number; level: number }>({ id: null, at: -10, level: 1 });
   const yaw = useRef(0);
   const clock = useRef(0);
@@ -194,6 +200,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     chompAt.current = clock.current;
     invalidate();
   }, [chomps]);
+
+  useEffect(() => {
+    if (comforts === 0) return;
+    comfortAt.current = clock.current;
+    invalidate();
+  }, [comforts]);
 
   useEffect(() => {
     if (dizzy === 0) return;
@@ -245,6 +257,10 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     const ease = tp < 0.5 ? 2 * tp * tp : 1 - (-2 * tp + 2) ** 2 / 2;
     const sinceChomp = t - chompAt.current;
     const chewing = !reduced && sinceChomp < 1.1;
+    const sinceComfort = t - comfortAt.current;
+    const comforting = !reduced && sinceComfort < COMFORT_SECS;
+    // 0 → 1 → 0 over the hug: in slowly, hold, let go slowly.
+    const hug = comforting ? Math.min(1, sinceComfort / 0.6) * Math.min(1, (COMFORT_SECS - sinceComfort) / 0.8) : 0;
     const sinceDizzy = t - dizzyAt.current;
     const dizzying = !reduced && sinceDizzy < DIZZY.secs;
     // 0 → 1 → 0: eases in fast, wears off slowly.
@@ -284,6 +300,12 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
       const squish = Math.sin(Math.min(1, sincePet / 0.5) * Math.PI) * Math.exp(-sincePet * 2);
       sy -= squish * 0.22;
       sx += squish * 0.16;
+    }
+    if (comforting) {
+      // A slow, deep breath together: a little smaller and rounder.
+      const breath = Math.sin((sinceComfort / COMFORT_SECS) * Math.PI);
+      sy -= breath * 0.06;
+      sx += breath * 0.04;
     }
     if (dizzying) {
       // Wobbly: a slow sway in a circle, slightly squashed.
@@ -331,7 +353,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     // Lids slide down over round eyes (squashing the eye would flatten the pupils).
     const lidAngle = -Math.PI / 2 + (1 - THREE.MathUtils.clamp(open, 0, 1)) * Math.PI * 0.98;
     // Fully shut (sleeping, mid-blink) reads best as a soft ‿ line.
-    const shut = !happy && open < 0.15;
+    const shut = (!happy && open < 0.15) || (comforting && hug > 0.5 && !dizzying);
     for (const eye of eyes.current) if (eye) eye.visible = !happy && !shut;
     for (const arc of closedEyes.current) if (arc) arc.visible = shut;
     for (const lid of lids.current) {
@@ -381,7 +403,7 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
     // swing the arm back into it and it disappears.
     const typing = Math.sin(t * 14) * 0.35 * hv;
     const wave = mood === "talking" ? Math.sin(t * 6) * 0.45 : 0;
-    const up = cheering || petting ? ARM_UP : waking ? ARM_UP * Math.sin(wakePhase * Math.PI) : 0;
+    const up = cheering || petting ? ARM_UP : waking ? ARM_UP * Math.sin(wakePhase * Math.PI) : comforting ? ARM_HUG * hug : 0;
     const hi = hover && !cheering && !petting && !waking ? ARM_WAVE + Math.sin(t * 9) * 0.22 : 0;
     const waving = tricking && tr.id === "wave" ? ARM_UP * 0.9 + Math.sin(t * 11) * 0.3 : 0;
     const bowArm = tricking && tr.id === "bow" && tr.level >= 2 ? Math.sin(tp * Math.PI) * 0.9 : 0;

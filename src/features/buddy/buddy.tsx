@@ -250,6 +250,26 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
     });
   }, [say, t]);
 
+  // A mood check-in: hug on a rough day, a happy squish on a good one, a word either way.
+  const [comforts, setComforts] = useState(0);
+  useEffect(() => {
+    let seen = getBuddySignals().feeling.n;
+    return subscribeBuddySignals(() => {
+      const { feeling } = getBuddySignals();
+      if (feeling.n === seen) return;
+      seen = feeling.n;
+      if (feeling.reaction === "comfort") {
+        setComforts((n) => n + 1);
+        say(pick([t("say.comfort1"), t("say.comfort2"), t("say.comfort3")]));
+      } else if (feeling.reaction === "cheer") {
+        setPets((n) => n + 1);
+        say(pick([t("say.glad1"), t("say.glad2"), t("say.glad3")]));
+      } else {
+        say(t("say.thanks"));
+      }
+    });
+  }, [say, t]);
+
   // Shake the phone: Pebble gets dizzy (and says so now and then).
   const [dizzy, setDizzy] = useState(0);
   useShake(() => {
@@ -366,6 +386,7 @@ export function Buddy({ placement = "shell" }: { placement?: "shell" | "corner" 
           reduced={reduced}
           hover={hover || dragging || helpOpen}
           dizzy={dizzy}
+          comforts={comforts}
           outfit={outfit}
         />
         {mood === "sleeping" && (

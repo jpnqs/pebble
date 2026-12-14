@@ -13,9 +13,11 @@ type Signals = {
   listening: number;
   /** Bumped on every celebration; `big` for milestones (inbox zero, a finished day). */
   celebration: { n: number; big: boolean };
+  /** Bumped on every mood check-in: Pebble comforts, nods or cheers (`reactionFor()` in features/mood). */
+  feeling: { n: number; reaction: "comfort" | "nod" | "cheer" };
 };
 
-let signals: Signals = { thinking: 0, listening: 0, celebration: { n: 0, big: false } };
+let signals: Signals = { thinking: 0, listening: 0, celebration: { n: 0, big: false }, feeling: { n: 0, reaction: "nod" } };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<Signals>) {
@@ -43,6 +45,10 @@ export const buddy = {
   },
   celebrate(big = false) {
     set({ celebration: { n: signals.celebration.n + 1, big } });
+  },
+  /** The user said how they feel: a hug for a rough day, a nod for okay, a happy squish for a good one. */
+  feel(reaction: Signals["feeling"]["reaction"]) {
+    set({ feeling: { n: signals.feeling.n + 1, reaction } });
   },
 };
 
