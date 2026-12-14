@@ -80,8 +80,8 @@ export default function FocusScreen() {
   const [pets, setPets] = useState(0);
   const [breakMenu, setBreakMenu] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [size, setSize] = useState(240);
-  const stage = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ w: 1024, h: 768 });
+  const root = useRef<HTMLDivElement>(null);
   const now = useNow(Boolean(session));
   const over = session ? isOver(session, now) : false;
   const paused = Boolean(session?.pausedAt);
@@ -104,13 +104,13 @@ export default function FocusScreen() {
     };
   }, [offered]);
 
-  // Pebble's size follows the stage.
+  // Pebble's size follows the screen.
   useEffect(() => {
-    const el = stage.current;
+    const el = root.current;
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
       const { width: w, height: h } = entry!.contentRect;
-      setSize(Math.round(clamp(Math.min(w * 0.6, h * 0.9), 140, 360)));
+      setView({ w, h });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -278,12 +278,15 @@ export default function FocusScreen() {
   const left = session ? remainingMs(session, now) : null;
   const clock = session ? formatClock(left ?? elapsedMs(session, now)) : null;
   const progress = session && session.plannedMin ? 1 - (left ?? 0) / (session.plannedMin * 60_000) : null;
+  // Smaller while picking, so the task list has room.
+  const size = Math.round(clamp(Math.min(view.w * 0.62, view.h * (session ? 0.4 : 0.26)), 112, 320));
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("title")}
+      ref={root}
       className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-background bg-gradient-to-b from-background via-background to-accent/40 select-none"
     >
       <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5 md:pt-4">
@@ -302,44 +305,41 @@ export default function FocusScreen() {
         </button>
       </div>
 
-      <div ref={stage} className="flex min-h-0 flex-1 items-end justify-center">
-        <button
-          type="button"
-          aria-label={t("pet")}
-          onClick={() => setPets((n) => n + 1)}
-          className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-          style={{ width: size, height: size }}
-        >
-          <BuddyScene
-            mood={paused ? "resting" : "working"}
-            focus
-            celebration={celebration}
-            pets={pets}
-            dark={resolvedTheme === "dark"}
-            reduced={reduced}
-            hover={false}
-            outfit={outfit}
-          />
-        </button>
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-8">
+        <div className="relative grid shrink-0 place-items-center" style={{ width: size + 36, height: size + 36 }}>
+          {session && <ProgressRing size={size + 36} progress={over ? 1 : progress} dim={paused} />}
+          <button
+            type="button"
+            aria-label={t("pet")}
+            onClick={() => setPets((n) => n + 1)}
+            className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+            style={{ width: size, height: size }}
+          >
+            <BuddyScene
+              mood={paused ? "resting" : "working"}
+              focus
+              celebration={celebration}
+              pets={pets}
+              dark={resolvedTheme === "dark"}
+              reduced={reduced}
+              hover={false}
+              outfit={outfit}
+            />
+          </button>
+        </div>
 
-      <div className="mx-auto w-full max-w-md px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-10">
+        <div className="w-full max-w-md shrink-0">
         {session ? (
           <div className="space-y-5 text-center">
             <div className="space-y-1">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{over ? t("over.title") : paused ? t("paused") : t("now")}</p>
-              <h2 className="text-xl font-semibold text-balance">{session.title}</h2>
+              <h2 className="text-xl font-semibold text-balance md:text-2xl">{session.title}</h2>
             </div>
             {!over && (
               <div>
                 <p className={cn("text-5xl font-semibold tabular-nums tracking-tight", paused && "text-muted-foreground")} aria-live="off">
                   {clock}
                 </p>
-                {progress !== null && (
-                  <div className="mx-auto mt-3 h-1 w-40 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-primary transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />
-                  </div>
-                )}
                 {session.plannedMin === null && <p className="mt-1 text-xs text-muted-foreground">{t("openEnded")}</p>}
               </div>
             )}
@@ -395,8 +395,34 @@ export default function FocusScreen() {
             onStart={start}
           />
         )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** A soft ring around Pebble that fills as the timer runs (just the track for open-ended sessions). */
+function ProgressRing({ size, progress, dim }: { size: number; progress: number | null; dim: boolean }) {
+  const stroke = 4;
+  const r = size / 2 - stroke;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className={cn("pointer-events-none absolute inset-0 -rotate-90 transition-opacity", dim && "opacity-50")} width={size} height={size} aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
+      {progress !== null && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={length}
+          strokeDashoffset={length * (1 - clamp(progress, 0, 1))}
+          className="stroke-primary transition-[stroke-dashoffset] duration-1000 ease-linear"
+        />
+      )}
+    </svg>
   );
 }
 
