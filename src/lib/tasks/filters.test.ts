@@ -10,6 +10,7 @@ import {
   filtersToQuery,
   parseCompleted,
   parseFilters,
+  pruneUnknownIds,
   serializeFilters,
   stillMatches,
   toggleValue,
@@ -194,6 +195,18 @@ describe("date ranges", () => {
     expect(completedRange("..2026-11-30", today, 1)).toEqual({ to: "2026-11-30" });
     expect(completedRange("nonsense", today, 1)).toBeNull();
     expect(completedRange(null, today, 1)).toBeNull();
+  });
+});
+
+describe("pruneUnknownIds", () => {
+  it("keeps known ids and 'no project', drops the rest", () => {
+    const f: TaskFilters = { ...EMPTY_FILTERS, project: [P1, P2, "none"], person: [P1, P2], tag: [P2] };
+    expect(pruneUnknownIds(f, { projects: [{ id: P1 }], people: [{ id: P2 }], tags: [] })).toEqual({
+      ...f,
+      project: [P1, "none"],
+      person: [P2],
+      tag: [],
+    });
   });
 });
 

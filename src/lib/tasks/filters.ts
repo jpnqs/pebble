@@ -362,3 +362,26 @@ export function stillMatches(task: { status: TaskStatus; list: TaskListKind }, f
   if (filters.list.length > 0 && !filters.list.includes(task.list)) return false;
   return true;
 }
+
+/**
+ * Drops project, person and tag ids the user doesn't have (deleted since a view was bookmarked), so
+ * a stale link shows what it still can instead of an unnamed filter that matches nothing.
+ */
+export function pruneUnknownIds(
+  filters: TaskFilters,
+  known: { projects: readonly { id: string }[]; people: readonly { id: string }[]; tags: readonly { id: string }[] },
+): TaskFilters {
+  const has = (list: readonly { id: string }[]) => {
+    const ids = new Set(list.map((x) => x.id));
+    return (id: string) => ids.has(id);
+  };
+  const project = has(known.projects);
+  const person = has(known.people);
+  const tag = has(known.tags);
+  return {
+    ...filters,
+    project: filters.project.filter((id) => id === NO_PROJECT || project(id)),
+    person: filters.person.filter(person),
+    tag: filters.tag.filter(tag),
+  };
+}
