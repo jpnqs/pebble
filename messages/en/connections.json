@@ -1,0 +1,154 @@
+{
+  "title": "Connections",
+  "rules": {
+    "ask": "Ask me",
+    "inbox": "Add to my inbox",
+    "off": "Off"
+  },
+  "ruleHints": {
+    "ask": "Their tasks arrive as requests you accept or decline",
+    "inbox": "Their tasks go straight into your Inbox, never onto a day",
+    "off": "They can't send you tasks"
+  },
+  "ruleLabel": "Tasks from {name}",
+  "theirRule": {
+    "ask": "{name} accepts your tasks as requests",
+    "inbox": "Your tasks go straight into {name}'s Inbox",
+    "off": "{name} isn't taking tasks right now"
+  },
+  "settings": {
+    "title": "Connections",
+    "description": "Connect with other Pebble users to send each other tasks. Each person decides what happens to tasks they receive, and both of you can see everything that happened.",
+    "empty": "No connections yet. Create an invite link and send it to someone, by chat or email.",
+    "since": "Connected {date}",
+    "openPerson": "Open",
+    "invite": "Create invite link",
+    "invites": "{count, plural, one {# open invite link} other {# open invite links}}",
+    "revoke": "Revoke",
+    "revoked": "Invite link revoked"
+  },
+  "invite": {
+    "title": "Invite link",
+    "created": "Invite link ready. It works once, for 7 days.",
+    "copy": "Copy link",
+    "copied": "Invite link copied",
+    "expires": "Works once, until {date}",
+    "fromPerson": "Connect on Pebble",
+    "fromPersonHint": "Send {name} an invite link to hand tasks to each other",
+    "share": "Pebble invite"
+  },
+  "accept": {
+    "title": "Connect on Pebble",
+    "body": "{name} wants to connect with you. You'll be able to send each other tasks; nothing changes in your plans without you.",
+    "person": "Who is this for you?",
+    "newPerson": "New person: {name}",
+    "rule": "When {name} sends you a task",
+    "accept": "Connect",
+    "decline": "Not now",
+    "done": "Connected with {name}",
+    "invalid": "This invite link doesn't work",
+    "expired": "This invite link has expired. Ask for a new one.",
+    "used": "This invite link was already used.",
+    "own": "This is your own invite link. Send it to the person you want to connect with.",
+    "notFound": "This invite link doesn't exist.",
+    "back": "Go to Today"
+  },
+  "panel": {
+    "connected": "Connected on Pebble",
+    "badge": "Connected",
+    "activity": "Activity",
+    "activityEmpty": "Nothing yet",
+    "handoffs": "Tasks between you",
+    "disconnect": "Disconnect",
+    "cancel": "Cancel",
+    "disconnectConfirm": "Disconnect from {name}? Open requests are withdrawn. The person, your tasks and this history stay.",
+    "disconnected": "Disconnected from {name}",
+    "showAll": "Show all ({count})",
+    "showLess": "Show less",
+    "sent": "Sent",
+    "received": "Received",
+    "fromAi": "from a meeting suggestion"
+  },
+  "status": {
+    "pending": "Waiting for an answer",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "done": "Done",
+    "withdrawn": "Withdrawn"
+  },
+  "send": {
+    "label": "Send to…",
+    "title": "Send to a connection",
+    "none": "Connect with someone first (Settings → Connections)",
+    "includeNotes": "Include notes",
+    "asks": "asks first",
+    "inbox": "straight to inbox",
+    "off": "not taking tasks",
+    "sentRequest": "Sent to {name}: waiting for an answer",
+    "sentInbox": "Sent to {name}: it's in their Inbox",
+    "withdraw": "Withdraw",
+    "withdrawn": "Request withdrawn"
+  },
+  "task": {
+    "label": "Shared",
+    "sentTo": "Sent to {name}",
+    "from": "From {name}",
+    "reply": "Reply to {name}",
+    "replyPlaceholder": "One line back, e.g. \"done by Friday\"",
+    "replySend": "Send",
+    "replied": "Reply sent",
+    "theirReply": "“{reply}”"
+  },
+  "incoming": {
+    "title": "Sent to you",
+    "from": "From {name}",
+    "accept": "Accept",
+    "decline": "Decline",
+    "replyPlaceholder": "Optional reply",
+    "accepted": "Added to your Inbox",
+    "declined": "Declined",
+    "due": "Due {day}",
+    "fromAi": "suggested from a meeting",
+    "toast": "{count, plural, one {A task was sent to you} other {# tasks are waiting for your answer}}",
+    "view": "View"
+  },
+  "events": {
+    "you": "You",
+    "system": "Pebble",
+    "connected": "{who, select, you {You connected} other {{name} connected}}",
+    "reconnected": "{who, select, you {You connected again} other {{name} connected again}}",
+    "disconnected": "{who, select, you {You disconnected} other {{name} disconnected}}",
+    "rule_changed": "{who, select, you {You changed what happens to {name}'s tasks: {rule}} other {{name} changed what happens to your tasks: {rule}}}",
+    "task_sent": "{who, select, you {You sent “{title}”} other {{name} sent “{title}”}}",
+    "task_accepted": "{who, select, you {You accepted “{title}”} system {“{title}” went straight into {toYou, select, true {your} other {{name}'s}} Inbox ({toYou, select, true {your} other {their}} rule)} other {{name} accepted “{title}”}}",
+    "task_declined": "{who, select, you {You declined “{title}”} other {{name} declined “{title}”}}",
+    "task_dropped": "{who, select, you {You removed “{title}” from your list} other {{name} removed “{title}” from their list}}",
+    "task_withdrawn": "{who, select, you {You withdrew “{title}”} other {{name} withdrew “{title}”}}",
+    "task_done": "{who, select, you {You finished “{title}”} other {{name} finished “{title}”}}",
+    "task_reopened": "{who, select, you {You reopened “{title}”} other {{name} reopened “{title}”}}",
+    "replied": "{who, select, you {You replied about “{title}”} other {{name} replied about “{title}”}}",
+    "viaAi": "suggested from a meeting, confirmed",
+    "withNotes": "with notes"
+  },
+  "commands": {
+    "settings": "Connections",
+    "invite": "Create a Pebble invite link",
+    "sendTo": "Send “{title}” to {name}",
+    "requests": "Answer tasks sent to you"
+  },
+  "errors": {
+    "not_found": "That's no longer there",
+    "not_allowed": "That can't be done any more",
+    "ended": "You're no longer connected",
+    "blocked": "They aren't taking tasks right now",
+    "limit": "That's a lot of tasks for one day. Try again tomorrow",
+    "already_sent": "This task was already sent",
+    "already_connected": "You're already connected",
+    "invite_not_found": "This invite link doesn't exist",
+    "invite_expired": "This invite link has expired",
+    "invite_used": "This invite link was already used",
+    "invite_own": "That's your own invite link",
+    "invalid": "Something's missing",
+    "failed": "Something went wrong. Please try again"
+  }
+}

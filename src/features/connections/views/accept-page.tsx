@@ -1,0 +1,57 @@
+/** Server entry for /connect/[token]: someone's invite link, to accept (or not). */
+import { Link2Off, Users } from "lucide-react";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { EmptyState, PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { ViewSkeleton } from "@/features/tasks";
+import { listPeopleOptions } from "@/features/people/actions";
+import { inviteByToken } from "@/server/connections/queries";
+import { getUserContext } from "@/server/context";
+import { AcceptForm } from "../components/accept-form";
+import { checkInvite } from "../lib/rules";
+
+export async function AcceptPage({ params }: { params: Promise<{ token: string }> }) {
+  const t = await getTranslations("connections.accept");
+  return (
+    <>
+      <PageHeader title={t("title")} />
+      <Suspense fallback={<ViewSkeleton rows={3} />}>
+        {params.then(({ token }) => (
+          <AcceptData token={token} />
+        ))}
+      </Suspense>
+    </>
+  );
+}
+
+async function AcceptData({ token }: { token: string }) {
+  const t = await getTranslations("connections.accept");
+  const ctx = await getUserContext();
+  const found = token.length >= 10 && token.length <= 100 ? await inviteByToken(token) : null;
+  const state = found ? checkInvite(found.invite, ctx.userId, new Date()) : "notFound";
+  if (!found || state !== "ok") {
+    return (
+      <div className="space-y-4">
+        <EmptyState icon={Link2Off}>{t(state === "ok" ? "invalid" : state)}</EmptyState>
+        <div className="text-center">
+          <Button asChild variant="outline">
+            <Link href="/today">{t("back")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  const { people } = await listPeopleOptions();
+  const match = people.find((p) => p.name.toLowerCase() === found.inviter.toLowerCase());
+  return (
+    <div className="max-w-lg space-y-6">
+      <div className="flex items-start gap-3 rounded-2xl border bg-card p-5">
+        <Users className="mt-0.5 size-5 shrink-0 text-primary" />
+        <p className="text-sm leading-relaxed">{t("body", { name: found.inviter })}</p>
+      </div>
+      <AcceptForm token={token} inviter={found.inviter} people={people.filter((p) => !p.isTeam)} suggested={match?.id ?? null} />
+    </div>
+  );
+}
