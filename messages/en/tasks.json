@@ -312,6 +312,9 @@
     "focusSearch": "Search all tasks",
     "filtersLabel": "Filters",
     "clearSearch": "Clear search",
-    "foundInNotes": "Found in the notes"
+    "foundInNotes": "Found in the notes",
+    "emptySearch": "Nothing matches “{q}” in titles or notes.",
+    "clearFilters": "Clear filters",
+    "keepTyping": "Keep typing to search…"
   }
 }

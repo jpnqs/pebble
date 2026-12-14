@@ -79,6 +79,9 @@ export function AllTasksView({
     }
   }, [filters.q]);
   const typed = text.trim().replace(/\s+/g, " ");
+  // Too short to search (the server needs two characters): keep the list as it is, don't ask.
+  const tooShort = typed.length > 0 && searchWords(typed).length === 0;
+  const searchQuery = tooShort ? "" : typed;
   const sendSearch = useCallback(
     (q: string) => {
       if (q === sentRef.current) return;
@@ -88,10 +91,10 @@ export function AllTasksView({
     [apply],
   );
   useEffect(() => {
-    const timer = setTimeout(() => sendSearch(typed), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => sendSearch(searchQuery), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [typed, sendSearch]);
-  const searching = pending || typed !== filters.q;
+  }, [searchQuery, sendSearch]);
+  const searching = pending || searchQuery !== filters.q;
 
   function change(next: TaskFilters) {
     if (next.q !== shownRef.current.q) {
@@ -193,7 +196,9 @@ export function AllTasksView({
     [words, t],
   );
 
-  const filtered = activeFilterKeys(filters).length > 0;
+  const activeKeys = activeFilterKeys(filters);
+  const filtered = activeKeys.length > 0;
+  const onlySearch = activeKeys.length === 1 && activeKeys[0] === "q";
 
   return (
     <div className="space-y-3">
@@ -212,7 +217,7 @@ export function AllTasksView({
             // ↓ or Enter: on to the results, keyboard-first like every list.
             if (e.key === "ArrowDown" || (e.key === "Enter" && !e.nativeEvent.isComposing)) {
               e.preventDefault();
-              sendSearch(typed);
+              sendSearch(searchQuery);
               e.currentTarget.blur();
               if (e.key === "ArrowDown" && tasks[0]) select(LIST_ID, tasks[0].id, 0);
               return;
@@ -250,7 +255,7 @@ export function AllTasksView({
       <AllTasksFilterBar filters={shown} options={options} today={ctx.today} onChange={change} />
 
       <div className="flex h-7 items-center gap-2 text-xs text-muted-foreground">
-        <span aria-live="polite">{t("count", { count: page.total })}</span>
+        <span aria-live="polite">{tooShort ? t("keepTyping") : t("count", { count: page.total })}</span>
         {activeFilterKeys(shown).length > 0 && (
           <Button
             variant="ghost"
@@ -277,7 +282,17 @@ export function AllTasksView({
           renderDetail={renderDetail}
           emptyState={
             filtered ? (
-              <EmptyState icon={SearchX}>{t("emptyFiltered")}</EmptyState>
+              <EmptyState icon={SearchX}>
+                {onlySearch ? t("emptySearch", { q: filters.q }) : t("emptyFiltered")}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3 flex mx-auto"
+                  onClick={() => change(onlySearch ? { ...shownRef.current, q: "" } : clearAllFilters(shownRef.current))}
+                >
+                  {onlySearch ? t("clearSearch") : t("clearFilters")}
+                </Button>
+              </EmptyState>
             ) : (
               <EmptyState icon={ListTodo}>{t("empty")}</EmptyState>
             )

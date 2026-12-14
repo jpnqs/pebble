@@ -249,7 +249,7 @@ function FilterButton({
                 {options.map((o) => {
                   const on = selected.includes(o.value);
                   return (
-                    <CommandItem key={o.value} value={`${o.label} ${o.value}`} onSelect={() => onPick(o.value)} data-checked={on}>
+                    <CommandItem key={o.value} value={`${o.label} ${o.value}`} onSelect={() => onPick(o.value)} aria-checked={on}>
                       {o.color !== undefined && (
                         <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: projectColor(o.color) }} />
                       )}

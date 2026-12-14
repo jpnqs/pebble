@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { parseFilters, serializeFilters } from "@/lib/tasks/filters";
+import { parseFilters, pruneUnknownIds, serializeFilters } from "@/lib/tasks/filters";
 import { getUserContext } from "@/server/context";
 import { browseTasks, getTaskFilterOptions } from "@/server/tasks/browse";
 import { TaskListSkeleton } from "../components/skeletons";
@@ -28,8 +28,9 @@ export async function AllTasksPage({ searchParams }: { searchParams: SearchParam
 
 async function AllTasksData({ searchParams }: { searchParams: SearchParams }) {
   const [ctx, params] = await Promise.all([getUserContext(), searchParams]);
-  const filters = parseFilters(params);
-  const [page, options] = await Promise.all([browseTasks(ctx, filters), getTaskFilterOptions(ctx)]);
+  const options = await getTaskFilterOptions(ctx);
+  const filters = pruneUnknownIds(parseFilters(params), options);
+  const page = await browseTasks(ctx, filters);
   return (
     <AllTasksView
       filters={filters}
