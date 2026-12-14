@@ -119,7 +119,7 @@ export async function createHandoff(
     actorId: from,
     type: "task_sent",
     handoffId: h!.id,
-    data: { title: task.title, via: opts.source, delivery: opts.delivery, notes: task.notes !== "" },
+    data: { title: task.title, via: opts.source, delivery: opts.delivery, notes: task.notes !== "", receiver: to },
   });
   if (opts.delivery === "inbox") return applyHandoff(tx, c, h!, "accept", { actorId: null, via: "rule" });
   return h!;
@@ -177,7 +177,7 @@ export async function applyHandoff(
     actorId: opts.actorId,
     type,
     handoffId: h.id,
-    data: { title: h.title, via: opts.via, ...(opts.reply ? { reply: opts.reply } : {}) },
+    data: { title: h.title, via: opts.via, receiver: h.toUser, ...(opts.reply ? { reply: opts.reply } : {}) },
   });
   return updated!;
 }

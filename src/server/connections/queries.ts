@@ -51,6 +51,9 @@ export type EventView = {
   at: string;
   type: EventType;
   actor: "you" | "them" | "system";
+  /** For task events: the viewer is the one the task was sent to. */
+  toYou: boolean;
+  /** The event's facts, without user ids. */
   data: Record<string, unknown>;
 };
 
@@ -85,13 +88,17 @@ async function activity(userId: string, connectionId: string, limit = 50): Promi
     .where(eq(connectionEvents.connectionId, connectionId))
     .orderBy(desc(connectionEvents.at))
     .limit(limit);
-  return rows.map((e) => ({
-    id: e.id,
-    at: e.at.toISOString(),
-    type: e.type as EventType,
-    actor: e.actorId === null ? "system" : e.actorId === userId ? "you" : "them",
-    data: e.data,
-  }));
+  return rows.map((e) => {
+    const { receiver, ...data } = e.data;
+    return {
+      id: e.id,
+      at: e.at.toISOString(),
+      type: e.type as EventType,
+      actor: e.actorId === null ? "system" : e.actorId === userId ? "you" : "them",
+      toYou: receiver === userId,
+      data,
+    };
+  });
 }
 
 async function handoffsOf(userId: string, connectionId: string, limit = 20): Promise<HandoffView[]> {

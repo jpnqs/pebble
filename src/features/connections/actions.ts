@@ -298,7 +298,7 @@ export async function replyToHandoff(handoffId: string, text: string): Promise<C
       if (h.toUser !== ctx.userId || (h.status !== "accepted" && h.status !== "done")) throw new ConnectionError("not_allowed");
       if (c.status !== "active") throw new ConnectionError("ended");
       await tx.update(handoffs).set({ reply }).where(eq(handoffs.id, h.id));
-      await logEvent(tx, { connectionId: c.id, actorId: ctx.userId, type: "replied", handoffId: h.id, data: { title: h.title, reply } });
+      await logEvent(tx, { connectionId: c.id, actorId: ctx.userId, type: "replied", handoffId: h.id, data: { title: h.title, reply, receiver: h.toUser } });
     });
     return done({ reply });
   } catch (e) {
