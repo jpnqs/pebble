@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAiErrorToast } from "@/components/ai/use-ai-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLinkSyncToast } from "@/features/connections/use-link-sync-toast";
 import { draftChips } from "@/features/quick-add/ai-review";
 import { useQuickAddLabels } from "@/features/quick-add/labels";
 import { TOKEN_BG } from "@/features/quick-add/token-styles";
@@ -28,6 +29,7 @@ type State = { status: "idle" } | { status: "thinking" } | { status: "review"; i
  */
 export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx: TaskListCtx; className?: string }) {
   const t = useTranslations("tasks.triage");
+  const linkSyncToast = useLinkSyncToast();
   const tq = useTranslations("quickAdd");
   const labels = useQuickAddLabels(ctx.today);
   const aiError = useAiErrorToast();
@@ -84,6 +86,8 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
         toast.error(t("error"));
         break;
       }
+      const linked = results[2];
+      if (linked?.ok) linkSyncToast(linked.data);
       done.push({ task, s });
     }
     setApplying(false);

@@ -85,7 +85,8 @@
     "off": "not taking tasks",
     "sentRequest": "Sent to {name}: it waits in their Inbox for an answer",
     "withdraw": "Withdraw",
-    "withdrawn": "Request withdrawn"
+    "withdrawn": "Request withdrawn",
+    "withdrawnFrom": "Request to {names} withdrawn"
   },
   "task": {
     "label": "Shared",

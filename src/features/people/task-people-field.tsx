@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useLinkSyncToast } from "@/features/connections/use-link-sync-toast";
 import { useDayLabel } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import { setTaskPeople } from "@/server/tasks/actions";
@@ -46,6 +47,7 @@ export function TaskPeopleField({ taskId, people }: { taskId: string; people: Ta
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(0);
+  const linkSyncToast = useLinkSyncToast();
 
   // Adopt fresh server data (after revalidation) unless a save is still in flight.
   if (people !== synced) {
@@ -65,6 +67,8 @@ export function TaskPeopleField({ taskId, people }: { taskId: string; people: Ta
       toast.error(tw("error"));
       return;
     }
+    // A connected person just added gets the task in their Inbox; removing them takes it back.
+    linkSyncToast(res.data);
     if (next.some((l) => isTemp(l.id))) void refreshPeople();
   }
 
