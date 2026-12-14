@@ -1,0 +1,229 @@
+import "server-only";
+/**
+ * Connection reads for pages and actions, always from one user's point of view: names are that
+ * user's labels, events say "you" or "them". NOT server actions (they take a userId).
+ */
+import { createHash } from "node:crypto";
+import { and, count, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { db } from "@/db";
+import { connectionEvents, connectionInvites, connections, handoffs, users, type Connection } from "@/db/schema";
+import { otherUser, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
+import { namesFor } from "./core";
+
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+const mine = (userId: string) => or(eq(connections.userA, userId), eq(connections.userB, userId));
+
+export type ConnectionSummary = {
+  id: string;
+  name: string;
+  personId: string | null;
+  /** What I accept from them. */
+  myRule: Rule;
+  /** What they accept from me. */
+  theirRule: Rule;
+  since: string;
+};
+
+function summarize(userId: string, c: Connection, name: string): ConnectionSummary {
+  return {
+    id: c.id,
+    name,
+    personId: personOf(c, userId),
+    myRule: ruleOf(c, userId),
+    theirRule: ruleOf(c, otherUser(c, userId)),
+    since: c.createdAt.toISOString(),
+  };
+}
+
+export async function listConnectionsFor(userId: string): Promise<ConnectionSummary[]> {
+  const list = await db
+    .select()
+    .from(connections)
+    .where(and(mine(userId), eq(connections.status, "active")))
+    .orderBy(desc(connections.createdAt));
+  const names = await namesFor(userId, list);
+  return list.map((c) => summarize(userId, c, names.get(c.id)!)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type EventView = {
+  id: string;
+  at: string;
+  type: EventType;
+  actor: "you" | "them" | "system";
+  data: Record<string, unknown>;
+};
+
+export type HandoffView = {
+  id: string;
+  direction: "sent" | "received";
+  title: string;
+  status: HandoffStatus;
+  reply: string | null;
+  source: "manual" | "ai";
+  createdAt: string;
+};
+
+export type PersonConnection = ConnectionSummary & { events: EventView[]; handoffs: HandoffView[] };
+
+/** The active connection linked to one of `userId`'s people, with its history. */
+export async function personConnection(userId: string, personId: string): Promise<PersonConnection | null> {
+  const list = await db
+    .select()
+    .from(connections)
+    .where(and(mine(userId), eq(connections.status, "active"), or(eq(connections.personA, personId), eq(connections.personB, personId))));
+  const c = list.find((x) => personOf(x, userId) === personId);
+  if (!c) return null;
+  const [names, events, sent] = await Promise.all([namesFor(userId, [c]), activity(userId, c.id), handoffsOf(userId, c.id)]);
+  return { ...summarize(userId, c, names.get(c.id)!), events, handoffs: sent };
+}
+
+async function activity(userId: string, connectionId: string, limit = 50): Promise<EventView[]> {
+  const rows = await db
+    .select()
+    .from(connectionEvents)
+    .where(eq(connectionEvents.connectionId, connectionId))
+    .orderBy(desc(connectionEvents.at))
+    .limit(limit);
+  return rows.map((e) => ({
+    id: e.id,
+    at: e.at.toISOString(),
+    type: e.type as EventType,
+    actor: e.actorId === null ? "system" : e.actorId === userId ? "you" : "them",
+    data: e.data,
+  }));
+}
+
+async function handoffsOf(userId: string, connectionId: string, limit = 20): Promise<HandoffView[]> {
+  const rows = await db
+    .select()
+    .from(handoffs)
+    .where(eq(handoffs.connectionId, connectionId))
+    .orderBy(desc(handoffs.createdAt))
+    .limit(limit);
+  return rows.map((h) => ({
+    id: h.id,
+    direction: h.fromUser === userId ? "sent" : "received",
+    title: h.title,
+    status: h.status,
+    reply: h.reply,
+    source: h.source,
+    createdAt: h.createdAt.toISOString(),
+  }));
+}
+
+export type ConnectedPerson = { connectionId: string; personId: string | null; name: string; delivery: "request" | "inbox" | null };
+
+/** Who `userId` can send tasks to, and where they'd land (null = they're not taking any). */
+export async function connectedPeople(userId: string): Promise<ConnectedPerson[]> {
+  return (await listConnectionsFor(userId)).map((c) => ({
+    connectionId: c.id,
+    personId: c.personId,
+    name: c.name,
+    delivery: c.theirRule === "off" ? null : c.theirRule === "inbox" ? "inbox" : "request",
+  }));
+}
+
+export type IncomingRequest = {
+  id: string;
+  from: string;
+  title: string;
+  notes: string;
+  dueDate: string | null;
+  source: "manual" | "ai";
+  createdAt: string;
+};
+
+/** Tasks sent to `userId` that wait for an answer, oldest first. */
+export async function incomingRequests(userId: string): Promise<IncomingRequest[]> {
+  const rows = await db
+    .select({ h: handoffs, c: connections })
+    .from(handoffs)
+    .innerJoin(connections, eq(connections.id, handoffs.connectionId))
+    .where(and(eq(handoffs.toUser, userId), eq(handoffs.status, "pending"), eq(connections.status, "active")))
+    .orderBy(handoffs.createdAt);
+  const names = await namesFor(
+    userId,
+    rows.map((r) => r.c),
+  );
+  return rows.map(({ h, c }) => ({
+    id: h.id,
+    from: names.get(c.id)!,
+    title: h.title,
+    notes: h.notes,
+    dueDate: h.dueDate,
+    source: h.source,
+    createdAt: h.createdAt.toISOString(),
+  }));
+}
+
+export async function countIncoming(userId: string) {
+  const [row] = await db
+    .select({ n: count() })
+    .from(handoffs)
+    .innerJoin(connections, eq(connections.id, handoffs.connectionId))
+    .where(and(eq(handoffs.toUser, userId), eq(handoffs.status, "pending"), eq(connections.status, "active")));
+  return row?.n ?? 0;
+}
+
+export type TaskHandoff = {
+  id: string;
+  role: "sender" | "receiver";
+  name: string;
+  status: HandoffStatus;
+  reply: string | null;
+  createdAt: string;
+};
+
+/** The latest handoff this task of `userId`'s took part in, from either side. */
+export async function taskHandoff(userId: string, taskId: string): Promise<TaskHandoff | null> {
+  const [row] = await db
+    .select({ h: handoffs, c: connections })
+    .from(handoffs)
+    .innerJoin(connections, eq(connections.id, handoffs.connectionId))
+    .where(
+      or(and(eq(handoffs.senderTaskId, taskId), eq(handoffs.fromUser, userId)), and(eq(handoffs.receiverTaskId, taskId), eq(handoffs.toUser, userId))),
+    )
+    .orderBy(desc(handoffs.createdAt))
+    .limit(1);
+  if (!row) return null;
+  const names = await namesFor(userId, [row.c]);
+  return {
+    id: row.h.id,
+    role: row.h.fromUser === userId ? "sender" : "receiver",
+    name: names.get(row.c.id)!,
+    status: row.h.status,
+    reply: row.h.reply,
+    createdAt: row.h.createdAt.toISOString(),
+  };
+}
+
+export type InviteView = { id: string; expiresAt: string; inviter: string; personId: string | null };
+
+/** An invite by its link token, with the inviter's account name (whatever its state). */
+export async function inviteByToken(token: string) {
+  const [row] = await db
+    .select({ invite: connectionInvites, inviter: users.name })
+    .from(connectionInvites)
+    .innerJoin(users, eq(users.id, connectionInvites.userId))
+    .where(eq(connectionInvites.tokenHash, hashToken(token)));
+  return row ?? null;
+}
+
+/** `userId`'s invites that can still be used. */
+export async function openInvites(userId: string) {
+  return db
+    .select({ id: connectionInvites.id, expiresAt: connectionInvites.expiresAt, createdAt: connectionInvites.createdAt, personId: connectionInvites.personId })
+    .from(connectionInvites)
+    .where(and(eq(connectionInvites.userId, userId), isNull(connectionInvites.usedAt), gt(connectionInvites.expiresAt, new Date())))
+    .orderBy(desc(connectionInvites.createdAt));
+}
+
+/** Handoffs `from` sent in this connection in the last 24 hours (for the send limit). */
+export async function sentLastDay(connectionId: string, from: string) {
+  const [row] = await db
+    .select({ n: count() })
+    .from(handoffs)
+    .where(and(eq(handoffs.connectionId, connectionId), eq(handoffs.fromUser, from), gt(handoffs.createdAt, new Date(Date.now() - 86_400_000))));
+  return row?.n ?? 0;
+}
