@@ -140,6 +140,10 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `@name` of a connected Pebble user sends the task (as a request) after it's created; `!@name` only links the
   person. Who gets it is decided by the pure `pickRecipient()` (`quick-add/recipient.ts`, tested): the first
   connected, non-private `@` person; waiting phrases and view defaults never send.
+- **Navigation layout:** places are defined in `components/shell/nav.ts`; each user's order, hidden places, divider and
+  phone tabs (up to 4) live in `user_settings.nav`, read through `normalizeNavLayout()` (`nav-layout.ts`, pure, tested)
+  and shared via `useNavLayout()`. Edited in Settings → Navigation (`features/settings/nav-settings.tsx`). A new place
+  needs a `NavKey`, an entry in `PRIMARY_NAV` or `SECONDARY_NAV` and a `nav.json` string; existing layouts pick it up.
 - **Focus mode:** `components/shell/focus-mode.ts` sets `<html data-focus-mode>`; hide anything secondary with the
   `focus-mode:hidden` Tailwind variant (or `useFocusMode()` for logic). Toggle: `Z`, palette, Esc to leave.
 - **AI (bring your own key):** each user saves their own Anthropic key and a model per feature (Settings → AI assistant,
