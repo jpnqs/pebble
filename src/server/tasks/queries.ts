@@ -36,7 +36,8 @@ export async function listTasks(
   return attachRelations(rows.map((r) => ({ ...r.task, project: r.project?.id ? r.project : null })));
 }
 
-async function attachRelations(list: (Task & { project: TaskView["project"] })[]): Promise<TaskView[]> {
+/** Adds people and subtask counts to plain task rows (shared with `browse.ts`). */
+export async function attachRelations(list: (Task & { project: TaskView["project"] })[]): Promise<TaskView[]> {
   if (list.length === 0) return [];
   const ids = list.map((t) => t.id);
   const [links, subs] = await Promise.all([
