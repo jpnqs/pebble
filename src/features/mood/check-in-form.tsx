@@ -13,14 +13,15 @@ import { cleanTags, MOOD_NOTE_MAX, MOOD_TAGS, reactionFor, type MoodLevel } from
 import { MoodFaces } from "./mood-faces";
 
 /**
- * Today's check-in, saved as it changes: the tap on a face is the check-in (Pebble reacts, undo in a
- * toast); tags save on toggle, the note on blur or Done. Inside a modal dialog the toast can't be
- * clicked, so `undo: false` leaves the button out (picking another face is the undo there).
+ * Today's check-in, saved as it changes: the tap on a face is the check-in (Pebble reacts); tags save
+ * on toggle, the note on blur or Done. `undo()` puts back what the form opened with; the card shows it
+ * inline instead of a toast, which on phones would sit right over the note and Done.
  */
-export function useCheckIn(initial: TodayMood, { undo = true }: { undo?: boolean } = {}) {
+export function useCheckIn(initial: TodayMood) {
   const t = useTranslations("mood.form");
   const [state, setState] = useState(initial);
   const saved = useRef(initial);
+  const [opened] = useState(initial);
 
   async function persist(patch: Parameters<typeof saveMood>[0], next: TodayMood, previous: TodayMood) {
     setState(next);
@@ -36,22 +37,17 @@ export function useCheckIn(initial: TodayMood, { undo = true }: { undo?: boolean
 
   async function pick(mood: MoodLevel) {
     if (mood === state.mood) return;
-    const previous = state;
     buddy.feel(reactionFor(mood));
-    const ok = await persist({ mood }, { ...state, mood }, previous);
-    if (!ok) return;
-    if (!undo) return void toast(t("saved"), { id: "mood-saved" });
-    toast(t("saved"), {
-      id: "mood-saved",
-      action: {
-        label: t("undo"),
-        onClick: () => {
-          const restore = previous.mood === null ? { mood: null } : { mood: previous.mood, tags: previous.tags, note: previous.note };
-          void persist(restore, previous, saved.current);
-        },
-      },
-    });
+    await persist({ mood }, { ...state, mood }, state);
   }
+
+  /** Back to how it was when the form opened (no check-in, or the earlier one). */
+  function undo() {
+    const o = opened;
+    void persist(o.mood === null ? { mood: null } : { mood: o.mood, tags: o.tags, note: o.note }, o, state);
+  }
+
+  const changed = state.mood !== opened.mood;
 
   function setTags(tags: string[]) {
     const next = { ...state, tags: cleanTags(tags) };
@@ -68,7 +64,7 @@ export function useCheckIn(initial: TodayMood, { undo = true }: { undo?: boolean
     void persist({ note: state.note }, state, saved.current);
   }
 
-  return { state, pick, setTags, setNote, commitNote };
+  return { state, changed, pick, undo, setTags, setNote, commitNote };
 }
 
 /** Faces first; tags and a note slide in once a face is picked. */
@@ -136,15 +132,16 @@ export function CheckInForm({
                 className="h-11 rounded-xl bg-card px-4"
               />
               {onDone && (
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">{t("form.private")}</p>
+                // Phones: Done spans the card, so the floating quick-add button can't cover it.
+                <div className="flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <p className="text-center text-xs text-muted-foreground sm:text-left">{t("form.private")}</p>
                   <Button
                     type="button"
                     onClick={() => {
                       commitNote();
                       onDone();
                     }}
-                    className="h-10 rounded-xl px-5 sm:h-9"
+                    className="h-11 w-full rounded-xl px-5 sm:h-9 sm:w-auto"
                   >
                     {t("form.done")}
                   </Button>

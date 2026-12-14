@@ -61,7 +61,11 @@ export function MoodCardView() {
               </p>
               <p className="text-sm text-muted-foreground">{t("card.body")}</p>
             </div>
-            {checkIn.state.mood === null && (
+            {checkIn.changed ? (
+              <Button variant="ghost" size="sm" onClick={checkIn.undo} className="h-9 shrink-0 text-muted-foreground sm:h-8">
+                {t("form.undo")}
+              </Button>
+            ) : (
               <Button variant="ghost" size="sm" onClick={() => void notToday()} className="h-9 shrink-0 text-muted-foreground sm:h-8">
                 {t("card.notToday")}
               </Button>

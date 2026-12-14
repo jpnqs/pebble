@@ -53,7 +53,7 @@ export function CheckInHost() {
 }
 
 function DialogForm({ initial, onDone }: { initial: TodayMood; onDone: () => void }) {
-  const checkIn = useCheckIn(initial, { undo: false });
+  const checkIn = useCheckIn(initial);
   const pick = useRef(checkIn.pick);
   useEffect(() => {
     pick.current = checkIn.pick;
