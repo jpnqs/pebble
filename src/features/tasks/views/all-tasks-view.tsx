@@ -1,0 +1,246 @@
+"use client";
+
+import { ListTodo, Loader2, Search, SearchX, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
+import { todayIn } from "@/lib/dates";
+import { activeFilterKeys, filtersToQuery, stillMatches, type TaskFilters } from "@/lib/tasks/filters";
+import { cn } from "@/lib/utils";
+import type { BrowseResult, TaskFilterOptions } from "@/server/tasks/browse";
+import { loadTaskPage } from "../browse-actions";
+import { TaskList } from "../components/task-list";
+import { useDayLabel } from "../components/task-meta";
+import type { TaskListCtx, TaskView } from "../lib/model";
+import { AllTasksChips, AllTasksFilterBar } from "./all-tasks-filters";
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+type Extra = { query: string; tasks: TaskView[]; hasMore: boolean };
+
+/**
+ * All tasks: search field, filter bar, chips, and the paged list. Filters live in the URL; changing
+ * one replaces the URL and the server renders the first page again. Further pages are loaded here
+ * (button or scrolling to the end) and kept until the filters change.
+ */
+export function AllTasksView({
+  filters,
+  query,
+  page,
+  options,
+  ctx,
+  timeZone,
+}: {
+  filters: TaskFilters;
+  /** `filters` serialised, the key for paging. */
+  query: string;
+  page: BrowseResult;
+  options: TaskFilterOptions;
+  ctx: TaskListCtx;
+  timeZone: string;
+}) {
+  const t = useTranslations("tasks.all");
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
+  // Show the picked filters at once; the URL (and the server's list) follow.
+  const [shown, setShown] = useOptimistic(filters);
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  });
+
+  const apply = useCallback(
+    (next: TaskFilters) => {
+      startTransition(() => {
+        setShown(next);
+        router.replace(`${pathname}${filtersToQuery(next)}`, { scroll: false });
+      });
+    },
+    [pathname, router, setShown],
+  );
+
+  // ── Search (debounced) ──
+  const [text, setText] = useState(filters.q);
+  const sentRef = useRef(filters.q);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // The URL changed from elsewhere (back/forward, a chip): follow it unless the user is typing.
+    if (filters.q !== sentRef.current && document.activeElement !== inputRef.current) {
+      sentRef.current = filters.q;
+      setText(filters.q);
+    }
+  }, [filters.q]);
+  useEffect(() => {
+    const q = text.trim().replace(/\s+/g, " ");
+    if (q === sentRef.current) return;
+    const timer = setTimeout(() => {
+      sentRef.current = q;
+      apply({ ...shownRef.current, q });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text, apply]);
+
+  function change(next: TaskFilters) {
+    if (next.q !== shownRef.current.q) {
+      sentRef.current = next.q;
+      setText(next.q);
+    }
+    apply(next);
+  }
+
+  useHotkeys([
+    {
+      keys: "/",
+      handler: () => {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      },
+    },
+  ]);
+
+  // ── Paging ──
+  const [extra, setExtra] = useState<Extra | null>(null);
+  const [loading, setLoading] = useState(false);
+  const mine = extra?.query === query ? extra : null;
+  const hasMore = mine ? mine.hasMore : page.hasMore;
+  const tasks = useMemo(() => {
+    if (!mine) return page.tasks;
+    const seen = new Set(page.tasks.map((x) => x.id));
+    return [...page.tasks, ...mine.tasks.filter((x) => !seen.has(x.id))];
+  }, [page.tasks, mine]);
+
+  const loadingRef = useRef(false);
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    try {
+      const res = await loadTaskPage(query, tasks.length);
+      setExtra((prev) => ({
+        query,
+        tasks: [...(prev?.query === query ? prev.tasks : []), ...res.tasks],
+        hasMore: res.hasMore,
+      }));
+    } catch {
+      toast.error(t("loadError"));
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }, [query, tasks.length, t]);
+
+  // Load the next page when the end of the list scrolls into view.
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || pending) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void loadMore();
+    }, { rootMargin: "400px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, pending]);
+
+  const match = useCallback((task: TaskView) => stillMatches(task, filters), [filters]);
+  const dayLabel = useDayLabel(ctx.today);
+  const renderBadge = useCallback(
+    (task: TaskView) => {
+      if (task.status === "cancelled") return <StatusBadge>{t("cancelled")}</StatusBadge>;
+      if (task.status === "done" && task.completedAt) {
+        return <StatusBadge>{t("doneOn", { day: dayLabel(todayIn(timeZone, new Date(task.completedAt))) })}</StatusBadge>;
+      }
+      return null;
+    },
+    [t, dayLabel, timeZone],
+  );
+
+  const filtered = activeFilterKeys(filters).length > 0;
+
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          type="search"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              if (text) setText("");
+              else e.currentTarget.blur();
+              e.preventDefault();
+            }
+          }}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchLabel")}
+          maxLength={100}
+          className="h-10 w-full rounded-xl border border-input bg-transparent pr-9 pl-9 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {text ? (
+          <button
+            type="button"
+            aria-label={t("clearAll")}
+            onClick={() => {
+              setText("");
+              inputRef.current?.focus();
+            }}
+            className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+          >
+            <X className="size-4" />
+          </button>
+        ) : (
+          <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border px-1.5 text-[11px] text-muted-foreground md:block">
+            /
+          </kbd>
+        )}
+      </div>
+
+      <AllTasksFilterBar filters={shown} options={options} today={ctx.today} onChange={change} />
+      <AllTasksChips filters={shown} options={options} today={ctx.today} onChange={change} />
+
+      <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground" aria-live="polite">
+        <span>{t("count", { count: page.total })}</span>
+        {tasks.length < page.total && <span>· {t("shown", { shown: tasks.length, total: page.total })}</span>}
+        {pending && <Loader2 className="size-3.5 animate-spin" aria-label={t("loading")} />}
+      </div>
+
+      <div className={cn("transition-opacity", pending && "opacity-60")}>
+        <TaskList
+          id="all-tasks"
+          tasks={tasks}
+          ctx={ctx}
+          match={match}
+          sort="none"
+          sortable={false}
+          aria-label={t("title")}
+          renderBadge={renderBadge}
+          emptyState={
+            filtered ? (
+              <EmptyState icon={SearchX}>{t("emptyFiltered")}</EmptyState>
+            ) : (
+              <EmptyState icon={ListTodo}>{t("empty")}</EmptyState>
+            )
+          }
+        />
+        {hasMore && (
+          <div ref={sentinelRef} className="flex justify-center py-4">
+            <Button variant="ghost" size="sm" disabled={loading} onClick={() => void loadMore()} className="text-muted-foreground">
+              {loading && <Loader2 className="animate-spin" />}
+              {loading ? t("loading") : t("loadMore")}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatusBadge({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground">{children}</span>;
+}
