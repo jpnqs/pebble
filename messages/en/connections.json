@@ -39,8 +39,10 @@
   },
   "accept": {
     "title": "Connect on Pebble",
-    "body": "{name} wants to connect with you. You'll be able to send each other tasks; nothing changes in your plans without you.",
+    "heading": "{name} wants to connect with you",
+    "body": "You'll be able to send each other tasks. Nothing changes in your plans without you.",
     "person": "Who is this for you?",
+    "personHint": "Tasks between you show up on this person's page.",
     "newPerson": "New person: {name}",
     "rule": "When {name} sends you a task",
     "accept": "Connect",

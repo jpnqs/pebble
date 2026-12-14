@@ -1,5 +1,5 @@
 /** Server entry for /connect/[token]: someone's invite link, to accept (or not). */
-import { Link2Off, Users } from "lucide-react";
+import { Link2Off } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { ViewSkeleton } from "@/features/tasks";
 import { listPeopleOptions } from "@/features/people/actions";
+import { PersonAvatar } from "@/features/people/components/person-avatar";
 import { inviteByToken } from "@/server/connections/queries";
 import { getUserContext } from "@/server/context";
 import { AcceptForm } from "../components/accept-form";
@@ -47,9 +48,12 @@ async function AcceptData({ token }: { token: string }) {
   const match = people.find((p) => p.name.toLowerCase() === found.inviter.toLowerCase());
   return (
     <div className="max-w-lg space-y-6">
-      <div className="flex items-start gap-3 rounded-2xl border bg-card p-5">
-        <Users className="mt-0.5 size-5 shrink-0 text-primary" />
-        <p className="text-sm leading-relaxed">{t("body", { name: found.inviter })}</p>
+      <div className="flex items-center gap-4 rounded-2xl border bg-card p-5">
+        <PersonAvatar name={found.inviter} size="lg" />
+        <div className="min-w-0 space-y-1">
+          <p className="truncate font-medium">{t("heading", { name: found.inviter })}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t("body")}</p>
+        </div>
       </div>
       <AcceptForm token={token} inviter={found.inviter} people={people.filter((p) => !p.isTeam)} suggested={match?.id ?? null} />
     </div>

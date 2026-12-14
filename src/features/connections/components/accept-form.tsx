@@ -68,6 +68,7 @@ export function AcceptForm({
             ))}
           </SelectContent>
         </Select>
+        <p className="text-xs text-muted-foreground">{t("personHint")}</p>
       </div>
       <div className="space-y-1.5">
         <label htmlFor="connect-rule" className="text-sm font-medium">
