@@ -23,7 +23,21 @@ A calm planner for daily and weekly tasks and longer-running architecture work.
 - **Projects:** tasks, notes, decisions, meetings, waiting-on
 - **Someday:** out of sight until the weekly review
 
-Cross-cutting views: **Waiting on** (grouped by person, follow-up dates) and **People** (everything related to a person or team: open tasks, waiting-ons, meeting notes, 1:1 agenda).
+Cross-cutting views: **Waiting on** (grouped by person, follow-up dates), **People** (everything related to a person or team: open tasks, waiting-ons, meeting notes, 1:1 agenda) and **All tasks** (below).
+
+## All tasks (`/tasks`, `G` then `A`)
+
+One list of every task you have: open, done and cancelled, subtasks included. For finding things, not for planning.
+- **Search** over titles and notes (every word must match; `/` jumps to the field, debounced, server-side ILIKE).
+- **Filters**, combinable (values of one filter are OR, filters are AND): status · place (inbox / planned / someday) ·
+  scheduled (overdue, today, tomorrow, this week, next week, later, no date; a week-only plan counts for its week) ·
+  due (same ranges) · focus (today / ever / never) · priority · estimate (none, ≤ 15 min, 16–60, over an hour) ·
+  project (or none) · people (+ role: related / waiting on) · tags · recurring · completed (presets or a custom range).
+  "Overdue" only counts open tasks. Each active filter shows as a chip; "Clear all" keeps the sort.
+- **Sort:** recently changed (default), newest, due, scheduled, priority, recently completed, title.
+- **Shareable:** everything lives in the URL (`/tasks?status=open&when=overdue,today&prio=3&sort=due`), so a view can be
+  bookmarked. Pages of 50 load as you scroll. Rows work like every list (`J`/`K`, `Enter`, `X`, …); done rows show
+  when they were finished, cancelled ones say so.
 
 ## Routines
 
@@ -162,8 +176,8 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
   - `#project` `@person` `!priority` `~estimate`, natural-language date and time
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
-- `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines
-- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session · `Shift+M` mood check-in
+- `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`/`A`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines / All tasks
+- `/` search (on All tasks: its search field) · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session · `Shift+M` mood check-in
 - In meeting notes: `Ctrl Enter` on a line → turns it into a task (keeps a link back to the meeting)
 
 **Feel:** check-off animation, optimistic updates, undo toasts instead of confirm dialogs, a quiet "day done" moment.
@@ -242,7 +256,9 @@ Tables:
    ✅ per-person rule (ask / inbox / off), ✅ status sync and reply line, ✅ append-only activity log on the person page
 12. **Mood & recaps** (concept above): ✅ mood check-in (Today card, evening step, `Shift+M`, care line, Settings → Well-being),
    ⏳ week recap (in the weekly review), ⏳ month and year recaps + Recaps page, ⏳ "What helped" and Pebble's take
-13. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+13. **All tasks** (`/tasks`): ✅ search over titles and notes, ✅ filters for every task property, ✅ URL-backed views and
+   sorting, ✅ paging, ✅ `G A` + palette
+14. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"

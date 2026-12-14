@@ -93,8 +93,10 @@ src/
   server/ai/                per-user AI config (config.ts) and the only Claude caller (claude.ts)
   server/connections/       the only reader/writer of tables shared by two users (core.ts, queries.ts, sync.ts)
   server/tasks/system.ts    task writes made on a user's behalf (a task someone sent them, closing a waiting-on)
+  server/tasks/browse.ts    All tasks query: filters, search, sort, paging (browseTasks, getTaskFilterOptions)
   lib/dates.ts              ISO-day helpers (todayIn, weekStartOf, dayBoundsIn, formatDay)
   lib/tasks/placement.ts    placement rules shared by server + optimistic client updates
+  lib/tasks/filters.ts      All tasks filters: URL parse/serialise, date ranges (pure, tested)
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
   lib/                      auth, session, email, keyboard, utils
@@ -205,6 +207,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   nothing lands on a day without them. Their copy is created with `server/tasks/system.ts`; `setTaskStatus` and
   `deleteTask` call `syncHandoffs()` so both sides stay in step. Show the other side only by name (their own Person's
   name or account name), never by email. New event types need a line in `messages/en/connections.json` `events`.
+- **All tasks** (`/tasks`, `features/tasks/views/all-tasks-*.tsx`, `G A`): filters live in the URL query string and are
+  parsed/serialised only through `lib/tasks/filters.ts` (pure, tested; invalid values are dropped, never an error).
+  The query is `browseTasks()` in `server/tasks/browse.ts`; further pages come from `loadTaskPage()`
+  (`features/tasks/browse-actions.ts`, re-parses the query string). A new task property needs a filter key there,
+  a condition in `browse.ts`, a menu in `all-tasks-filters.tsx` and strings under `tasks.all`.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
