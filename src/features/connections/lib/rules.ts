@@ -1,0 +1,124 @@
+/**
+ * Rules for connections between Pebble users. Pure (tested): who belongs to a connection, what the
+ * receiver's rule does with a sent task, how a handoff may change, when an invite still works.
+ * Server code (`server/connections/*`) runs every read and write through these.
+ */
+
+export const RULES = ["ask", "inbox", "off"] as const;
+export type Rule = (typeof RULES)[number];
+
+export const HANDOFF_STATUSES = ["pending", "accepted", "declined", "done", "withdrawn"] as const;
+export type HandoffStatus = (typeof HANDOFF_STATUSES)[number];
+
+/** Invites work for a week, once. */
+export const INVITE_DAYS = 7;
+/** Sends per sender and connection in 24 hours; more looks like a runaway script, not a person. */
+export const SEND_LIMIT_PER_DAY = 20;
+export const REPLY_MAX = 280;
+
+type Members = { userA: string; userB: string };
+type WithRules = Members & { status: "active" | "ended"; ruleA: Rule; ruleB: Rule };
+type WithPeople = Members & { personA: string | null; personB: string | null };
+
+/** One connection per pair, whoever invited whom. */
+export const pairKey = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+
+export function sideOf(c: Members, userId: string): "a" | "b" | null {
+  if (c.userA === userId) return "a";
+  if (c.userB === userId) return "b";
+  return null;
+}
+
+export const isMember = (c: Members, userId: string) => sideOf(c, userId) !== null;
+
+/** The other person in the connection. Throws for someone outside it. */
+export function otherUser(c: Members, userId: string) {
+  const side = sideOf(c, userId);
+  if (!side) throw new Error("not_member");
+  return side === "a" ? c.userB : c.userA;
+}
+
+/** What `userId` accepts from the other side. */
+export function ruleOf(c: WithRules, userId: string): Rule {
+  const side = sideOf(c, userId);
+  if (!side) throw new Error("not_member");
+  return side === "a" ? c.ruleA : c.ruleB;
+}
+
+/** `userId`'s own Person for the other side. */
+export function personOf(c: WithPeople, userId: string) {
+  const side = sideOf(c, userId);
+  if (!side) throw new Error("not_member");
+  return side === "a" ? c.personA : c.personB;
+}
+
+/** The columns to change for `userId`'s rule or Person. */
+export const ruleColumn = (side: "a" | "b") => (side === "a" ? "ruleA" : "ruleB");
+export const personColumn = (side: "a" | "b") => (side === "a" ? "personA" : "personB");
+
+export type Delivery = "request" | "inbox";
+export type SendCheck = { ok: true; delivery: Delivery; to: string } | { ok: false; error: "not_member" | "ended" | "blocked" | "limit" };
+
+/** Can `from` send a task now, and where does it land? Decided by the receiver's rule. */
+export function checkSend(c: WithRules, from: string, sentLastDay: number): SendCheck {
+  if (!isMember(c, from)) return { ok: false, error: "not_member" };
+  if (c.status !== "active") return { ok: false, error: "ended" };
+  const to = otherUser(c, from);
+  const rule = ruleOf(c, to);
+  if (rule === "off") return { ok: false, error: "blocked" };
+  if (sentLastDay >= SEND_LIMIT_PER_DAY) return { ok: false, error: "limit" };
+  return { ok: true, delivery: rule === "inbox" ? "inbox" : "request", to };
+}
+
+export type HandoffAction = "accept" | "decline" | "withdraw" | "done" | "reopen";
+
+const TRANSITIONS: Record<HandoffAction, { by: "sender" | "receiver"; from: HandoffStatus[]; to: HandoffStatus }> = {
+  accept: { by: "receiver", from: ["pending"], to: "accepted" },
+  // Declining later (cancelling or deleting one's copy) is a decline too.
+  decline: { by: "receiver", from: ["pending", "accepted"], to: "declined" },
+  withdraw: { by: "sender", from: ["pending"], to: "withdrawn" },
+  done: { by: "receiver", from: ["accepted"], to: "done" },
+  reopen: { by: "receiver", from: ["done"], to: "accepted" },
+};
+
+/** The status after `action` by `by`, or null when it isn't allowed. */
+export function transition(status: HandoffStatus, action: HandoffAction, by: "sender" | "receiver"): HandoffStatus | null {
+  const rule = TRANSITIONS[action];
+  return rule.by === by && rule.from.includes(status) ? rule.to : null;
+}
+
+export type InviteCheck = "ok" | "expired" | "used" | "own";
+
+export function checkInvite(invite: { userId: string; expiresAt: Date; usedAt: Date | null }, userId: string, now: Date): InviteCheck {
+  if (invite.usedAt) return "used";
+  if (invite.expiresAt.getTime() <= now.getTime()) return "expired";
+  if (invite.userId === userId) return "own";
+  return "ok";
+}
+
+export const inviteExpiry = (now: Date) => new Date(now.getTime() + INVITE_DAYS * 86_400_000);
+
+/** Everything the activity log records. */
+export const EVENT_TYPES = [
+  "connected",
+  "reconnected",
+  "disconnected",
+  "rule_changed",
+  "task_sent",
+  "task_accepted",
+  "task_declined",
+  "task_withdrawn",
+  "task_done",
+  "task_reopened",
+  "replied",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+/** How something happened, as the log tells it. */
+export type Via = "manual" | "ai" | "rule" | "task";
+
+/** A reply line as stored: trimmed, one line, capped; empty means none. */
+export function cleanReply(text: string | null | undefined) {
+  const line = (text ?? "").replace(/\s+/g, " ").trim().slice(0, REPLY_MAX);
+  return line || null;
+}

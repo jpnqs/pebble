@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  SEND_LIMIT_PER_DAY,
+  checkInvite,
+  checkSend,
+  cleanReply,
+  inviteExpiry,
+  isMember,
+  otherUser,
+  pairKey,
+  personOf,
+  ruleOf,
+  sideOf,
+  transition,
+  type Rule,
+} from "./rules";
+
+const conn = (ruleA: Rule = "ask", ruleB: Rule = "ask", status: "active" | "ended" = "active") => ({
+  userA: "ann",
+  userB: "ben",
+  status,
+  ruleA,
+  ruleB,
+  personA: "p-ben",
+  personB: "p-ann",
+});
+
+describe("membership", () => {
+  it("knows both sides and nobody else", () => {
+    const c = conn();
+    expect(sideOf(c, "ann")).toBe("a");
+    expect(sideOf(c, "ben")).toBe("b");
+    expect(sideOf(c, "eve")).toBeNull();
+    expect(isMember(c, "eve")).toBe(false);
+    expect(otherUser(c, "ann")).toBe("ben");
+    expect(otherUser(c, "ben")).toBe("ann");
+    expect(() => otherUser(c, "eve")).toThrow("not_member");
+    expect(() => ruleOf(c, "eve")).toThrow("not_member");
+    expect(() => personOf(c, "eve")).toThrow("not_member");
+  });
+
+  it("gives each side its own rule and Person", () => {
+    const c = conn("inbox", "off");
+    expect(ruleOf(c, "ann")).toBe("inbox");
+    expect(ruleOf(c, "ben")).toBe("off");
+    expect(personOf(c, "ann")).toBe("p-ben");
+    expect(personOf(c, "ben")).toBe("p-ann");
+  });
+
+  it("keys a pair the same way round", () => {
+    expect(pairKey("ben", "ann")).toBe(pairKey("ann", "ben"));
+  });
+});
+
+describe("checkSend", () => {
+  it("follows the receiver's rule", () => {
+    expect(checkSend(conn("ask", "ask"), "ann", 0)).toEqual({ ok: true, delivery: "request", to: "ben" });
+    expect(checkSend(conn("ask", "inbox"), "ann", 0)).toEqual({ ok: true, delivery: "inbox", to: "ben" });
+    expect(checkSend(conn("ask", "off"), "ann", 0)).toEqual({ ok: false, error: "blocked" });
+    // The sender's own rule doesn't matter.
+    expect(checkSend(conn("off", "inbox"), "ann", 0)).toMatchObject({ ok: true, delivery: "inbox" });
+  });
+
+  it("refuses outsiders, ended connections and too many sends", () => {
+    expect(checkSend(conn(), "eve", 0)).toEqual({ ok: false, error: "not_member" });
+    expect(checkSend(conn("ask", "ask", "ended"), "ann", 0)).toEqual({ ok: false, error: "ended" });
+    expect(checkSend(conn(), "ann", SEND_LIMIT_PER_DAY - 1)).toMatchObject({ ok: true });
+    expect(checkSend(conn(), "ann", SEND_LIMIT_PER_DAY)).toEqual({ ok: false, error: "limit" });
+  });
+});
+
+describe("transition", () => {
+  it("lets the receiver answer and finish", () => {
+    expect(transition("pending", "accept", "receiver")).toBe("accepted");
+    expect(transition("pending", "decline", "receiver")).toBe("declined");
+    expect(transition("accepted", "decline", "receiver")).toBe("declined");
+    expect(transition("accepted", "done", "receiver")).toBe("done");
+    expect(transition("done", "reopen", "receiver")).toBe("accepted");
+  });
+
+  it("lets the sender withdraw only an open request", () => {
+    expect(transition("pending", "withdraw", "sender")).toBe("withdrawn");
+    expect(transition("accepted", "withdraw", "sender")).toBeNull();
+  });
+
+  it("refuses the wrong side and finished handoffs", () => {
+    expect(transition("pending", "accept", "sender")).toBeNull();
+    expect(transition("pending", "withdraw", "receiver")).toBeNull();
+    expect(transition("declined", "accept", "receiver")).toBeNull();
+    expect(transition("withdrawn", "done", "receiver")).toBeNull();
+    expect(transition("pending", "done", "receiver")).toBeNull();
+  });
+});
+
+describe("checkInvite", () => {
+  const now = new Date("2026-12-14T10:00:00Z");
+  const invite = { userId: "ann", expiresAt: inviteExpiry(now), usedAt: null };
+
+  it("works once, for a week, for someone else", () => {
+    expect(checkInvite(invite, "ben", now)).toBe("ok");
+    expect(checkInvite(invite, "ann", now)).toBe("own");
+    expect(checkInvite({ ...invite, usedAt: now }, "ben", now)).toBe("used");
+    expect(checkInvite(invite, "ben", new Date("2026-12-21T10:00:00Z"))).toBe("expired");
+    expect(checkInvite(invite, "ben", new Date("2026-12-21T09:59:59Z"))).toBe("ok");
+  });
+});
+
+describe("cleanReply", () => {
+  it("keeps one trimmed line", () => {
+    expect(cleanReply("  looks good,\n two comments ")).toBe("looks good, two comments");
+    expect(cleanReply("   ")).toBeNull();
+    expect(cleanReply(null)).toBeNull();
+    expect(cleanReply("x".repeat(400))).toHaveLength(280);
+  });
+});
