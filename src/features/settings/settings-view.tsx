@@ -14,6 +14,7 @@ import { PebblePhoneSettings } from "@/features/buddy/pebble-settings";
 import { ConnectionsSettingsCard } from "@/features/connections/connections-settings";
 import { MindfulSettingsCard } from "@/features/mindful/mindful-settings";
 import type { MindfulSettings } from "@/features/mindful/lib/schedule";
+import { MoodSettingsCard } from "@/features/mood/mood-settings";
 import type { AiSettingsView } from "@/server/ai/config";
 import { updateProfile, updateSettings, type SettingsPatch } from "./actions";
 import { AiSettings } from "./ai-settings";
@@ -43,11 +44,13 @@ export function SettingsView({
   user,
   settings: initial,
   mindful,
+  moodCheckIn,
   ai,
 }: {
   user: { name: string; email: string };
   settings: SettingsValues;
   mindful: MindfulSettings;
+  moodCheckIn: boolean;
   ai: AiSettingsView;
 }) {
   const t = useTranslations("settings");
@@ -257,6 +260,8 @@ export function SettingsView({
       </Section>
 
       <MindfulSettingsCard initial={mindful} weekStartsOn={settings.weekStartsOn} />
+
+      <MoodSettingsCard checkIn={moodCheckIn} />
 
       <ConnectionsSettingsCard />
 

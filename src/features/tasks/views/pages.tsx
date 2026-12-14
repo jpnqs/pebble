@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { IncomingRequests } from "@/features/connections/incoming-requests";
 import { QuickAddViewDefaults } from "@/features/quick-add/view-defaults";
+import { TodayMoodCard } from "@/features/mood/today-card";
 import { TodayRoutineCard } from "@/features/routines/today-card";
 import { hasAiKey } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
@@ -111,9 +112,14 @@ async function TodayData() {
       capacityMin={ctx.settings.dailyCapacityMin}
       timeZone={ctx.settings.timezone}
       routineCard={
-        <Suspense fallback={null}>
-          <TodayRoutineCard />
-        </Suspense>
+        <>
+          <Suspense fallback={null}>
+            <TodayRoutineCard />
+          </Suspense>
+          <Suspense fallback={null}>
+            <TodayMoodCard />
+          </Suspense>
+        </>
       }
     />
   );

@@ -1,0 +1,69 @@
+{
+  "question": "How are you today?",
+  "levels": {
+    "rough": "Rough",
+    "low": "Low",
+    "okay": "Okay",
+    "good": "Good",
+    "great": "Great"
+  },
+  "tags": {
+    "sleptWell": "Slept well",
+    "moved": "Moved",
+    "outdoors": "Outdoors",
+    "social": "With people",
+    "stressed": "Stressed",
+    "tired": "Tired",
+    "sick": "Unwell"
+  },
+  "form": {
+    "more": "Anything that played a part? (optional)",
+    "tagsLabel": "Tags",
+    "note": "A line about today (optional)",
+    "done": "Done",
+    "keys": "1–5 to pick",
+    "saved": "Noted. Thanks for checking in.",
+    "undo": "Undo",
+    "error": "Couldn't save that. Please try again.",
+    "private": "Only you can see this."
+  },
+  "card": {
+    "body": "One tap. Nothing else needed.",
+    "notToday": "Not today",
+    "dismissed": "Okay, not today.",
+    "undo": "Undo"
+  },
+  "care": {
+    "title": "It's been a heavy couple of weeks",
+    "body": "Most of your check-ins lately were rough or low. Go easy on yourself. Talking to someone you trust can help.",
+    "reset": "Reset today",
+    "breathe": "Breathe",
+    "close": "Thanks, Pebble"
+  },
+  "dialog": {
+    "title": "How are you today?",
+    "description": "Pick the face that fits best. Tags and a note are optional."
+  },
+  "commands": {
+    "checkIn": "How are you today?",
+    "settings": "Well-being settings"
+  },
+  "settings": {
+    "title": "Well-being",
+    "description": "A one-tap \"How are you today?\". Private: never shared with connections, never sent to AI.",
+    "checkIn": "Daily check-in",
+    "checkInHint": "A card on Today after your morning time and a question in the evening wrap-up. Shift+M works either way.",
+    "export": "Your check-ins",
+    "exportHint": "Download every check-in as a CSV file.",
+    "exportButton": "Download",
+    "exportEmpty": "No check-ins yet.",
+    "delete": "Delete all check-ins",
+    "deleteHint": "Removes moods, tags and notes. Intentions and reflections stay.",
+    "deleteButton": "Delete…",
+    "deleteTitle": "Delete all check-ins?",
+    "deleteBody": "Every mood, tag and note you've logged will be gone for good. This can't be undone.",
+    "deleteConfirm": "Delete check-ins",
+    "deleteCancel": "Keep them",
+    "deleted": "All check-ins deleted."
+  }
+}

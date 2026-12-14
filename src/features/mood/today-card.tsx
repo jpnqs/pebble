@@ -1,0 +1,15 @@
+/**
+ * The mood slot at the top of Today: the "How are you today?" card, or (rarely) the care line.
+ * Owned by the mood feature; rendered by the Today view next to the routine card. Server component.
+ */
+import { getUserContext } from "@/server/context";
+import { getMoodCardState } from "./queries";
+import { CareCardView, MoodCardView } from "./today-card-view";
+
+export async function TodayMoodCard() {
+  const ctx = await getUserContext();
+  const state = await getMoodCardState(ctx);
+  if (state === "care") return <CareCardView />;
+  if (state === "checkIn") return <MoodCardView />;
+  return null;
+}

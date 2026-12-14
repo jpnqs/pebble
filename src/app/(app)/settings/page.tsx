@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { normalizeMindful } from "@/features/mindful/lib/schedule";
+import { normalizeWellbeing } from "@/features/mood/lib/mood";
 import { SettingsView } from "@/features/settings/settings-view";
 import { getAiSettingsView } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
@@ -38,6 +39,7 @@ async function SettingsLoader() {
         weeklyReviewDay: settings.weeklyReviewDay,
       }}
       mindful={normalizeMindful(settings.mindful)}
+      moodCheckIn={normalizeWellbeing(settings.wellbeing).checkIn}
       ai={ai}
     />
   );

@@ -80,7 +80,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
         )}
       </header>
 
-      <div className="empty:hidden focus-mode:hidden">{routineCard}</div>
+      <div className="space-y-3 empty:hidden focus-mode:hidden">{routineCard}</div>
 
       {total === 0 && left.length === 0 && <WelcomeCard />}
 
