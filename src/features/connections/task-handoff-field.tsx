@@ -59,17 +59,22 @@ export function TaskHandoffField({ task }: { task: { id: string; title: string; 
       <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("task.label")}</h3>
       {live ? (
         <div className="space-y-2">
-          <Status handoff={handoff!} bare />
-          {handoff!.role === "sender" && handoff!.status === "pending" && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={() => void withdrawWithToast(handoff!.id, messages(handoff!.name)).then((ok) => ok && (load(), router.refresh()))}
-            >
-              {t("send.withdraw")}
-            </Button>
-          )}
+          <Status
+            handoff={handoff!}
+            bare
+            action={
+              handoff!.role === "sender" &&
+              handoff!.status === "pending" && (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  onClick={() => void withdrawWithToast(handoff!.id, messages(handoff!.name)).then((ok) => ok && (load(), router.refresh()))}
+                >
+                  {t("send.withdraw")}
+                </button>
+              )
+            }
+          />
           {handoff!.role === "receiver" && (handoff!.status === "accepted" || handoff!.status === "done") && (
             <ReplyBox handoff={handoff!} onSent={load} />
           )}
@@ -92,7 +97,7 @@ export function TaskHandoffField({ task }: { task: { id: string; title: string; 
   );
 }
 
-function Status({ handoff: h, bare = false }: { handoff: TaskHandoff; bare?: boolean }) {
+function Status({ handoff: h, bare = false, action }: { handoff: TaskHandoff; bare?: boolean; action?: React.ReactNode }) {
   const t = useTranslations("connections");
   const body = (
     <div className="space-y-0.5 text-sm">
@@ -100,6 +105,7 @@ function Status({ handoff: h, bare = false }: { handoff: TaskHandoff; bare?: boo
         {h.role === "sender" ? <Send className="size-3.5 text-muted-foreground" /> : <UserRoundCheck className="size-3.5 text-muted-foreground" />}
         {h.role === "sender" ? t("task.sentTo", { name: h.name }) : t("task.from", { name: h.name })}
         <span className="text-muted-foreground">· {t(`status.${h.status}`)}</span>
+        {action && <span className="ml-auto pl-2">{action}</span>}
       </p>
       {h.reply && (
         <p className="flex items-start gap-1.5 text-muted-foreground">
