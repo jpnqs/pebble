@@ -4,6 +4,7 @@
  * both sides can read. The first tables shared by two accounts: read them only through
  * `server/connections/*`, which checks that the user belongs to the connection.
  */
+import { sql } from "drizzle-orm";
 import { date, index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { people, tasks } from "./planner";
@@ -112,7 +113,10 @@ export const connectionEvents = pgTable(
     handoffId: uuid().references(() => handoffs.id, { onDelete: "set null" }),
     /** Facts at the time (title, rule, how it happened), so the log reads the same later. */
     data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Wall-clock time, not the transaction's: events written together keep their order. */
+    at: timestamp({ withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
   },
   (t) => [index().on(t.connectionId, t.at)],
 );
