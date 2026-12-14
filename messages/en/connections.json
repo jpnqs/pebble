@@ -29,7 +29,7 @@
   },
   "invite": {
     "title": "Invite link",
-    "created": "Invite link ready. It works once, for 7 days.",
+    "created": "Send it to the person you want to connect with, by chat or email.",
     "copy": "Copy link",
     "copied": "Invite link copied",
     "expires": "Works once, until {date}",

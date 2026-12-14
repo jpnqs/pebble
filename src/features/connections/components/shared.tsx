@@ -97,7 +97,7 @@ export function useEventLine() {
   );
 }
 
-export function ActivityLog({ events, name, limit = 8 }: { events: EventView[]; name: string; limit?: number }) {
+export function ActivityLog({ events, name, limit = 5 }: { events: EventView[]; name: string; limit?: number }) {
   const t = useTranslations("connections.panel");
   const line = useEventLine();
   const [all, setAll] = useState(false);
