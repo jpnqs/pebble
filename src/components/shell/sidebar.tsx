@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Shortcut } from "@/components/shortcut";
 import { cn } from "@/lib/utils";
@@ -54,21 +54,10 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav className="group/nav flex-1 space-y-5 overflow-y-auto">
+      <nav className="flex-1 space-y-5 overflow-y-auto">
         {groups.map((keys, i) => (
           <NavGroup key={i} items={keys.map(navItem)} />
         ))}
-        <Link
-          href="/settings#navigation"
-          className={cn(
-            "flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-opacity hover:text-foreground",
-            // Shown on hover; always when every place is hidden, so the way back is visible.
-            groups.length > 0 && "opacity-0 group-hover/nav:opacity-100 focus-visible:opacity-100",
-          )}
-        >
-          <SlidersHorizontal className="size-3.5" />
-          {t("nav.customize")}
-        </Link>
       </nav>
 
       {/* Room for the buddy (features/buddy), which floats here. */}
