@@ -209,7 +209,9 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `connection_events` log in the same transaction (a trigger rejects edits). A sent task is always a request in the
   receiver's Inbox until they accept or decline it (their rule is only `ask` or `off`; read it with `ruleOf()`, which
   treats the retired `inbox` value as `ask`), and nothing lands on a day without them. Their copy is created with `server/tasks/system.ts`; `setTaskStatus` and
-  `deleteTask` call `syncHandoffs()` so both sides stay in step. Show the other side only by name (their own Person's
+  `deleteTask` call `syncHandoffs()` so both sides stay in step. Linking a connected person to a task sends it:
+  `setTaskPeople` calls `syncLinkedPeople()` (`server/connections/send.ts`; the first newly linked connected person
+  gets it, unlinking withdraws a pending request) and the client shows the result with `useLinkSyncToast()`. Show the other side only by name (their own Person's
   name or account name), never by email. New event types need a line in `messages/en/connections.json` `events`.
 - **All tasks** (`/tasks`, `features/tasks/views/all-tasks-*.tsx`, `G A`): filters live in the URL query string and are
   parsed/serialised only through `lib/tasks/filters.ts` (pure, tested; invalid values are dropped, never an error).

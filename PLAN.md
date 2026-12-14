@@ -90,7 +90,7 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
 - **Connect:** a single-use invite link (Settings → Connections, a person's page, or the palette; valid 7 days, only a
   hash is stored). Nobody can be searched for. Accepting links the connection to a Person on both sides (picked or
   created; each side keeps its own name and notes).
-- **Send:** `@anna` in quick add (`!@anna` keeps it private), "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
+- **Send:** adding a connected person to a task (People field, `A`, `@anna` in quick add; `!@anna` keeps it private; removing them withdraws an unanswered request), "Send to…" in the task detail, the palette ("Send … to Anna"), or from meeting action items: when an
   item's owner is a connected person, the AI suggestion offers "Send to Anna's Pebble", off until ticked. Notes only
   go along when asked. The sender's task becomes "waiting on" that person (follow-up on the due date or in 3 days).
 - **Always a request in the Inbox:** every sent task waits at the top of the receiver's Inbox ("Sent to you") until
