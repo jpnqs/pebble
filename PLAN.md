@@ -86,7 +86,7 @@ Two Pebble users can connect and hand each other tasks. Nothing is fully automat
   trigger rejects edits; disconnecting (either side, any time) withdraws open requests and keeps the Person and log.
 - Requests are checked about once a minute while Pebble is open (a quiet toast); no email or push yet.
 
-## Mood check-in & recaps (concept, not built yet)
+## Mood check-in & recaps (check-in built, recaps not yet)
 
 Stakeholder ask: a weekly / monthly / yearly look back in the spirit of a "year wrapped" story (what got done, what
 moved, how it felt), plus a daily "How are you today?" check-in for well-being, health and movement. **Goal:** an honest
@@ -95,7 +95,7 @@ overall picture, so a few rough days don't make it feel like the whole week was 
 ### Mood check-in ("How are you today?")
 
 - **One tap, once a day:** five Pebble faces (rough · low · okay · good · great → `mood` 1–5). Optional, after the tap:
-  tags (slept well, moved, stressed, social, sick, outdoors; editable later) and a one-line note. No separate sport
+  tags (slept well, moved, outdoors, with people, stressed, tired, unwell; a fixed list for now) and a one-line note. No separate sport
   tracking: "moved" is just a tag. Changing it later the same day overwrites it; there is no second entry per day.
 - **Where:** a small card on Today (after your morning time, gone once answered or dismissed for the day), the evening
   wrap-up's reflection step (mood next to energy, prefilled if already answered), palette "How are you today?", key
@@ -163,7 +163,7 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 - `J`/`K` move · `X` complete · `Enter`/`E` details · `Esc` close
 - `T` today · `W` week · `S` someday · `P` project · `D` date · `A` assign/waiting on a person
 - `G` then `I`/`T`/`W`/`P`/`S`/`O`/`E`/`M`/`R`: Inbox / Today / Week / Projects / Someday / Waiting on / People / Meetings / Routines
-- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session · `Shift+M` mood check-in (planned)
+- `/` search · `?` cheat sheet · `Ctrl Z` undo everything · `Shift+B` breathe · `Shift+F` focus session · `Shift+M` mood check-in
 - In meeting notes: `Ctrl Enter` on a line → turns it into a task (keeps a link back to the meeting)
 
 **Feel:** check-off animation, optimistic updates, undo toasts instead of confirm dialogs, a quiet "day done" moment.
@@ -193,7 +193,7 @@ in the corner. Every card is skippable and is left out when it has nothing to sh
 - `focusDate` marks a task as one of that day's (max 3) focus tasks
 
 Tables:
-- `user_settings`: timezone, week start, daily capacity (min), morning/evening routine time, weekly review day, mindful (jsonb reminder settings)
+- `user_settings`: timezone, week start, daily capacity (min), morning/evening routine time, weekly review day, mindful (jsonb reminder settings), wellbeing (jsonb: check-in on/off, "not today", care line shown)
 - `projects`: name, color, status (active/paused/done), notes (md), rank
 - `tasks`: title, notes, status (open/done/cancelled), list, scheduledDate, scheduledWeek, scheduledTime, dueDate, focusDate, priority (0–3), estimateMin, projectId, parentId, meetingId, recurrence (RRULE), recurrenceSourceId, rank, completedAt
 - `people`: name, team, notes, isTeam
@@ -201,7 +201,7 @@ Tables:
 - `decisions`: projectId, title, context, decision, status (proposed/accepted/superseded), decidedAt
 - `meetings`: title, date, projectId, notes (md) · `meeting_people`
 - `tags` + `task_tags`
-- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt (planned: mood, moodTags, moodNote, moodAt)
+- `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt, mood (1–5), moodTags, moodNote, moodAt
 - `week_logs`: weekStart, intention, wins
 - `routines` (custom checklist routines): name, steps (jsonb), weekdays, time, active, rank
 - `routine_runs`: routineKey (`morning` | `evening` | `weekly` | `reset` | `inbox` | `breathe` | custom id; `stand` / `walk` = logged mindful moments), date, currentStep, data (jsonb), startedAt, completedAt
@@ -240,7 +240,7 @@ Tables:
    break, ✅ sessions saved and shown on the task
 11. **Connections:** ✅ invite links, ✅ Person on both sides, ✅ send tasks (detail, palette, meeting AI suggestions),
    ✅ per-person rule (ask / inbox / off), ✅ status sync and reply line, ✅ append-only activity log on the person page
-12. **Mood & recaps** (concept above): ⏳ mood check-in (Today card, evening step, `Shift+M`),
+12. **Mood & recaps** (concept above): ✅ mood check-in (Today card, evening step, `Shift+M`, care line, Settings → Well-being),
    ⏳ week recap (in the weekly review), ⏳ month and year recaps + Recaps page, ⏳ "What helped" and Pebble's take
 13. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,

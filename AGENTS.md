@@ -105,7 +105,7 @@ src/
 ## Feature modules
 
 Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/app/(app)/`) and its strings in
-`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`, `mindful`, `focus`, `connections`.
+`messages/en/<namespace>.json`. Features: `tasks`, `quick-add`, `week`, `projects`, `people`, `meetings`, `routines`, `settings`, `buddy`, `search`, `pebble`, `mindful`, `focus`, `connections`, `mood`.
 
 - **Palette:** each feature exports `use<Feature>Commands()` from `features/<feature>/commands.ts`; the palette already renders them.
   Typing also searches tasks, projects and people on the server (`features/search/actions.ts`, debounced in
@@ -158,7 +158,7 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   there's no right-click, so anything on a context menu needs a tap path too (Pebble's help opens on tap).
 - **Buddy:** the 3D mascot (`features/buddy/`, shown as Pebble) mirrors what the user does. Report activity, don't render it:
   wrap Claude calls in `buddy.think(promise)`, call `buddy.listen()` while recording (MicButton does) and
-  `buddy.celebrate(big?)` when something gets finished. Moods are decided in `mood.ts` (pure, tested); the
+  `buddy.celebrate(big?)` when something gets finished (`buddy.feel(reaction)` after a mood check-in). Moods are decided in `mood.ts` (pure, tested); the
   scene (`buddy-scene.tsx`, three.js) is lazy-loaded and hidden per device from the palette.
   Right-click opens a help bubble (`buddy-help.tsx`); what it suggests first is decided in `help.ts` (pure, tested).
   Phones get their own Pebble card in Settings (`pebble-settings.tsx`, per device): size (`BUDDY_SCALE` in `store.ts`;
@@ -191,6 +191,13 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   in `focus/lib/session.ts`; the running session lives on the device (`store.ts`, survives reloads) and is saved to
   `focus_sessions` when it ends (≥ 1 min). Open it with `focusScreen.open(task?)`. The corner Pebble and
   `MindfulHost` stay quiet while it's open.
+- **Mood check-in** (`features/mood/`, `Shift+M`): "How are you today?" as five faces (1–5) plus optional tags and a
+  note, one per day on `daily_logs` (`mood`, `moodTags`, `moodNote`, `moodAt`). Rules are pure and tested in
+  `mood/lib/mood.ts` (bands, Pebble's reaction, when the Today card and the care line show); settings live in
+  `user_settings.wellbeing` (always read through `normalizeWellbeing()`). The tap is the check-in: it saves at once
+  and calls `buddy.feel(reactionFor(level))` (a hug for rough/low, a happy squish for good/great). Check-ins don't
+  revalidate, so the Today card keeps its state while tags are added. Mood is health data: never send it through
+  connections or to AI unless the user ticks it for that request.
 - **Connections** (`features/connections/`): Pebble users connected by invite link hand each other tasks. These are
   the only tables two accounts share, so every read and write goes through `server/connections/*`, which checks
   membership with the pure rules in `connections/lib/rules.ts` (tested) and writes an event to the append-only
