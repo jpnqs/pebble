@@ -257,7 +257,10 @@ export function AllTasksView({
       <AllTasksFilterBar filters={shown} options={options} today={ctx.today} onChange={change} />
 
       <div className="flex h-7 items-center gap-2 text-xs text-muted-foreground">
-        <span aria-live="polite">{tooShort ? t("keepTyping") : t("count", { count: page.total })}</span>
+        {/* An account with no tasks at all gets the empty card below; "No tasks" above it would repeat it. */}
+        <span aria-live="polite">
+          {tooShort ? t("keepTyping") : filtered || page.total > 0 ? t("count", { count: page.total }) : null}
+        </span>
         {activeFilterKeys(shown).length > 0 && (
           <Button
             variant="ghost"
