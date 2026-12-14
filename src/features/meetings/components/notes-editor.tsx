@@ -10,6 +10,8 @@ import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { taskDetail } from "@/features/tasks";
+import { NARROW_QUERY, useMediaQuery } from "@/features/tasks/lib/use-media-query";
+import { useIsMac } from "@/lib/keyboard/use-hotkeys";
 import { MicButton } from "@/components/mic-button";
 import { cn } from "@/lib/utils";
 import { lineToTask, updateMeeting } from "../actions";
@@ -44,6 +46,9 @@ export function NotesEditor({
   onNotesChange?: (notes: string) => void;
 }) {
   const t = useTranslations("meetings");
+  // Phones turn a line into a task with the button under the notes, so the hint says "tap" there.
+  const narrow = useMediaQuery(NARROW_QUERY, true);
+  const shortcut = useIsMac() ? "⌘+Enter" : "Ctrl+Enter";
   const [value, setValue] = useState(initialNotes);
   // Existing notes open as readable text; a click anywhere in them switches to writing.
   const [mode, setMode] = useState<"edit" | "preview">(initialNotes.trim() ? "preview" : "edit");
@@ -319,7 +324,7 @@ export function NotesEditor({
               flush();
               setLineTop(null);
             }}
-            placeholder={t("notes.placeholder", { shortcut: "Ctrl/⌘+Enter" })}
+            placeholder={narrow ? t("notes.placeholderTouch") : t("notes.placeholder", { shortcut })}
             spellCheck
             className="block field-sizing-content min-h-[45vh] w-full resize-none bg-transparent px-4 py-4 text-[15px] leading-7 outline-none placeholder:text-muted-foreground/60 md:min-h-[50vh] md:pr-24 md:pl-5"
           />
@@ -329,7 +334,7 @@ export function NotesEditor({
               onMouseDown={(e) => e.preventDefault()}
               onClick={convert}
               style={{ top: lineTop }}
-              title={t("notes.toTaskHint", { shortcut: "Ctrl/⌘+Enter" })}
+              title={t("notes.toTaskHint", { shortcut })}
               className="absolute right-2 hidden h-7 items-center gap-1 rounded-lg bg-accent/80 px-2 text-xs font-medium text-accent-foreground opacity-70 transition hover:opacity-100 md:flex"
             >
               {t("notes.toTask")}

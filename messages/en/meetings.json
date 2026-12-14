@@ -37,6 +37,7 @@
   "notes": {
     "label": "Notes",
     "placeholder": "What was discussed? Start a line with - and press {shortcut} to turn it into a task.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob",
+    "placeholderTouch": "What was discussed? Start a line with - and tap “Turn line into task” below.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob",
     "edit": "Write",
     "preview": "Preview",
     "emptyPreview": "Nothing written yet.",
