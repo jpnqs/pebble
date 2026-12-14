@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { MOOD_KEYS, MOOD_LEVELS, type MoodLevel } from "./lib/mood";
@@ -54,7 +54,10 @@ const TONE: Record<MoodLevel, string> = {
   5: "text-primary",
 };
 
-/** The five faces as a radio group; tap or 1–5 (bound by the caller). */
+/**
+ * The five faces as a radio group with one tab stop: arrows move between faces, Enter/Space (or a tap)
+ * picks one. Picking saves and makes Pebble react, so arrows only move focus. 1–5 is bound by the caller.
+ */
 export function MoodFaces({
   value,
   onChange,
@@ -67,10 +70,30 @@ export function MoodFaces({
   className?: string;
 }) {
   const t = useTranslations("mood");
+  const reduced = useReducedMotion() ?? false;
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const home = e.key === "Home" ? 0 : e.key === "End" ? MOOD_LEVELS.length - 1 : null;
+    if (step === undefined && home === null) return;
+    const radios = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+    const i = radios.indexOf(document.activeElement as HTMLButtonElement);
+    const next = home ?? (i < 0 ? 0 : (i + step! + radios.length) % radios.length);
+    e.preventDefault();
+    e.stopPropagation();
+    radios[next]?.focus();
+  }
+
   return (
-    <div role="radiogroup" aria-label={t("question")} className={cn("flex items-start justify-center gap-1 sm:gap-2", className)}>
+    <div
+      role="radiogroup"
+      aria-label={t("question")}
+      onKeyDown={onKeyDown}
+      className={cn("flex items-start justify-center gap-1 sm:gap-2", className)}
+    >
       {MOOD_LEVELS.map((level) => {
         const selected = value === level;
+        const tabbable = value === null ? level === 3 : selected;
         const label = t(`levels.${MOOD_KEYS[level]}`);
         return (
           <button
@@ -79,6 +102,7 @@ export function MoodFaces({
             role="radio"
             aria-checked={selected}
             aria-label={label}
+            tabIndex={tabbable ? 0 : -1}
             onClick={() => onChange(level)}
             className={cn(
               "group flex flex-col items-center gap-1 rounded-xl px-1.5 py-1.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
@@ -88,7 +112,8 @@ export function MoodFaces({
             <motion.span
               initial={false}
               animate={{ scale: selected ? 1.12 : 1, opacity: value === null || selected ? 1 : 0.55 }}
-              whileTap={{ scale: 0.92 }}
+              whileTap={reduced ? undefined : { scale: 0.92 }}
+              transition={reduced ? { duration: 0 } : undefined}
               className={cn("block", size === "sm" ? "size-9" : "size-11 sm:size-12", TONE[level])}
             >
               <MoodFace level={level} />

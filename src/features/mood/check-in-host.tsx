@@ -37,7 +37,7 @@ export function CheckInHost() {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="text-center">{t("title")}</DialogTitle>
           <DialogDescription className="text-center">{t("description")}</DialogDescription>
@@ -53,6 +53,7 @@ export function CheckInHost() {
 }
 
 function DialogForm({ initial, onDone }: { initial: TodayMood; onDone: () => void }) {
+  const t = useTranslations("mood.form");
   const checkIn = useCheckIn(initial);
   const pick = useRef(checkIn.pick);
   useEffect(() => {
@@ -60,6 +61,12 @@ function DialogForm({ initial, onDone }: { initial: TodayMood; onDone: () => voi
   });
 
   // 1–5 picks a face wherever focus is in the dialog (it starts on the close button), unless typing.
+  // Start on the faces (the picked one, else "Okay"), not on the close button.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("[role=radio][tabindex='0']")?.focus();
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const level = moodDigit(e);
@@ -72,8 +79,9 @@ function DialogForm({ initial, onDone }: { initial: TodayMood; onDone: () => voi
   }, []);
 
   return (
-    <div className="pt-2">
+    <div ref={box} className="pt-2">
       <CheckInForm checkIn={checkIn} onDone={onDone} />
+      <p className="mt-3 hidden text-center text-xs text-muted-foreground [@media(pointer:fine)]:block">{t("keys")}</p>
     </div>
   );
 }
