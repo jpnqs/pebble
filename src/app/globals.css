@@ -142,12 +142,16 @@
  * iOS zooms into any focused field whose text is under 16px, and doesn't zoom back. On touch screens
  * every field gets at least 16px (outside a layer, so it wins over `text-sm` utilities); desktop
  * keeps the compact sizes, and pinch-zoom stays available for anyone who needs it.
+ * Fields already set to `text-lg` or larger (page titles) keep their size: `1em` here is the
+ * parent's size, so without the exception a big title would shrink to 16px.
  */
 @media (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
-  textarea,
-  select,
-  [contenteditable="true"] {
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+    textarea,
+    select,
+    [contenteditable="true"]
+  ):not([class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"]) {
     font-size: max(16px, 1em) !important;
   }
 }
