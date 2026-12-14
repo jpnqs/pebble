@@ -118,6 +118,16 @@ describe("serializeFilters", () => {
     expect(parseFilters(serializeFilters(f))).toEqual(f);
   });
 
+  it("keeps commas readable and encodes the rest", () => {
+    expect(filtersToQuery({ ...EMPTY_FILTERS, q: "a,b & c", status: ["open", "done"] })).toBe(
+      "?q=a,b+%26+c&status=open,done",
+    );
+    expect(parseFilters(new URLSearchParams("q=a,b+%26+c&status=open,done"))).toMatchObject({
+      q: "a,b & c",
+      status: ["open", "done"],
+    });
+  });
+
   it("uses short parameter names", () => {
     expect(filtersToQuery({ ...EMPTY_FILTERS, priority: [3], estimate: ["long"], completed: "today" })).toBe(
       "?prio=3&est=long&done=today",

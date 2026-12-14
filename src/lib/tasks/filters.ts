@@ -215,9 +215,9 @@ export function serializeFilters(filters: TaskFilters): URLSearchParams {
   return out;
 }
 
-/** "?status=open&sort=due", or "" for no filters. */
+/** "?status=open,done&sort=due", or "" for no filters. Commas stay readable (they're safe in a query). */
 export function filtersToQuery(filters: TaskFilters): string {
-  const qs = serializeFilters(filters).toString();
+  const qs = serializeFilters(filters).toString().replace(/%2C/gi, ",");
   return qs ? `?${qs}` : "";
 }
 
