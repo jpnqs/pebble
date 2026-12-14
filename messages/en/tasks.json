@@ -27,10 +27,10 @@
     "monthly": "Monthly"
   },
   "priority": {
-    "none": "None",
     "1": "Low",
     "2": "Medium",
-    "3": "High"
+    "3": "High",
+    "none": "None"
   },
   "place": {
     "inbox": "Inbox",
@@ -188,5 +188,128 @@
     "undo": "Undo",
     "undone": "Back in the inbox",
     "error": "Couldn't apply every suggestion. Try again."
+  },
+  "all": {
+    "title": "All tasks",
+    "subtitle": "Everything you've ever planned, open or done.",
+    "searchPlaceholder": "Search titles and notes…",
+    "searchLabel": "Search tasks",
+    "count": "{count, plural, =0 {No tasks} one {# task} other {# tasks}}",
+    "shown": "{shown} of {total}",
+    "loadMore": "Show more",
+    "loading": "Loading…",
+    "loadError": "Couldn't load more tasks.",
+    "clearAll": "Clear all",
+    "removeFilter": "Remove filter: {label}",
+    "sortLabel": "Sort",
+    "empty": "No tasks yet. Everything you add shows up here.",
+    "emptyFiltered": "Nothing matches these filters.",
+    "doneOn": "Done {day}",
+    "cancelled": "Cancelled",
+    "filters": {
+      "status": "Status",
+      "list": "Place",
+      "when": "Scheduled",
+      "due": "Due",
+      "focus": "Focus",
+      "priority": "Priority",
+      "estimate": "Estimate",
+      "project": "Project",
+      "person": "People",
+      "role": "Role",
+      "tag": "Tags",
+      "repeat": "Recurring",
+      "completed": "Completed",
+      "q": "Search"
+    },
+    "chip": {
+      "q": "“{value}”",
+      "values": "{label}: {values}",
+      "more": "{first} +{count}"
+    },
+    "status": {
+      "open": "Open",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "list": {
+      "inbox": "Inbox",
+      "active": "Planned",
+      "someday": "Someday"
+    },
+    "when": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "thisWeek": "This week",
+      "nextWeek": "Next week",
+      "later": "Later",
+      "none": "No date"
+    },
+    "focus": {
+      "today": "Focus today",
+      "any": "Ever a focus task",
+      "none": "Not a focus task"
+    },
+    "priority": {
+      "0": "None",
+      "1": "Low",
+      "2": "Medium",
+      "3": "High"
+    },
+    "estimate": {
+      "none": "No estimate",
+      "short": "Up to 15 min",
+      "medium": "16–60 min",
+      "long": "Over an hour"
+    },
+    "project": {
+      "none": "No project",
+      "done": "done",
+      "search": "Find a project…"
+    },
+    "person": {
+      "search": "Find a person…",
+      "team": "team"
+    },
+    "role": {
+      "any": "Any role",
+      "related": "Related",
+      "waiting_on": "Waiting on"
+    },
+    "tag": {
+      "empty": "No tags yet."
+    },
+    "repeat": {
+      "yes": "Recurring",
+      "no": "One-off"
+    },
+    "completed": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisMonth": "This month",
+      "custom": "Custom range",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "range": "{from} – {to}",
+      "since": "Since {from}",
+      "until": "Until {to}"
+    },
+    "sort": {
+      "updated": "Recently changed",
+      "created": "Newest first",
+      "due": "Due date",
+      "scheduled": "Scheduled date",
+      "priority": "Priority",
+      "completed": "Recently completed",
+      "title": "Title (A–Z)"
+    },
+    "noMatches": "No matches.",
+    "focusSearch": "Search all tasks"
   }
 }
