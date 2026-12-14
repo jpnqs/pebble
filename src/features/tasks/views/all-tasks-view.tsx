@@ -26,9 +26,10 @@ const LIST_ID = "all-tasks";
 type Extra = { query: string; tasks: TaskView[]; hasMore: boolean };
 
 /**
- * All tasks: search field, filter bar, chips, and the paged list. Filters live in the URL; changing
- * one replaces the URL and the server renders the first page again. Further pages are loaded here
- * (button or scrolling to the end) and kept until the filters change.
+ * All tasks: search field, filter bar (set filters show as removable pills), and the paged list.
+ * Filters live in the URL; changing one replaces the URL and the server renders the first page
+ * again. Further pages are loaded here (button or scrolling to the end) and kept until the filters
+ * change. Offset paging: a row that moves between pages meanwhile is deduped, never shown twice.
  */
 export function AllTasksView({
   filters,
@@ -108,6 +109,8 @@ export function AllTasksView({
     {
       keys: "/",
       handler: () => {
+        // Not from inside an open dialog or sheet (e.g. the task detail panel).
+        if (document.querySelector('[role="dialog"][data-state="open"]')) return;
         inputRef.current?.focus();
         inputRef.current?.select();
       },

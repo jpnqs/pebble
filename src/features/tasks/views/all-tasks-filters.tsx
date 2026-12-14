@@ -141,7 +141,12 @@ export function AllTasksFilterBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 focus-mode:hidden" role="toolbar" aria-label={t("filtersLabel")}>
+    <div
+      role="toolbar"
+      aria-label={t("filtersLabel")}
+      // Phones: one row that scrolls sideways instead of four rows above the list.
+      className="flex items-center gap-1 focus-mode:hidden max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] md:flex-wrap"
+    >
       {BAR_KEYS.map((key) => (
         <FilterButton
           key={key}
@@ -202,7 +207,7 @@ function FilterButton({
     <Popover>
       <span
         className={cn(
-          "inline-flex h-8 max-w-full items-center rounded-full transition-colors",
+          "inline-flex h-8 max-w-full shrink-0 items-center rounded-full transition-colors",
           active ? "bg-accent text-accent-foreground" : "text-muted-foreground",
         )}
       >
