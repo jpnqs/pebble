@@ -311,6 +311,7 @@
     "noMatches": "No matches.",
     "focusSearch": "Search all tasks",
     "filtersLabel": "Filters",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "foundInNotes": "Found in the notes"
   }
 }

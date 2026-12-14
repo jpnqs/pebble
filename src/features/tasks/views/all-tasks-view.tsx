@@ -1,6 +1,6 @@
 "use client";
 
-import { ListTodo, Loader2, Search, SearchX, X } from "lucide-react";
+import { FileText, ListTodo, Loader2, Search, SearchX, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
@@ -15,10 +15,13 @@ import type { BrowseResult, TaskFilterOptions } from "@/server/tasks/browse";
 import { loadTaskPage } from "../browse-actions";
 import { TaskList } from "../components/task-list";
 import { useDayLabel } from "../components/task-meta";
+import { highlightSegments, notesSnippet, searchWords } from "../lib/highlight";
 import type { TaskListCtx, TaskView } from "../lib/model";
+import { select } from "../lib/selection";
 import { AllTasksFilterBar } from "./all-tasks-filters";
 
 const SEARCH_DEBOUNCE_MS = 300;
+const LIST_ID = "all-tasks";
 
 type Extra = { query: string; tasks: TaskView[]; hasMore: boolean };
 
@@ -75,15 +78,20 @@ export function AllTasksView({
       setText(filters.q);
     }
   }, [filters.q]);
-  useEffect(() => {
-    const q = text.trim().replace(/\s+/g, " ");
-    if (q === sentRef.current) return;
-    const timer = setTimeout(() => {
+  const typed = text.trim().replace(/\s+/g, " ");
+  const sendSearch = useCallback(
+    (q: string) => {
+      if (q === sentRef.current) return;
       sentRef.current = q;
       apply({ ...shownRef.current, q });
-    }, SEARCH_DEBOUNCE_MS);
+    },
+    [apply],
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => sendSearch(typed), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, apply]);
+  }, [typed, sendSearch]);
+  const searching = pending || typed !== filters.q;
 
   function change(next: TaskFilters) {
     if (next.q !== shownRef.current.q) {
@@ -159,18 +167,56 @@ export function AllTasksView({
     [t, dayLabel, timeZone],
   );
 
+  // Mark what the list was searched for (the applied query, not what's still being typed).
+  const words = useMemo(() => searchWords(filters.q), [filters.q]);
+  const renderDetail = useCallback(
+    (task: TaskView) => {
+      const snippet = notesSnippet(task.title, task.notes, words);
+      if (!snippet) return null;
+      return (
+        <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground" title={t("foundInNotes")}>
+          <FileText className="size-3 shrink-0" aria-label={t("foundInNotes")} />
+          <span className="truncate">
+            {highlightSegments(snippet, words).map((s, i) =>
+              s.hit ? (
+                <mark key={i} className="rounded-sm bg-primary/20 text-inherit">
+                  {s.text}
+                </mark>
+              ) : (
+                s.text
+              ),
+            )}
+          </span>
+        </p>
+      );
+    },
+    [words, t],
+  );
+
   const filtered = activeFilterKeys(filters).length > 0;
 
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        {searching ? (
+          <Loader2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+        ) : (
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        )}
         <input
           ref={inputRef}
           type="search"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            // ↓ or Enter: on to the results, keyboard-first like every list.
+            if (e.key === "ArrowDown" || (e.key === "Enter" && !e.nativeEvent.isComposing)) {
+              e.preventDefault();
+              sendSearch(typed);
+              e.currentTarget.blur();
+              if (e.key === "ArrowDown" && tasks[0]) select(LIST_ID, tasks[0].id, 0);
+              return;
+            }
             if (e.key === "Escape") {
               if (text) setText("");
               else e.currentTarget.blur();
@@ -205,7 +251,6 @@ export function AllTasksView({
 
       <div className="flex h-7 items-center gap-2 text-xs text-muted-foreground">
         <span aria-live="polite">{t("count", { count: page.total })}</span>
-        {pending && <Loader2 className="size-3.5 animate-spin" aria-label={t("loading")} />}
         {activeFilterKeys(shown).length > 0 && (
           <Button
             variant="ghost"
@@ -220,7 +265,7 @@ export function AllTasksView({
 
       <div className={cn("transition-opacity", pending && "opacity-60")}>
         <TaskList
-          id="all-tasks"
+          id={LIST_ID}
           tasks={tasks}
           ctx={ctx}
           match={match}
@@ -228,6 +273,8 @@ export function AllTasksView({
           sortable={false}
           aria-label={t("title")}
           renderBadge={renderBadge}
+          highlight={words}
+          renderDetail={renderDetail}
           emptyState={
             filtered ? (
               <EmptyState icon={SearchX}>{t("emptyFiltered")}</EmptyState>
