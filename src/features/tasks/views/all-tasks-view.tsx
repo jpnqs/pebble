@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page-header";
+import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { todayIn } from "@/lib/dates";
@@ -249,9 +250,7 @@ export function AllTasksView({
             <X className="size-4" />
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border px-1.5 text-[11px] text-muted-foreground md:block">
-            /
-          </kbd>
+          <Shortcut keys="/" className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-flex" />
         )}
       </div>
 

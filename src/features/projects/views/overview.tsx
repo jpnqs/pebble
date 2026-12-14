@@ -232,7 +232,7 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
           >
             <Plus />
             {t("overview.new")}
-            <kbd className="ml-auto hidden rounded border border-border px-1.5 font-mono text-[10px] md:inline">N</kbd>
+            <Shortcut keys="n" className="ml-auto hidden md:inline-flex" />
           </Button>
         )}
         {groups.active.length > 1 && (
