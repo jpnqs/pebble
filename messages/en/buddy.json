@@ -139,6 +139,12 @@
     "applySome": "Apply {count}",
     "tapToSkip": "Uncheck what you don't want",
     "cardKeys": "Ctrl+Enter apply · Esc skip",
+    "since": {
+      "both": "Since last time: I finished {finished, plural, one {one thing} other {# things}} yesterday, and {cameBack, plural, one {one thing I was waiting on is} other {# things I was waiting on are}} done. What's worth picking up next?",
+      "finished": "Since last time: I finished {finished, plural, one {one thing} other {# things}} yesterday. What's worth picking up next?",
+      "cameBack": "Since last time: {cameBack, plural, one {one thing I was waiting on is} other {# things I was waiting on are}} done. What's worth picking up next?",
+      "dismiss": "Hide this suggestion"
+    },
     "retry": "Try again",
     "cleared": "Chat cleared",
     "replyCost": "{tokens} tokens · ≈ {cost}",

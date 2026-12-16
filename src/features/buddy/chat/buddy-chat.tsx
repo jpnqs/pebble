@@ -20,6 +20,7 @@ import {
   Square,
   SquarePen,
   User,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -35,16 +36,21 @@ import { NARROW_QUERY, useHydrated, useMediaQuery } from "@/features/tasks/lib/u
 import { taskDetail } from "@/features/tasks/use-task-detail";
 import { modelLabel } from "@/lib/ai/models";
 import { costOf, formatCost, pricedAs, PRICES_AS_OF } from "@/lib/ai/pricing";
-import { formatDay } from "@/lib/dates";
+import { formatDay, todayIn } from "@/lib/dates";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import { buddy } from "../store";
 import { streamBuddyMessage } from "./stream";
+import { getSinceLastTime } from "./actions";
 import { applyChanges } from "./apply";
 import type { ChatChange, ChatRef } from "./lib";
 import { liveText, MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, latestOpenChanges, newMessageId, useBuddyChat, type ChatMessage } from "./store";
+import { openedAfterGap, sinceStarter, type Starter } from "./starter";
 import { useKeyboard } from "./use-keyboard";
+
+/** The day the chat was last opened on this device (for the "since last time" starter). */
+const OPENED_KEY = "pebble:buddy-chat-opened";
 
 /** Starters that fit the time of day (keys under `buddy.chat.suggestions`). */
 function suggestionsFor(hour: number) {
@@ -94,6 +100,35 @@ export function BuddyChat() {
   /** Ctrl+Enter applies this card, Esc skips it. */
   const openCard = latestOpenChanges(messages);
   const cards = useChangeActions();
+
+  // Opened after a gap (last opened before today on this device): offer one "since last time" starter,
+  // counted on the server from data already there. Nothing reaches Claude unless the user sends it.
+  const [starter, setStarter] = useState<Starter | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    let last: string | null = null;
+    try {
+      last = localStorage.getItem(OPENED_KEY);
+      localStorage.setItem(OPENED_KEY, today);
+    } catch {}
+    if (!last || !openedAfterGap(last, today)) return;
+    let live = true;
+    void getSinceLastTime(last).then(
+      (counts) => live && setStarter(sinceStarter(counts)),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [open]);
+
+  function takeStarter(text: string) {
+    setStarter(null);
+    buddyChat.setDraft(text);
+    input.current?.focus();
+  }
+  const starterText = starter && ai !== false ? t(`since.${starter.key}`, { finished: starter.finished, cameBack: starter.cameBack }) : null;
 
   // Jump to the end when the chat opens.
   useEffect(() => {
@@ -298,6 +333,15 @@ export function BuddyChat() {
               )}
               {ai !== false && (
                 <div className="flex flex-wrap gap-2">
+                  {starterText && (
+                    <button
+                      type="button"
+                      onClick={() => takeStarter(starterText)}
+                      className="lift rounded-full border border-primary/30 bg-accent/60 px-3 py-1.5 text-left text-sm hover:bg-accent pointer-coarse:py-2"
+                    >
+                      {starterText}
+                    </button>
+                  )}
                   {suggestionsFor(new Date().getHours()).map((s) => (
                     <button
                       key={s}
@@ -346,8 +390,23 @@ export function BuddyChat() {
           )}
         </div>
 
+        {starterText && messages.length > 0 && !pending && (
+          <div className="flex items-center gap-1 border-t px-3 pt-2">
+            <button
+              type="button"
+              onClick={() => takeStarter(starterText)}
+              className="lift min-w-0 flex-1 truncate rounded-full border border-primary/30 bg-accent/60 px-3 py-1.5 text-left text-sm hover:bg-accent pointer-coarse:py-2"
+              title={starterText}
+            >
+              {starterText}
+            </button>
+            <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground pointer-coarse:size-10" onClick={() => setStarter(null)} aria-label={t("since.dismiss")}>
+              <X className="size-4" />
+            </Button>
+          </div>
+        )}
         <form
-          className="flex items-end gap-1.5 border-t p-3"
+          className={cn("flex items-end gap-1.5 p-3", !(starterText && messages.length > 0 && !pending) && "border-t")}
           onSubmit={(e) => {
             e.preventDefault();
             void send(draft);
