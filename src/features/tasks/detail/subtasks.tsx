@@ -3,7 +3,7 @@
 import { ListPlus, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAiErrorToast } from "@/components/ai/use-ai-error";
 import { Button } from "@/components/ui/button";
@@ -21,10 +21,21 @@ const tempId = () => `temp-sub-${++tempSeq}`;
 
 export type Subtask = { id: string; title: string; status: "open" | "done" | "cancelled" };
 
+/** The parent's subtask chip numbers for a checklist. */
+function counts(list: Subtask[]) {
+  const live = list.filter((s) => s.status !== "cancelled");
+  return { subtaskCount: live.length, subtaskDoneCount: live.filter((s) => s.status === "done").length };
+}
+
 /** Checklist of subtasks: Enter adds, checkbox toggles, × deletes (with undo). */
 export function Subtasks({ parentId, initial, ai = false }: { parentId: string; initial: Subtask[]; ai?: boolean }) {
   const t = useTranslations("tasks.detail");
   const [items, setItems] = useState<Subtask[]>(initial);
+  // The latest list, for undo toasts that outlive the render they were made in.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  });
   const [title, setTitle] = useState("");
   // Claude's suggested steps (nothing is added until you pick them).
   const aiError = useAiErrorToast();
@@ -64,12 +75,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
 
   /** Keep the parent's "2/5" chip in lists in sync. */
   function syncParent(next: Subtask[]) {
-    const live = next.filter((s) => s.status !== "cancelled");
-    const settle = optimistic.patch(parentId, {
-      subtaskCount: live.length,
-      subtaskDoneCount: live.filter((s) => s.status === "done").length,
-    });
-    return settle;
+    return optimistic.patch(parentId, counts(next));
   }
 
   function update(next: Subtask[]) {
@@ -102,6 +108,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     if (!res.ok) {
       toast.error(t("error"));
       setItems((list) => list.map((s) => (s.id === sub.id ? sub : s)));
+      return settle(counts(items));
     }
     settle();
   }
@@ -111,18 +118,26 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     const index = items.indexOf(sub);
     const settle = update(items.filter((s) => s.id !== sub.id));
     const res = await deleteTask(sub.id);
-    settle();
     if (!res.ok) {
       toast.error(t("error"));
       setItems((list) => [...list.slice(0, index), sub, ...list.slice(index)]);
-      return;
+      return settle(counts(items));
     }
+    settle();
     toast(t("subtaskDeleted"), {
       action: {
         label: t("undo"),
         onClick: async () => {
-          setItems((list) => [...list.slice(0, index), sub, ...list.slice(index)]);
-          await restoreTask(res.data);
+          const list = itemsRef.current;
+          const restored = [...list.slice(0, index), sub, ...list.slice(index)];
+          const back = update(restored);
+          const again = await restoreTask(res.data);
+          if (!again.ok) {
+            toast.error(t("error"));
+            setItems((list) => list.filter((s) => s.id !== sub.id));
+            return back(counts(restored.filter((s) => s.id !== sub.id)));
+          }
+          back();
         },
       },
     });
@@ -145,7 +160,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
             type="button"
             onClick={() => void remove(sub)}
             aria-label={t("deleteSubtask")}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/sub:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/sub:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100"
           >
             <X className="size-3.5" />
           </button>
