@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { Suspense } from "react";
 import { RunnerPage, RunnerSkeleton } from "@/features/routines/runner-page";
 
-export const metadata: Metadata = { title: "Routine" };
+export const generateMetadata = () => pageTitle("routine");
 
 export default function Page({ params, searchParams }: PageProps<"/routines/run/[key]">) {
   return (

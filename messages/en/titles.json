@@ -1,0 +1,22 @@
+{
+  "connect": "Connect",
+  "inbox": "Inbox",
+  "meetings": "Meetings",
+  "meeting": "Meeting",
+  "people": "People",
+  "person": "Person",
+  "projects": "Projects",
+  "project": "Project",
+  "routines": "Routines",
+  "routine": "Routine",
+  "settings": "Settings",
+  "someday": "Someday",
+  "tasks": "All tasks",
+  "today": "Today",
+  "waiting": "Waiting on",
+  "week": "This Week",
+  "forgotPassword": "Forgot password",
+  "resetPassword": "Reset password",
+  "signIn": "Sign in",
+  "signUp": "Create account"
+}

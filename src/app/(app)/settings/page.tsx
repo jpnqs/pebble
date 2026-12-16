@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +9,7 @@ import { SettingsView } from "@/features/settings/settings-view";
 import { getAiSettingsView } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
-export const metadata: Metadata = { title: "Settings" };
+export const generateMetadata = () => pageTitle("settings");
 
 export default async function Page() {
   const t = await getTranslations("settings");

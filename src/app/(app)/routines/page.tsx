@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { RoutinesPage } from "@/features/routines/page/routines-page";
 
-export const metadata: Metadata = { title: "Routines" };
+export const generateMetadata = () => pageTitle("routines");
 
 export default function Page() {
   return <RoutinesPage />;

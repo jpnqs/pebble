@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { WeekPage } from "@/features/week/views/week-page";
 
-export const metadata: Metadata = { title: "This Week" };
+export const generateMetadata = () => pageTitle("week");
 
 export default function Page({ searchParams }: PageProps<"/week">) {
   return <WeekPage searchParams={searchParams} />;
