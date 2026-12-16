@@ -66,6 +66,20 @@ function useDraft(value: string, save: (next: string) => void) {
   const flush = () => {
     if (draft !== value) saveRef.current(draft);
   };
+
+  // Closing the panel (Esc, another task) mid-edit unmounts the field before the pause ends or a
+  // blur arrives: save what was typed instead of dropping it.
+  const latestRef = useRef({ draft, value });
+  useEffect(() => {
+    latestRef.current = { draft, value };
+  });
+  useEffect(
+    () => () => {
+      const { draft, value } = latestRef.current;
+      if (draft !== value) saveRef.current(draft);
+    },
+    [],
+  );
   return [draft, setDraft, flush] as const;
 }
 
@@ -129,7 +143,11 @@ export function TaskDetailBody({
         value={title}
         rows={1}
         onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
-        onBlur={flushTitle}
+        onBlur={() => {
+          // An emptied title isn't saved: show the real one again.
+          if (!title.trim()) setTitle(task.title);
+          else flushTitle();
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
