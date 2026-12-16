@@ -9,6 +9,7 @@ import { useFocusMode } from "@/components/shell/focus-mode";
 import { Button } from "@/components/ui/button";
 import { usePebbleModeOpen } from "@/features/pebble/store";
 import { useFocusScreen } from "@/features/focus/store";
+import { runHref } from "@/features/routines/lib/href";
 import { getMindfulState } from "./actions";
 import { anyReminderOn, clockIn, inBlock, snooze, tick, type MomentKind } from "./lib/schedule";
 import { logMomentWithToast } from "./log";
@@ -23,8 +24,6 @@ const ICONS: Record<MomentKind, React.ComponentType<{ className?: string }>> = {
   stand: ArrowUpFromLine,
   walk: Footprints,
 };
-
-const RETURN_TO = ["today", "inbox", "week", "routines"];
 
 /** Something else owns the screen right now (a dialog, sheet or the palette). */
 function dialogOpen() {
@@ -127,8 +126,7 @@ export function MindfulHost() {
 
   function start() {
     close("breathe");
-    const section = pathname.split("/")[1] ?? "";
-    router.push(`/routines/run/breathe${RETURN_TO.includes(section) ? `?from=${section}` : ""}`);
+    router.push(runHref("breathe", pathname));
   }
 
   function done(kind: "stand" | "walk") {

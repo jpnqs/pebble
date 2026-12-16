@@ -1,12 +1,13 @@
 "use client";
 
 import { CloudSun, Inbox, ListChecks, Moon, Sparkles, Sunrise } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { useShell } from "@/components/shell/shell-context";
 import { listRoutinesForPalette } from "./actions";
+import { runHref } from "./lib/href";
 
 // Last known custom routines, so the palette shows them instantly; refreshed whenever it opens.
 let cached: { id: string; name: string }[] = [];
@@ -15,6 +16,7 @@ let cached: { id: string; name: string }[] = [];
 export function useRoutinesCommands(): PaletteCommand[] {
   const t = useTranslations("routines.commands");
   const router = useRouter();
+  const pathname = usePathname();
   const { paletteOpen } = useShell();
   const [custom, setCustom] = useState(cached);
 
@@ -32,7 +34,8 @@ export function useRoutinesCommands(): PaletteCommand[] {
     };
   }, [paletteOpen]);
 
-  const start = (key: string) => () => router.push(`/routines/run/${key}`);
+  // Pausing comes back here (on the places the runner knows).
+  const start = (key: string) => () => router.push(runHref(key, pathname));
 
   return [
     { id: "routine-morning", group: "routines", label: t("morning"), icon: Sunrise, keywords: ["plan", "day", "routine"], run: start("morning") },

@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowUpFromLine, BellOff, BellRing, Footprints, Settings2, Wind } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { SHORTCUTS } from "@/components/shell/shortcuts";
+import { runHref } from "@/features/routines/lib/href";
 import { anyReminderOn } from "./lib/schedule";
 import { logMomentWithToast } from "./log";
 import { isPausedToday, mindful, readNudgeState, useMindfulConfig, writeNudgeState } from "./store";
@@ -14,6 +15,7 @@ import { isPausedToday, mindful, readNudgeState, useMindfulConfig, writeNudgeSta
 export function useMindfulCommands(): PaletteCommand[] {
   const t = useTranslations("mindful");
   const router = useRouter();
+  const pathname = usePathname();
   const config = useMindfulConfig();
   const remindersOn = config ? anyReminderOn(config.settings) : false;
   const paused = remindersOn && typeof window !== "undefined" && isPausedToday();
@@ -33,7 +35,7 @@ export function useMindfulCommands(): PaletteCommand[] {
       icon: Wind,
       keywords: ["breath", "calm", "pause", "mindful", "meditate", "routine"],
       shortcut: SHORTCUTS.breathe,
-      run: () => router.push("/routines/run/breathe"),
+      run: () => router.push(runHref("breathe", pathname)),
     },
     {
       id: "mindful-stood",

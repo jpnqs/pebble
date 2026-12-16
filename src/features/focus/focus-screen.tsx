@@ -8,7 +8,7 @@
 import { Check, Coffee, Footprints, Pause, Play, Plus, Timer, Wind, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { buddy } from "@/features/buddy/store";
 import { notifyReady } from "@/features/mindful/store";
+import { runHref } from "@/features/routines/lib/href";
 import { useOutfit } from "@/features/pebble/store";
 import { cn } from "@/lib/utils";
 import { completeTask, reopenTask } from "@/server/tasks/actions";
@@ -67,6 +68,7 @@ function useNow(active: boolean) {
 export default function FocusScreen() {
   const t = useTranslations("focus");
   const router = useRouter();
+  const pathname = usePathname();
   const reduced = useReducedMotion() ?? false;
   const { resolvedTheme } = useTheme();
   const outfit = useOutfit();
@@ -225,10 +227,10 @@ export default function FocusScreen() {
       const s = readSession();
       if (!s) return;
       const minutes = await finish(s, false);
-      if (kind === "breathe") router.push("/routines/run/breathe");
+      if (kind === "breathe") router.push(runHref("breathe", pathname));
       else toast(t(kind === "walk" ? "break.walkToast" : "break.restToast", { count: minutes }));
     },
-    [finish, router, t],
+    [finish, pathname, router, t],
   );
 
   // Keyboard: the screen owns the keys while open (other app shortcuts are paused).

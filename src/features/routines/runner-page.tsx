@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { getUserContext } from "@/server/context";
+import { RETURN_SECTIONS } from "./lib/href";
 import { getRunnerData } from "./queries";
 import { RoutineRunner } from "./runner/runner";
 
-const RETURN_TO: Record<string, string> = { routines: "/routines", today: "/today", inbox: "/inbox", week: "/week" };
+const RETURN_TO: Record<string, string> = Object.fromEntries(RETURN_SECTIONS.map((s) => [s, `/${s}`]));
 
 /** Server entry of the routine runner (focus route). Reads params and the session: render inside <Suspense>. */
 export async function RunnerPage({
