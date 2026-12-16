@@ -72,7 +72,8 @@
     "undo": "Undo",
     "error": "Couldn't save. Please try again.",
     "keysHint": "<followUp></followUp> followed up · <resolve></resolve> got it · <complete></complete> done · <open></open> open",
-    "openPerson": "Open {name}"
+    "openPerson": "Open {name}",
+    "toastFollowedUpMany": "{count, plural, one {Followed up on # item} other {Followed up on # items}} · next {day}"
   },
   "project": {
     "title": "Waiting on"
@@ -96,7 +97,8 @@
     "newPerson": "New person",
     "openPerson": "Open person: {name}",
     "followUpsDue": "Show follow-ups due",
-    "followUpsDueCount": "Show follow-ups due ({count})"
+    "followUpsDueCount": "Show follow-ups due ({count})",
+    "batchNudge": "Nudge someone about several things at once"
   },
   "nudge": {
     "short": "Nudge",
@@ -107,5 +109,21 @@
     "copy": "Copy",
     "copied": "Copied. Paste it wherever you talk to them.",
     "copyFailed": "Couldn't copy. Select the text and copy it yourself."
+  },
+  "batchNudge": {
+    "open": "Nudge together",
+    "title": "One message to {name}",
+    "description": "Pick what to ask about. Pebble drafts one message (only the titles are sent); you copy it and send it yourself.",
+    "descriptionNoAi": "Pick what you asked about, then mark them all followed up.",
+    "person": "Who to nudge",
+    "items": "Items to ask about",
+    "draft": "{count, plural, =0 {Draft a message} one {Draft a message about # item} other {Draft a message about # items}}",
+    "writing": "Pebble is writing…",
+    "message": "Message to {name}",
+    "again": "Try again",
+    "copy": "Copy",
+    "copied": "Copied. Paste it wherever you talk to them.",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+    "followedUp": "{count, plural, =0 {Mark followed up} one {Mark # followed up} other {Mark # followed up}}"
   }
 }

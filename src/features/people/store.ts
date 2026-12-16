@@ -69,3 +69,24 @@ export function useNewPersonRequest() {
     () => 0,
   );
 }
+
+// ── "Nudge together" requests (palette → Waiting on) ─────────────────────────
+
+let batchNudgeRequest = 0;
+const batchListeners = new Set<() => void>();
+
+export function requestBatchNudge() {
+  batchNudgeRequest += 1;
+  batchListeners.forEach((l) => l());
+}
+
+export function useBatchNudgeRequest() {
+  return useSyncExternalStore(
+    (l) => {
+      batchListeners.add(l);
+      return () => batchListeners.delete(l);
+    },
+    () => batchNudgeRequest,
+    () => 0,
+  );
+}

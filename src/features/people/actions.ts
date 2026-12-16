@@ -11,7 +11,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { people, taskPeople, tasks, type Person } from "@/db/schema";
+import { nudgeSchema } from "@/features/tasks/lib/ai";
+import type { AiResult } from "@/lib/ai/models";
+import { askClaude } from "@/server/ai/claude";
+import { getAiConfig } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
+import { BATCH_NUDGE_MAX, BATCH_NUDGE_SYSTEM, batchNudgePrompt } from "./lib/batch-nudge";
 
 export type PeopleActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -251,4 +256,57 @@ export async function listPeopleOptions(): Promise<{ people: PersonOption[]; tod
       ),
   ]);
   return { people: list, today: ctx.today, dueCount: due?.count ?? 0 };
+}
+
+// ── AI (the user's own key; model: Settings → "task helpers") ───────────────
+
+/**
+ * Drafts one follow-up message to a person about several things you're waiting on from them
+ * (one request, titles only). Sends nothing.
+ */
+export async function draftBatchNudge(
+  personId: string,
+  taskIds: string[],
+  oldestDays: number | null,
+): Promise<AiResult<string>> {
+  const input = z
+    .object({ personId: z.uuid(), taskIds: z.array(z.uuid()).min(1).max(BATCH_NUDGE_MAX) })
+    .safeParse({ personId, taskIds });
+  if (!input.success) return { ok: false, error: "failed" };
+  const ctx = await getUserContext();
+  const ai = await getAiConfig(ctx.userId);
+  if (!ai.apiKey) return { ok: false, error: "no_key" };
+
+  const [person, rows] = await Promise.all([
+    db.query.people.findFirst({
+      where: and(eq(people.id, input.data.personId), eq(people.userId, ctx.userId)),
+      columns: { name: true },
+    }),
+    // Only tasks of this user that are really waiting on this person.
+    db
+      .select({ id: tasks.id, title: tasks.title })
+      .from(tasks)
+      .innerJoin(taskPeople, and(eq(taskPeople.taskId, tasks.id), eq(taskPeople.personId, input.data.personId)))
+      .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, input.data.taskIds), eq(taskPeople.role, "waiting_on"))),
+  ]);
+  if (!person || rows.length === 0) return { ok: false, error: "failed" };
+  const titles = input.data.taskIds.flatMap((id) => rows.find((r) => r.id === id)?.title ?? []);
+
+  const result = await askClaude({
+    apiKey: ai.apiKey,
+    model: ai.tasksModel,
+    effort: "low",
+    maxTokens: 800,
+    system: BATCH_NUDGE_SYSTEM,
+    prompt: batchNudgePrompt({
+      person: person.name,
+      titles,
+      oldestDays: typeof oldestDays === "number" ? Math.max(0, Math.min(Math.round(oldestDays), 3650)) : null,
+      sender: ctx.user.name?.split(" ")[0] || ctx.user.name || "",
+    }),
+    schema: nudgeSchema,
+  });
+  if (!result.ok) return result;
+  const message = result.data.message.trim().slice(0, 3000);
+  return message ? { ok: true, data: message } : { ok: false, error: "empty" };
 }

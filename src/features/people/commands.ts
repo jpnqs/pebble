@@ -1,10 +1,10 @@
 "use client";
 
-import { BellRing, User, UserPlus, Users } from "lucide-react";
+import { BellRing, MessagesSquare, User, UserPlus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { PaletteCommand } from "@/components/shell/commands";
-import { requestNewPerson, usePeopleOptions } from "./store";
+import { requestBatchNudge, requestNewPerson, usePeopleOptions } from "./store";
 
 /** Palette commands contributed by the people feature. */
 export function usePeopleCommands(): PaletteCommand[] {
@@ -32,6 +32,21 @@ export function usePeopleCommands(): PaletteCommand[] {
       keywords: ["waiting", "follow up", "nudge"],
       run: () => router.push("/waiting"),
     },
+    ...(dueCount > 1
+      ? [
+          {
+            id: "people-batch-nudge",
+            group: "actions",
+            label: t("batchNudge"),
+            icon: MessagesSquare,
+            keywords: ["waiting", "follow up", "nudge", "message", "several"],
+            run: () => {
+              requestBatchNudge();
+              router.push("/waiting");
+            },
+          } satisfies PaletteCommand,
+        ]
+      : []),
     ...people.map(
       (p): PaletteCommand => ({
         id: `people-open-${p.id}`,

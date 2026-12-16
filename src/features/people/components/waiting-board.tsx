@@ -21,6 +21,7 @@ import { followsGoKey, trackKeys } from "@/features/tasks/lib/go-keys";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { cn } from "@/lib/utils";
 import { resolveWaiting, restoreWaiting, setFollowUp, type PeopleActionResult } from "../actions";
+import { batchCandidates } from "../lib/batch-nudge";
 import { peopleKeysBlocked, selectedTaskIn } from "../lib/key-guard";
 import {
   applyLinkPatches,
@@ -33,6 +34,7 @@ import {
   type PersonMeta,
 } from "../lib/waiting";
 import { refreshPeople } from "../store";
+import { BatchNudge } from "./batch-nudge";
 import { FollowUpPicker } from "./follow-up-picker";
 import { NudgeDraft } from "./nudge-draft";
 import { PersonAvatar } from "./person-avatar";
@@ -65,6 +67,8 @@ export type WaitingBoardProps = {
 
 type Ops = {
   followUp: (task: TaskView, personIds: string[], date: ISODate | null) => void;
+  /** Several tasks followed up with one person at once (batch nudge), one undo for all. */
+  followUpMany: (tasks: TaskView[], personId: string, date: ISODate) => void;
   resolve: (task: TaskView, personIds: string[]) => void;
   complete: (task: TaskView) => void;
 };
@@ -132,6 +136,29 @@ export function WaitingBoard({
       });
     }
 
+    function followUpMany(list: TaskView[], personId: string, date: ISODate) {
+      const previous = list.map((task) => task.people.find((p) => p.id === personId)?.followUpDate ?? null);
+      const patch = (dates: (ISODate | null)[]) =>
+        patchLinks(list.map((task, i) => ({ taskId: task.id, personId, kind: "followUp", followUpDate: dates[i] ?? null })));
+      startTransition(async () => {
+        patch(list.map(() => date));
+        const results = await Promise.all(list.map((task) => setFollowUp(task.id, personId, date)));
+        if (failed(results)) return;
+        void refreshPeople();
+        toast(t("toastFollowedUpMany", { count: list.length, day: dayLabel(date) }), {
+          action: {
+            label: t("undo"),
+            onClick: () =>
+              startTransition(async () => {
+                patch(previous);
+                failed(await Promise.all(list.map((task, i) => setFollowUp(task.id, personId, previous[i] ?? null))));
+                void refreshPeople();
+              }),
+          },
+        });
+      });
+    }
+
     function resolve(task: TaskView, personIds: string[]) {
       const names = personIds.map((id) => task.people.find((p) => p.id === id)?.name ?? "").join(", ");
       startTransition(async () => {
@@ -158,7 +185,12 @@ export function WaitingBoard({
       });
     }
 
-    return { followUp: (task, ids, date) => followUp(task, ids, date), resolve, complete: (task) => void taskActions.complete(task) };
+    return {
+      followUp: (task, ids, date) => followUp(task, ids, date),
+      followUpMany,
+      resolve,
+      complete: (task) => void taskActions.complete(task),
+    };
   }, [t, dayLabel, patchLinks, taskActions]);
 
   const listProps = { ctx, since, ops, showProject };
@@ -174,6 +206,14 @@ export function WaitingBoard({
             icon={<BellRing className="size-4 text-chart-2" />}
             count={board.due.length}
             hint={t("followUpTodayHint")}
+            action={
+              <BatchNudge
+                candidates={batchCandidates(board.due, board.duePeople)}
+                since={since}
+                today={ctx.today}
+                onFollowedUp={(list, personId) => ops.followUpMany(list, personId, bumpFollowUp(ctx.today))}
+              />
+            }
             className="rounded-2xl border border-chart-2/25 bg-chart-2/5 p-2 dark:bg-chart-2/10"
           >
             <WaitingTaskList
