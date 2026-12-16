@@ -175,7 +175,7 @@ export function WaitingBoard({
                   await Promise.all(
                     personIds.map((id, i) => {
                       const r = results[i];
-                      return restoreWaiting(task.id, id, r?.ok ? r.data : null);
+                      return restoreWaiting(task.id, id, r?.ok ? r.data.followUpDate : null, r?.ok ? r.data.linkedAt : null);
                     }),
                   ),
                 );

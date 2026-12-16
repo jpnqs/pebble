@@ -10,6 +10,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { taskErrorCode } from "@/lib/tasks/errors";
+import { linkStartedAt } from "@/lib/tasks/links";
 import { db } from "@/db";
 import { people, taskPeople, tasks, type Person } from "@/db/schema";
 import { nudgeSchema } from "@/features/tasks/lib/ai";
@@ -101,7 +102,7 @@ export async function updatePerson(id: string, patch: PersonPatch): Promise<Peop
 
 export type DeletedPerson = {
   person: Person;
-  links: { taskId: string; role: "related" | "waiting_on"; followUpDate: string | null }[];
+  links: { taskId: string; role: "related" | "waiting_on"; followUpDate: string | null; linkedAt?: string }[];
 };
 
 /** Hard delete (links cascade). Returns what is needed to undo via `restorePerson`. */
@@ -110,11 +111,11 @@ export async function deletePerson(id: string): Promise<PeopleActionResult<Delet
     const ctx = await getUserContext();
     const person = await ownedPerson(ctx.userId, z.uuid().parse(id));
     const links = await db
-      .select({ taskId: taskPeople.taskId, role: taskPeople.role, followUpDate: taskPeople.followUpDate })
+      .select({ taskId: taskPeople.taskId, role: taskPeople.role, followUpDate: taskPeople.followUpDate, createdAt: taskPeople.createdAt })
       .from(taskPeople)
       .where(eq(taskPeople.personId, id));
     await db.delete(people).where(eq(people.id, id));
-    return done({ person, links });
+    return done({ person, links: links.map(({ createdAt, ...l }) => ({ ...l, linkedAt: createdAt.toISOString() })) });
   } catch (e) {
     return fail(e);
   }
@@ -129,7 +130,14 @@ const deletedSchema = z.object({
     notes: z.string().max(50_000),
   }),
   links: z
-    .array(z.object({ taskId: z.uuid(), role: z.enum(["related", "waiting_on"]), followUpDate: isoDate.nullable() }))
+    .array(
+      z.object({
+        taskId: z.uuid(),
+        role: z.enum(["related", "waiting_on"]),
+        followUpDate: isoDate.nullable(),
+        linkedAt: z.iso.datetime().optional(),
+      }),
+    )
     .max(5000),
 });
 
@@ -155,7 +163,15 @@ export async function restorePerson(deleted: DeletedPerson): Promise<PeopleActio
           ).map((r) => r.id),
         )
       : new Set<string>();
-    const rows = links.filter((l) => owned.has(l.taskId)).map((l) => ({ ...l, personId: person.id }));
+    const now = new Date();
+    const rows = links
+      .filter((l) => owned.has(l.taskId))
+      .map(({ linkedAt, ...l }) => ({
+        ...l,
+        personId: person.id,
+        // Undo keeps "waiting since" where it was.
+        createdAt: linkStartedAt(undefined, l.role, now, linkedAt ? new Date(linkedAt) : null),
+      }));
     if (rows.length) await db.insert(taskPeople).values(rows).onConflictDoNothing();
     return done(null);
   } catch (e) {
@@ -189,9 +205,12 @@ export async function setFollowUp(
 /**
  * "Got it": you're no longer waiting on this person for this task, so the waiting-on link is removed
  * (the task stays open; complete it with the task actions if it's finished too).
- * Returns the removed follow-up date so `restoreWaiting` can undo it.
+ * Returns the removed follow-up date and start time so `restoreWaiting` can undo it.
  */
-export async function resolveWaiting(taskId: string, personId: string): Promise<PeopleActionResult<string | null>> {
+export async function resolveWaiting(
+  taskId: string,
+  personId: string,
+): Promise<PeopleActionResult<{ followUpDate: string | null; linkedAt: string | null }>> {
   try {
     const ctx = await getUserContext();
     await ownedTaskId(ctx.userId, z.uuid().parse(taskId));
@@ -199,30 +218,35 @@ export async function resolveWaiting(taskId: string, personId: string): Promise<
     const [removed] = await db
       .delete(taskPeople)
       .where(and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId), eq(taskPeople.role, "waiting_on")))
-      .returning({ followUpDate: taskPeople.followUpDate });
-    return done(removed?.followUpDate ?? null);
+      .returning({ followUpDate: taskPeople.followUpDate, createdAt: taskPeople.createdAt });
+    return done({ followUpDate: removed?.followUpDate ?? null, linkedAt: removed?.createdAt.toISOString() ?? null });
   } catch (e) {
     return fail(e);
   }
 }
 
-/** Undo `resolveWaiting`: link the person as "waiting on" again. */
+/** Undo `resolveWaiting`: link the person as "waiting on" again, waiting since `linkedAt` when given. */
 export async function restoreWaiting(
   taskId: string,
   personId: string,
   followUpDate: string | null,
+  linkedAt: string | null = null,
 ): Promise<PeopleActionResult<null>> {
   try {
     const ctx = await getUserContext();
     await ownedTaskId(ctx.userId, z.uuid().parse(taskId));
     await ownedPerson(ctx.userId, z.uuid().parse(personId));
     const date = isoDate.nullable().parse(followUpDate);
+    const restored = linkedAt ? new Date(z.iso.datetime().parse(linkedAt)) : null;
+    const where = and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId));
+    const [existing] = await db.select({ role: taskPeople.role, createdAt: taskPeople.createdAt }).from(taskPeople).where(where);
+    const createdAt = linkStartedAt(existing, "waiting_on", new Date(), restored);
     await db
       .insert(taskPeople)
-      .values({ taskId, personId, role: "waiting_on", followUpDate: date })
+      .values({ taskId, personId, role: "waiting_on", followUpDate: date, createdAt })
       .onConflictDoUpdate({
         target: [taskPeople.taskId, taskPeople.personId],
-        set: { role: "waiting_on", followUpDate: date },
+        set: { role: "waiting_on", followUpDate: date, createdAt },
       });
     return done(null);
   } catch (e) {
