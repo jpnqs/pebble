@@ -463,6 +463,10 @@ function Picker({
   focusedToday: number;
   onStart: () => void;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
   if (candidates === null) return <div className="mx-auto h-40 w-full animate-pulse rounded-2xl bg-muted/50" />;
   if (candidates.length === 0) {
     return (
@@ -481,8 +485,9 @@ function Picker({
         <h2 className="text-lg font-semibold">{t("pick.title")}</h2>
         {focusedToday > 0 && <p className="text-xs text-muted-foreground">{t("pick.focusedToday", { count: focusedToday })}</p>}
       </div>
-      <ul role="radiogroup" aria-label={t("pick.title")} className="max-h-48 space-y-0.5 overflow-y-auto rounded-2xl border bg-card/80 p-1.5 backdrop-blur">
-        {candidates.slice(0, 12).map((c) => (
+      {/* Every candidate is listed (J/K reaches them all); the list scrolls to the picked one. */}
+      <ul ref={list} role="radiogroup" aria-label={t("pick.title")} className="max-h-48 space-y-0.5 overflow-y-auto rounded-2xl border bg-card/80 p-1.5 backdrop-blur">
+        {candidates.map((c) => (
           <li key={c.id}>
             <button
               type="button"
@@ -491,7 +496,7 @@ function Picker({
               onClick={() => onPick(c.id)}
               onDoubleClick={onStart}
               className={cn(
-                "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60",
+                "flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/40",
                 picked === c.id && "bg-accent text-accent-foreground hover:bg-accent",
               )}
             >
@@ -513,7 +518,7 @@ function Picker({
             onClick={() => onLength(l)}
             title={`${i + 1}`}
             className={cn(
-              "h-9 rounded-full px-4 text-sm transition-colors hover:bg-muted",
+              "h-10 rounded-full px-4 text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 md:h-9",
               length === l && "bg-primary text-primary-foreground hover:bg-primary",
             )}
           >
