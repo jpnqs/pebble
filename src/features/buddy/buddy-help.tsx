@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { useAiAvailable } from "@/components/ai/use-ai-available";
+import { runHref } from "@/features/routines/lib/href";
 import { toggleFocusMode } from "@/components/shell/focus-mode";
 import { useQuickAdd } from "@/components/shell/quick-add";
 import { useShell } from "@/components/shell/shell-context";
@@ -50,9 +51,9 @@ export function BuddyHelp({ open, onOpenChange, side }: { open: boolean; onOpenC
 
   const actions: Record<BuddyHelpItem, { icon: LucideIcon; shortcut?: string; run: () => void }> = {
     chat: { icon: MessageCircle, shortcut: SHORTCUTS.buddyChat, run: () => buddyChat.open() },
-    planDay: { icon: Sunrise, run: () => router.push("/routines/run/morning") },
-    wrapUp: { icon: Moon, run: () => router.push("/routines/run/evening") },
-    sortInbox: { icon: Inbox, run: () => router.push("/routines/run/inbox") },
+    planDay: { icon: Sunrise, run: () => router.push(runHref("morning", path)) },
+    wrapUp: { icon: Moon, run: () => router.push(runHref("evening", path)) },
+    sortInbox: { icon: Inbox, run: () => router.push(runHref("inbox", path)) },
     quickAdd: { icon: Plus, shortcut: SHORTCUTS.quickAdd, run: quickAdd },
     voiceAdd: { icon: Mic, shortcut: SHORTCUTS.voiceAdd, run: () => openQuickAdd("", undefined, { voice: true }) },
     search: { icon: CommandIcon, shortcut: SHORTCUTS.palette, run: () => setPaletteOpen(true) },

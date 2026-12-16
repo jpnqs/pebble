@@ -1,11 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import { buddyChat } from "@/features/buddy/chat/store";
 import { startFocus } from "@/features/focus/commands";
 import { checkInDialog } from "@/features/mood/store";
 import { pebbleMode } from "@/features/pebble/store";
+import { runHref } from "@/features/routines/lib/href";
 import { openQuickAdd } from "@/features/quick-add/use-quick-add";
 import { setFocusMode, toggleFocusMode, useFocusMode } from "./focus-mode";
 import { useQuickAdd } from "./quick-add";
@@ -14,6 +15,7 @@ import { NAV_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 
 export function GlobalHotkeys() {
   const router = useRouter();
+  const pathname = usePathname();
   const quickAdd = useQuickAdd();
   const { paletteOpen, setPaletteOpen, setHelpOpen } = useShell();
   const focusMode = useFocusMode();
@@ -34,7 +36,7 @@ export function GlobalHotkeys() {
     },
     { keys: SHORTCUTS.buddyChat, handler: buddyChat.toggle },
     { keys: SHORTCUTS.pebbleMode, handler: pebbleMode.open },
-    { keys: SHORTCUTS.breathe, handler: () => router.push("/routines/run/breathe") },
+    { keys: SHORTCUTS.breathe, handler: () => router.push(runHref("breathe", pathname)) },
     { keys: SHORTCUTS.focusSession, handler: startFocus },
     { keys: SHORTCUTS.moodCheckIn, handler: checkInDialog.open },
     // Only bound while focus mode is on, so Esc stays untouched everywhere else.
