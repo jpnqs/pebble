@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -77,9 +78,17 @@ export function PasswordForm() {
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />}
           {t("updatePassword")}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setOpen(false);
+            setError(null);
+          }}
+        >
           {t("cancel")}
         </Button>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -41,6 +42,7 @@ export function ForgotPasswordForm() {
           <Field id="email" type="email" label={t("email")} autoComplete="email" required autoFocus />
           <FormError message={error} />
           <Button type="submit" className="h-10 w-full" disabled={pending}>
+            {pending && <Loader2 className="animate-spin" />}
             {t("forgot.submit")}
           </Button>
         </form>

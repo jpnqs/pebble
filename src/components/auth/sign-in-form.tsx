@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -69,6 +70,7 @@ export function SignInForm() {
         <FormError message={error} />
         {notice && <FormNotice>{notice}</FormNotice>}
         <Button type="submit" className="h-10 w-full" disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />}
           {t("signIn.submit")}
         </Button>
       </form>

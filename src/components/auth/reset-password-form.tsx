@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -59,6 +60,7 @@ export function ResetPasswordForm() {
           />
           <FormError message={error} />
           <Button type="submit" className="h-10 w-full" disabled={pending}>
+            {pending && <Loader2 className="animate-spin" />}
             {t("reset.submit")}
           </Button>
         </form>

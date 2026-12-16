@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -106,6 +107,7 @@ export function DeleteAccount({ email }: { email: string }) {
               disabled={!confirmed || pending}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
+              {pending && <Loader2 className="animate-spin" />}
               {t("confirmButton")}
             </Button>
           </DialogFooter>
