@@ -145,6 +145,8 @@
     "leftovers": "Leftovers from earlier",
     "leftoversHint": "Still open from earlier days. Pick a new home for each.",
     "moveAllToday": "Move all to today",
+    "smaller": "Make it smaller?",
+    "firstStep": "Add a first step",
     "done": "Done today",
     "dayDoneTitle": "That's everything for today.",
     "dayDoneLine": "Well done. The rest of the day is yours."

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { formatDay } from "@/lib/dates";
+import { carryAfterMove, carryAfterStatus } from "@/lib/tasks/carry";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import {
   createTask,
@@ -110,14 +111,21 @@ export function useTaskActions(ctx: TaskListCtx) {
       scheduledWeek: task.scheduledWeek,
       scheduledTime: task.scheduledTime,
       focusDate: task.focusDate,
+      carryCount: task.carryCount,
     });
+
+    /** The optimistic patch for moving `task` (placement plus the carry-over count). */
+    const movePatch = (task: TaskView, placement: Placement) => {
+      const place = placementPatch(placement, placeCtx, task);
+      return { ...place, carryCount: carryAfterMove(task, place, today) };
+    };
 
     /** Put a task back exactly where it was (placement, start time, focus). */
     async function restorePlace(task: TaskView) {
       const settle = optimistic.patch(task.id, placeFields(task));
       const id = await optimistic.resolveId(task.id);
       if (!id) return settle();
-      const res = await moveTask(id, placementOf(task));
+      const res = await moveTask(id, placementOf(task), { carryCount: task.carryCount });
       if (res.ok && task.scheduledTime) await updateTask(id, { scheduledTime: task.scheduledTime });
       if (res.ok && task.focusDate === today) await setFocus(id, true);
       failed(res);
@@ -125,8 +133,12 @@ export function useTaskActions(ctx: TaskListCtx) {
     }
 
     async function setStatus(task: TaskView, status: "open" | "done", withUndo: boolean) {
-      const prev = { status: task.status, completedAt: task.completedAt };
-      const settle = optimistic.patch(task.id, { status, completedAt: status === "done" ? new Date() : null });
+      const prev = { status: task.status, completedAt: task.completedAt, carryCount: task.carryCount };
+      const settle = optimistic.patch(task.id, {
+        status,
+        completedAt: status === "done" ? new Date() : null,
+        carryCount: carryAfterStatus(task, status),
+      });
       if (status === "done" && withUndo) buddy.celebrate();
       const id = await optimistic.resolveId(task.id);
       const res = id ? await setTaskStatus(id, status) : MISSING;
@@ -160,7 +172,7 @@ export function useTaskActions(ctx: TaskListCtx) {
       const prev = placeFields(task);
       const settle = optimistic.patch(
         task.id,
-        on ? { ...placementPatch({ kind: "today" }, placeCtx, task), focusDate: today } : { focusDate: null },
+        on ? { ...movePatch(task, { kind: "today" }), focusDate: today } : { focusDate: null },
       );
       const id = await optimistic.resolveId(task.id);
       const res = id ? await setFocus(id, on) : MISSING;
@@ -181,7 +193,7 @@ export function useTaskActions(ctx: TaskListCtx) {
 
       /** Move to a planning place (with undo toast). */
       async move(task: TaskView, placement: Placement) {
-        const settle = optimistic.patch(task.id, placementPatch(placement, placeCtx, task));
+        const settle = optimistic.patch(task.id, movePatch(task, placement));
         const id = await optimistic.resolveId(task.id);
         const res = id ? await moveTask(id, placement) : MISSING;
         if (failed(res)) return settle(placeFields(task));
@@ -192,7 +204,7 @@ export function useTaskActions(ctx: TaskListCtx) {
       /** Move several tasks at once (one undo for all). */
       async moveMany(list: TaskView[], placement: Placement) {
         if (list.length === 0) return;
-        const settles = list.map((task) => optimistic.patch(task.id, placementPatch(placement, placeCtx, task)));
+        const settles = list.map((task) => optimistic.patch(task.id, movePatch(task, placement)));
         const ids = (await Promise.all(list.map((task) => optimistic.resolveId(task.id)))).filter(
           (x): x is string => Boolean(x),
         );

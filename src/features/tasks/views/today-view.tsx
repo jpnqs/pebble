@@ -1,19 +1,22 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { CalendarArrowRight, ChevronRight, Cloud, Hourglass, Star, Sun } from "lucide-react";
+import { CalendarArrowRight, ChevronRight, Cloud, Hourglass, ListPlus, Sparkles, Star, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
+import { useAiAvailable } from "@/components/ai/use-ai-available";
 import { useFocusMode } from "@/components/shell/focus-mode";
 import { Button } from "@/components/ui/button";
 import { TodayTimeline } from "@/features/week/today-timeline";
+import { offersSmaller } from "@/lib/tasks/carry";
 import { cn } from "@/lib/utils";
 import { ListSection } from "../components/list-section";
 import { useDuration } from "../components/task-meta";
 import { TaskList, useResolvedTasks } from "../components/task-list";
 import { sumEstimates, type TaskListCtx, type TaskView } from "../lib/model";
 import { useTaskActions } from "../use-task-actions";
+import { taskDetail } from "../use-task-detail";
 import { WelcomeCard } from "./welcome-card";
 
 export type TodayViewProps = {
@@ -173,6 +176,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
             focusToggle={false}
             aria-label={t("leftovers")}
             renderActions={(task) => <LeftoverActions task={task} ctx={ctx} />}
+            renderDetail={(task) => (offersSmaller(task, day) ? <MakeItSmaller task={task} ctx={ctx} /> : null)}
           />
         </ListSection>
       )}
@@ -235,5 +239,38 @@ function LeftoverActions({ task, ctx }: { task: TaskView; ctx: TaskListCtx }) {
         </Button>
       ))}
     </>
+  );
+}
+
+/**
+ * A leftover that is back for the third time quietly offers to shrink it: steps (Pebble suggests
+ * them when a key is saved, else you add the first one) or a rest in Someday. Never a warning.
+ */
+function MakeItSmaller({ task, ctx }: { task: TaskView; ctx: TaskListCtx }) {
+  const t = useTranslations("tasks");
+  const actions = useTaskActions(ctx);
+  const ai = useAiAvailable();
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+      <span className="mr-0.5">{t("today.smaller")}</span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-xs font-normal max-md:h-9"
+        onClick={() => taskDetail.open(task.id, ai ? "suggestSteps" : "steps")}
+      >
+        {ai ? <Sparkles className="text-primary" /> : <ListPlus />}
+        {ai ? t("detail.suggestSteps") : t("today.firstStep")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-xs font-normal max-md:h-9"
+        onClick={() => void actions.move(task, { kind: "someday" })}
+      >
+        <Cloud />
+        {t("place.someday")}
+      </Button>
+    </div>
   );
 }

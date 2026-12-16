@@ -30,7 +30,18 @@ function counts(list: Subtask[]) {
 }
 
 /** Checklist of subtasks: Enter adds, checkbox toggles, × deletes (with undo). */
-export function Subtasks({ parentId, initial, ai = false }: { parentId: string; initial: Subtask[]; ai?: boolean }) {
+export function Subtasks({
+  parentId,
+  initial,
+  ai = false,
+  start = null,
+}: {
+  parentId: string;
+  initial: Subtask[];
+  ai?: boolean;
+  /** Opened to make the task smaller: "suggest" asks Pebble for steps (a click), "add" focuses the field. */
+  start?: "suggest" | "add" | null;
+}) {
   const t = useTranslations("tasks.detail");
   const errorMessage = useTaskErrorMessage();
   const [items, setItems] = useState<Subtask[]>(initial);
@@ -54,6 +65,22 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     setIdeas(res.data);
     setPicked(new Set(res.data.map((_, i) => i)));
   }
+
+  // Run the requested start once the checklist is on screen (a timer, so Strict Mode's second
+  // mount doesn't ask twice: the first one is cleared).
+  const startRef = useRef({ start, suggest });
+  useEffect(() => {
+    startRef.current = { start, suggest };
+  });
+  const addRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const { start, suggest } = startRef.current;
+      if (start === "suggest") void suggest();
+      else if (start === "add") addRef.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function addIdeas() {
     if (!ideas) return;
@@ -174,6 +201,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
           <Plus className="size-3.5" />
         </span>
         <input
+          ref={addRef}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {

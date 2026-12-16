@@ -33,9 +33,19 @@ import { Subtasks, type Subtask } from "./subtasks";
 const ESTIMATES = [15, 30, 45, 60, 90, 120] as const;
 const SAVE_DELAY_MS = 700;
 
-function Section({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+function Section({
+  label,
+  children,
+  className,
+  ref,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+  ref?: React.Ref<HTMLElement>;
+}) {
   return (
-    <section className={cn("space-y-1.5", className)}>
+    <section ref={ref} className={cn("space-y-1.5", className)}>
       <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</h3>
       {children}
     </section>
@@ -106,6 +116,7 @@ export function TaskDetailBody({
   const duration = useDuration();
   const projectRef = useRef<HTMLDivElement>(null);
   const peopleRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const [placeOpen, setPlaceOpen] = useState(focus === "date");
   const [dueOpen, setDueOpen] = useState(false);
@@ -122,6 +133,7 @@ export function TaskDetailBody({
   useEffect(() => {
     const target = focus === "project" ? projectRef.current : focus === "people" ? peopleRef.current : null;
     if (focus === "title") titleRef.current?.focus();
+    if (focus === "steps" || focus === "suggestSteps") stepsRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
     if (!target) return;
     target.scrollIntoView({ block: "center", behavior: "smooth" });
     const focusable = target.querySelector<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])");
@@ -415,9 +427,14 @@ export function TaskDetailBody({
       </Section>
 
       {/* Subtasks */}
-      <Section label={t("detail.subtasks")}>
+      <Section label={t("detail.subtasks")} ref={stepsRef}>
         {subtasks ? (
-          <Subtasks parentId={task.id} initial={subtasks} ai={ai} />
+          <Subtasks
+            parentId={task.id}
+            initial={subtasks}
+            ai={ai}
+            start={focus === "suggestSteps" && ai ? "suggest" : focus === "steps" || focus === "suggestSteps" ? "add" : null}
+          />
         ) : (
           <div className="h-9 animate-pulse rounded-lg bg-muted/60" />
         )}

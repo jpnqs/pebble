@@ -17,6 +17,7 @@ import {
   occurrenceCopy,
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
+import { carryAfterMove, carryAfterStatus, CARRY_MAX } from "@/lib/tasks/carry";
 import { TaskActionError, taskErrorCode, type TaskErrorCode } from "@/lib/tasks/errors";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import { syncLinkedPeople, type LinkSync } from "@/server/connections/send";
@@ -189,13 +190,24 @@ export async function updateTask(id: string, patch: UpdateTaskInput): Promise<Ac
   }
 }
 
-/** Move a task to a planning place (Today, a date, a week, Someday, …). */
-export async function moveTask(id: string, placement: Placement): Promise<ActionResult<Task>> {
+const moveOptions = z.object({ carryCount: z.number().int().min(0).max(CARRY_MAX).optional() }).optional();
+
+/**
+ * Move a task to a planning place (Today, a date, a week, Someday, …). Moving a leftover on counts
+ * a carry-over (`lib/tasks/carry.ts`); undo passes the previous `carryCount` back.
+ */
+export async function moveTask(
+  id: string,
+  placement: Placement,
+  options?: { carryCount?: number },
+): Promise<ActionResult<Task>> {
   try {
     const ctx = await getUserContext();
     const current = await ownedTask(ctx.userId, id);
-    const patch = placementPatch(placementSchema.parse(placement), ctx, current);
-    const [task] = await db.update(tasks).set(patch).where(eq(tasks.id, id)).returning();
+    const opts = moveOptions.parse(options);
+    const place = placementPatch(placementSchema.parse(placement), ctx, current);
+    const carryCount = opts?.carryCount ?? carryAfterMove(current, place, ctx.today);
+    const [task] = await db.update(tasks).set({ ...place, carryCount }).where(eq(tasks.id, id)).returning();
     return done(task!);
   } catch (e) {
     return fail(e);
@@ -209,7 +221,9 @@ export async function moveTasks(ids: string[], placement: Placement): Promise<Ac
     const parsed = placementSchema.parse(placement);
     const owned = await db.query.tasks.findMany({ where: and(eq(tasks.userId, ctx.userId), inArray(tasks.id, ids)) });
     for (const current of owned) {
-      await db.update(tasks).set(placementPatch(parsed, ctx, current)).where(eq(tasks.id, current.id));
+      const place = placementPatch(parsed, ctx, current);
+      const carryCount = carryAfterMove(current, place, ctx.today);
+      await db.update(tasks).set({ ...place, carryCount }).where(eq(tasks.id, current.id));
     }
     return done(owned.length);
   } catch (e) {
@@ -309,7 +323,11 @@ export async function setTaskStatus(
     const result = await db.transaction(async (tx): Promise<TaskStatusResult> => {
       const [task] = await tx
         .update(tasks)
-        .set({ status, completedAt: status === "done" ? (current.completedAt ?? new Date()) : null })
+        .set({
+          status,
+          completedAt: status === "done" ? (current.completedAt ?? new Date()) : null,
+          carryCount: carryAfterStatus(current, status),
+        })
         .where(eq(tasks.id, id))
         .returning();
       let occurrence: OccurrenceChange | undefined;
@@ -342,8 +360,9 @@ export async function setFocus(id: string, focused: boolean): Promise<ActionResu
       ];
       if (count >= MAX_FOCUS && current.focusDate !== ctx.today) return failWith("focus_limit");
     }
+    const today = placementPatch({ kind: "today" }, ctx, current);
     const patch = focused
-      ? { ...placementPatch({ kind: "today" }, ctx, current), focusDate: ctx.today }
+      ? { ...today, focusDate: ctx.today, carryCount: carryAfterMove(current, today, ctx.today) }
       : { focusDate: null };
     const [task] = await db.update(tasks).set(patch).where(eq(tasks.id, id)).returning();
     return done(task!);
