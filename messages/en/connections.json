@@ -30,6 +30,8 @@
     "created": "Send it to the person you want to connect with, by chat or email.",
     "copy": "Copy link",
     "copied": "Invite link copied",
+    "copyFailed": "Couldn't copy. Select the link and copy it yourself.",
+    "ready": "Your invite link is ready",
     "expires": "Works once, until {date}",
     "fromPerson": "Connect on Pebble",
     "fromPersonHint": "Send {name} an invite link to hand tasks to each other.",

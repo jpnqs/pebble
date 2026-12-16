@@ -136,18 +136,26 @@ export function ActivityLog({ events, name, limit = 5 }: { events: EventView[]; 
   );
 }
 
-/** Copies an invite link (or shares it on phones that can). */
-export async function shareInvite(url: string, messages: { copied: string; title: string }) {
+/**
+ * Copies an invite link (or shares it on phones that can). False when the browser refused, e.g.
+ * because the click that asked for it was too long ago (Safari, after a server round trip).
+ */
+export async function shareInvite(url: string, messages: { copied: string; title: string }): Promise<boolean> {
   if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
     try {
       await navigator.share({ title: messages.title, url });
-      return;
+      return true;
     } catch {
       // Cancelled: fall back to copying.
     }
   }
-  await navigator.clipboard.writeText(url);
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    return false;
+  }
   toast.success(messages.copied);
+  return true;
 }
 
 export const inviteUrl = (token: string) => `${window.location.origin}/connect/${token}`;

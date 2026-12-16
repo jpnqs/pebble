@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { Copy, Link2, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,11 @@ export function InviteButton({
     onCreated?.();
   }
 
-  const share = () => link && void shareInvite(link.url, { copied: t("copied"), title: t("share") });
+  const share = async () => {
+    if (!link) return;
+    // The link stays selectable in the field, so it can still be copied by hand.
+    if (!(await shareInvite(link.url, { copied: t("copied"), title: t("share") }))) toast.error(t("copyFailed"));
+  };
 
   return (
     <>
@@ -58,7 +63,7 @@ export function InviteButton({
             <div className="space-y-2">
               <div className="flex gap-2">
                 <Input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} aria-label={t("title")} className="font-mono text-xs" />
-                <Button onClick={share} autoFocus>
+                <Button onClick={() => void share()} autoFocus>
                   <Copy /> {t("copy")}
                 </Button>
               </div>

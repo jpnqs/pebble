@@ -4,6 +4,7 @@ import { Link2, Send, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { optimistic } from "@/features/tasks/lib/optimistic-store";
 import { taskDetail, useTaskDetail } from "@/features/tasks/use-task-detail";
@@ -64,7 +65,17 @@ export function useConnectionsCommands(): PaletteCommand[] {
       run: async () => {
         const res = await createInvite().catch(() => ({ ok: false as const, error: "failed" }));
         if (!res.ok) return showError(res.error);
-        await shareInvite(inviteUrl(res.data.token), { copied: t("invite.copied"), title: t("invite.share") });
+        const url = inviteUrl(res.data.token);
+        const messages = { copied: t("invite.copied"), title: t("invite.share") };
+        // Only the hash is kept, so the link must not get lost if the browser refuses to copy
+        // after the round trip: a tap on the toast is a fresh gesture that may.
+        if (!(await shareInvite(url, messages))) {
+          toast(t("invite.ready"), {
+            duration: Infinity,
+            closeButton: true,
+            action: { label: t("invite.copy"), onClick: () => void shareInvite(url, messages) },
+          });
+        }
       },
     },
   ];
