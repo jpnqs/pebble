@@ -6,9 +6,9 @@ import "server-only";
  * `pebble_rewards`), then the change itself, then achievements are settled. Server-only: these take
  * a user context and are called from `features/pebble/actions.ts`.
  */
-import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { pebbleProgress, pebbleRewards, projects, tasks, type PebbleProgressRow } from "@/db/schema";
+import { dailyLogs, pebbleProgress, pebbleRewards, projects, tasks, type PebbleProgressRow } from "@/db/schema";
 import {
   EMPTY_STATS,
   NEW_PEBBLE,
@@ -31,7 +31,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Most finished tasks rewarded per visit (the rest follow next time). */
 const SYNC_LIMIT = 300;
 
-const toState = (row: PebbleProgressRow): PebbleState => ({
+const toState = (row: PebbleProgressRow, restDays: string[] = []): PebbleState => ({
   xp: row.xp,
   treats: row.treats,
   bestCatch: row.bestCatch,
@@ -41,6 +41,7 @@ const toState = (row: PebbleProgressRow): PebbleState => ({
   tricks: row.tricks ?? {},
   achievements: row.achievements ?? {},
   stats: { ...EMPTY_STATS, ...row.stats },
+  restDays,
 });
 
 const toRow = (s: PebbleState) => ({
@@ -63,6 +64,20 @@ async function lockRow(tx: Tx, userId: string): Promise<PebbleProgressRow> {
     .onConflictDoNothing();
   const [row] = await tx.select().from(pebbleProgress).where(eq(pebbleProgress.userId, userId)).for("update");
   return row!;
+}
+
+/**
+ * Days checked in as rough or low (mood 1–2) since the streak's last active day: they pause the
+ * streak. Only the dates are read; the mood itself never leaves this query.
+ */
+async function restDaysSince(tx: Tx, ctx: UserContext, last: string | null): Promise<string[]> {
+  if (!last) return [];
+  const rows = await tx
+    .select({ date: dailyLogs.date })
+    .from(dailyLogs)
+    .where(and(eq(dailyLogs.userId, ctx.userId), gt(dailyLogs.date, last), lte(dailyLogs.date, ctx.today), lte(dailyLogs.mood, 2)))
+    .limit(400);
+  return rows.map((r) => r.date);
 }
 
 /** Rewards tasks and projects finished since the last visit. */
@@ -124,7 +139,7 @@ export async function changePebble(
 ): Promise<PebbleResult | null> {
   return db.transaction(async (tx) => {
     const row = await lockRow(tx, ctx.userId);
-    const before = toState(row);
+    const before = toState(row, await restDaysSince(tx, ctx, row.streak?.last ?? null));
     const synced = await syncRewards(tx, ctx, row, before);
     const changed = change(synced);
     if (!changed) {

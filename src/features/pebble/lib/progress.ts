@@ -33,6 +33,11 @@ export type PebbleState = {
   /** Achievement id → the day it was earned. */
   achievements: Record<string, string>;
   stats: PebbleStats;
+  /**
+   * Days checked in as rough or low since the streak's last active day: they pause the streak.
+   * Loaded with the row, never saved and never part of the view (mood stays out of Pebble Mode).
+   */
+  restDays?: readonly string[];
 };
 
 export const NEW_PEBBLE: PebbleState = {
@@ -55,7 +60,7 @@ export function rewardTask(s: PebbleState, task: { focusDate: string | null; don
     ...s,
     xp: s.xp + taskXp(task.focusDate, task.doneDay),
     treats: s.treats + REWARD.treatsPerTask,
-    streak: advanceStreak(s.streak, task.doneDay),
+    streak: advanceStreak(s.streak, task.doneDay, s.restDays),
     stats: {
       ...s.stats,
       tasks: s.stats.tasks + 1,
@@ -67,12 +72,12 @@ export function rewardTask(s: PebbleState, task: { focusDate: string | null; don
 }
 
 export function rewardProject(s: PebbleState, doneDay: string): PebbleState {
-  return { ...s, xp: s.xp + REWARD.project, streak: advanceStreak(s.streak, doneDay), stats: { ...s.stats, projects: s.stats.projects + 1 } };
+  return { ...s, xp: s.xp + REWARD.project, streak: advanceStreak(s.streak, doneDay, s.restDays), stats: { ...s.stats, projects: s.stats.projects + 1 } };
 }
 
 function play(s: PebbleState, today: string, xp: number): PebbleState {
   const { granted, next } = grantPlayXp(s.playXp, today, xp);
-  return { ...s, xp: s.xp + granted, playXp: next, streak: advanceStreak(s.streak, today) };
+  return { ...s, xp: s.xp + granted, playXp: next, streak: advanceStreak(s.streak, today, s.restDays) };
 }
 
 /** A rally of `catches` catches in a row ended. */
@@ -90,7 +95,7 @@ export function feed(s: PebbleState, today: string): PebbleState | null {
     ...s,
     treats: s.treats - 1,
     xp: s.xp + REWARD.treat,
-    streak: advanceStreak(s.streak, today),
+    streak: advanceStreak(s.streak, today, s.restDays),
     stats: { ...s.stats, treatsFed: s.stats.treatsFed + 1 },
   };
 }
@@ -184,7 +189,7 @@ export function toView(s: PebbleState, today: string): PebbleView {
     xp: s.xp,
     treats: s.treats,
     bestCatch: s.bestCatch,
-    streak: currentStreak(s.streak, today),
+    streak: currentStreak(s.streak, today, s.restDays),
     bestStreak: s.streak.best,
     playXpLeft: playXpLeft(s.playXp, today),
     outfit: { ...DEFAULT_OUTFIT, ...cleanOutfit(s.outfit, info.level, s.achievements) },

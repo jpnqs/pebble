@@ -56,6 +56,31 @@ describe("streak", () => {
     expect(currentStreak(s, "2026-12-04")).toBe(2);
     expect(currentStreak(s, "2026-12-05")).toBe(0);
   });
+  it("pauses on rough days instead of breaking", () => {
+    const rest = new Set(["2026-12-03", "2026-12-04"]);
+    let s = advanceStreak(advanceStreak(NO_STREAK, "2026-12-01"), "2026-12-02");
+    // Two rough days in a row: still alive, and they don't count either.
+    expect(currentStreak(s, "2026-12-05", rest)).toBe(2);
+    s = advanceStreak(s, "2026-12-05", rest);
+    expect(s).toMatchObject({ count: 3, forgiven: null });
+    // A plain missed day after a pause is still forgiven once a week.
+    s = advanceStreak(s, "2026-12-07", rest);
+    expect(s).toMatchObject({ count: 4, forgiven: "2026-12-06" });
+    // Without the rough days, the same week would have started over.
+    const plain = advanceStreak(advanceStreak(advanceStreak(NO_STREAK, "2026-12-01"), "2026-12-02"), "2026-12-05");
+    expect(plain.count).toBe(1);
+  });
+  it("still ends after a rough day plus two missed ones", () => {
+    const s = advanceStreak(NO_STREAK, "2026-12-01");
+    expect(currentStreak(s, "2026-12-04", ["2026-12-02"])).toBe(1);
+    expect(currentStreak(s, "2026-12-05", ["2026-12-02"])).toBe(0);
+    expect(advanceStreak(s, "2026-12-05", ["2026-12-02"]).count).toBe(1);
+  });
+  it("keeps rough days out of the saved progress and the view", () => {
+    const s = { ...NEW_PEBBLE, restDays: ["2026-12-03"] };
+    const next = rewardTask(s, { focusDate: null, doneDay: "2026-12-04", hour: 10 });
+    expect(Object.keys(toView(next, "2026-12-04"))).not.toContain("restDays");
+  });
 });
 
 describe("play", () => {
