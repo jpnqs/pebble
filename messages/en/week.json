@@ -54,7 +54,8 @@
   "commands": {
     "next": "Next week",
     "previous": "Previous week",
-    "plan": "Plan this week"
+    "plan": "Plan this week",
+    "carry": "{count, plural, one {Bring last week's open task into this week} other {Bring last week's # open tasks into this week}}"
   },
   "shortcuts": {
     "previous": "Previous week",

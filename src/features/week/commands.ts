@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, History } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { addDaysISO } from "@/lib/dates";
+import { useCarryOffer } from "./components/last-week-card";
 import { useViewedWeek } from "./lib/viewed-week";
 import { weekHref } from "./lib/week";
 import { WEEK_KEYS } from "./shortcuts";
@@ -14,6 +15,7 @@ export function useWeekCommands(): PaletteCommand[] {
   const t = useTranslations("week.commands");
   const router = useRouter();
   const viewed = useViewedWeek();
+  const carry = useCarryOffer();
 
   // On the Week view, step from the week on screen; elsewhere, relative to this week.
   const step = (days: 7 | -7) => {
@@ -22,6 +24,18 @@ export function useWeekCommands(): PaletteCommand[] {
   };
 
   return [
+    ...(carry
+      ? [
+          {
+            id: "week-carry-last-week",
+            group: "actions",
+            label: t("carry", { count: carry.count }),
+            icon: History,
+            keywords: ["last week", "leftovers", "carry", "move"],
+            run: carry.run,
+          } satisfies PaletteCommand,
+        ]
+      : []),
     {
       id: "week-plan",
       group: "actions",

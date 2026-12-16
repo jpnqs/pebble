@@ -2,7 +2,7 @@
 
 import { History, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { TaskView } from "@/features/tasks";
@@ -42,6 +42,27 @@ function useDismissedWeek() {
 
 const MAX_TITLES = 3;
 
+// "Bring last week's leftovers into this week" while the card offers it (palette).
+type CarryOffer = { count: number; run: () => void };
+let carryOffer: CarryOffer | null = null;
+const offerListeners = new Set<() => void>();
+
+function setCarryOffer(next: CarryOffer | null) {
+  carryOffer = next;
+  offerListeners.forEach((l) => l());
+}
+
+export function useCarryOffer() {
+  return useSyncExternalStore(
+    (l) => {
+      offerListeners.add(l);
+      return () => offerListeners.delete(l);
+    },
+    () => carryOffer,
+    () => null,
+  );
+}
+
 /**
  * Top of This Week: how last week went (finished, which projects moved) and an offer to bring its
  * still-open tasks into this week's any-day tray in one step, with one undo for all of them.
@@ -52,6 +73,20 @@ export function LastWeekCard({ lastWeek, thisWeekStart }: { lastWeek: LastWeek; 
   // Hidden right away after carrying; the server's next render brings the tasks into the tray.
   const [carried, setCarried] = useState<string[]>([]);
   const leftovers = lastWeek.leftovers.filter((x) => !carried.includes(x.id));
+  const offering = dismissed !== undefined && dismissed !== thisWeekStart ? leftovers.length : 0;
+
+  const carryRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    carryRef.current = () => void carry(leftovers);
+  });
+  useEffect(() => {
+    if (offering === 0) return;
+    const offer = { count: offering, run: () => carryRef.current() };
+    setCarryOffer(offer);
+    return () => {
+      if (carryOffer === offer) setCarryOffer(null);
+    };
+  }, [offering]);
 
   // `undefined` while hydrating: render nothing rather than flash a dismissed card.
   if (dismissed === undefined || dismissed === thisWeekStart) return null;
