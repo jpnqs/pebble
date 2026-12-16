@@ -17,18 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Row, Section } from "@/features/settings/section";
-import { deleteAllMoods, exportMoods, setCheckInEnabled, type MoodExportRow } from "./actions";
-import { MOOD_KEYS } from "./lib/mood";
-
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
-/** date,mood,level,tags,note: one row per check-in. */
-function toCsv(rows: MoodExportRow[]) {
-  const lines = rows.map((r) =>
-    [r.date, String(r.mood), MOOD_KEYS[r.mood], r.tags.join(" "), r.note ?? ""].map(csvCell).join(","),
-  );
-  return ["date,mood,level,tags,note", ...lines].join("\n");
-}
+import { deleteAllMoods, exportMoods, setCheckInEnabled } from "./actions";
+import { moodsToCsv } from "./lib/csv";
 
 /** Settings → Well-being: the daily check-in, and the user's own mood data (download, delete). */
 export function MoodSettingsCard({ checkIn: initial }: { checkIn: boolean }) {
@@ -51,7 +41,7 @@ export function MoodSettingsCard({ checkIn: initial }: { checkIn: boolean }) {
     const rows = await exportMoods().catch(() => null);
     if (!rows) return void toast.error(ts("saveError"));
     if (rows.length === 0) return void toast(t("exportEmpty"));
-    const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([moodsToCsv(rows)], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: "pebble-check-ins.csv" });
     a.click();
     // Some browsers start the download after this tick: revoking right away can cancel it.
