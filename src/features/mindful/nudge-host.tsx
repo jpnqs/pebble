@@ -124,6 +124,23 @@ export function MindfulHost() {
     setDue(null);
   }
 
+  // Esc lets it go like Skip (the gentlest choice: counting starts over, nothing comes back in 10 min),
+  // unless Esc belongs to a field, a dialog or something that already handled it.
+  const closeLatest = useRef(close);
+  useEffect(() => {
+    closeLatest.current = close;
+  });
+  useEffect(() => {
+    if (!due) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || dialogOpen()) return;
+      if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]")) return;
+      closeLatest.current(due);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [due]);
+
   function start() {
     close("breathe");
     router.push(runHref("breathe", pathname));
@@ -162,18 +179,18 @@ export function MindfulHost() {
               <p className="text-sm font-medium">{t(`${due}.title`)}</p>
               <p className="text-sm text-muted-foreground">{t(`${due}.body`)}</p>
             </div>
-            <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-8 text-muted-foreground" onClick={() => close(due)} aria-label={t("close")}>
+            <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-8 text-muted-foreground pointer-coarse:-mt-2 pointer-coarse:-mr-2 pointer-coarse:size-10" onClick={() => close(due)} aria-label={t("close")} title={t("closeHint")}>
               <X className="size-4" />
             </Button>
           </div>
           <div className="mt-3 flex items-center justify-end gap-1">
-            <Button variant="ghost" size="sm" className="h-9 text-muted-foreground" onClick={() => close(due)}>
+            <Button variant="ghost" size="sm" className="h-9 text-muted-foreground pointer-coarse:h-10" onClick={() => close(due)}>
               {t("skip")}
             </Button>
-            <Button variant="ghost" size="sm" className="h-9 text-muted-foreground" onClick={later}>
+            <Button variant="ghost" size="sm" className="h-9 text-muted-foreground pointer-coarse:h-10" onClick={later}>
               {t("snooze")}
             </Button>
-            <Button size="sm" className="h-9 rounded-xl px-4" onClick={() => (due === "breathe" ? start() : done(due))}>
+            <Button size="sm" className="h-9 rounded-xl px-4 pointer-coarse:h-10" onClick={() => (due === "breathe" ? start() : done(due))}>
               {due === "breathe" ? t("start") : t("done")}
             </Button>
           </div>

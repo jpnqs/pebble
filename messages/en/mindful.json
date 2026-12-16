@@ -44,6 +44,7 @@
     "snooze": "In 10 min",
     "skip": "Skip",
     "close": "Close",
+    "closeHint": "Skip this one (Esc)",
     "nice": "Nice. Welcome back.",
     "error": "That didn't save, but the break still counts."
   },
