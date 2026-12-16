@@ -219,13 +219,13 @@ const sendInput = z.object({
 });
 
 /** Sends one of my open tasks. It waits in their Inbox as a request until they accept or decline it. */
-export async function sendTask(input: z.input<typeof sendInput>): Promise<ConnectionResult<{ name: string }>> {
+export async function sendTask(input: z.input<typeof sendInput>): Promise<ConnectionResult<{ name: string; handoffId: string }>> {
   try {
     const ctx = await getUserContext();
     const data = sendInput.parse(input);
-    await sendTaskAs(ctx.userId, ctx.today, data);
+    const handoffId = await sendTaskAs(ctx.userId, ctx.today, data);
     const people = await connectedPeople(ctx.userId);
-    return done({ name: people.find((p) => p.connectionId === data.connectionId)?.name ?? "" });
+    return done({ name: people.find((p) => p.connectionId === data.connectionId)?.name ?? "", handoffId });
   } catch (e) {
     return failed(e);
   }

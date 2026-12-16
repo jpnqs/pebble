@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { getTaskHandoff, sendTask, withdrawHandoff } from "./actions";
+import { sendTask, withdrawHandoff } from "./actions";
 
 type Messages = {
   sentRequest: string;
@@ -28,11 +28,9 @@ export async function sendTaskWithToast(
   toast.success(messages.sentRequest, {
     action: {
       label: messages.withdraw,
+      // Already answered (or gone): the server says "not_allowed" and nothing changes.
       onClick: async () => {
-        const h = await getTaskHandoff(input.taskId).catch(() => null);
-        // Already answered (or gone): nothing to take back any more.
-        if (!h || h.role !== "sender" || h.status !== "pending") return messages.error("not_allowed");
-        if (await withdrawWithToast(h.id, messages)) messages.onWithdrawn?.();
+        if (await withdrawWithToast(res.data.handoffId, messages)) messages.onWithdrawn?.();
       },
     },
   });

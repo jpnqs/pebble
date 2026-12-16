@@ -5,39 +5,55 @@ import "server-only";
  */
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { handoffs, tasks } from "@/db/schema";
+import { handoffs, tasks, type Connection } from "@/db/schema";
 import { checkSend, firstConnected } from "@/features/connections/lib/rules";
-import { ConnectionError, applyHandoff, createHandoff, memberConnection } from "./core";
+import { ConnectionError, applyHandoff, createHandoff, memberConnection, type Tx } from "./core";
 import { connectedPeople, sentLastDay } from "./queries";
 
 export type SendOptions = { taskId: string; connectionId: string; source: "manual" | "ai"; includeNotes: boolean };
 
-/** Sends one of `userId`'s open tasks as a request; throws a `ConnectionError` code when it can't. */
-export async function sendTaskAs(userId: string, today: string, opts: SendOptions) {
+/**
+ * Sends one of `userId`'s open tasks as a request; throws a `ConnectionError` code when it can't.
+ * Returns the new handoff's id (for the "Withdraw" on the sent toast).
+ */
+export async function sendTaskAs(userId: string, today: string, opts: SendOptions): Promise<string> {
   const sent = await sentLastDay(opts.connectionId, userId);
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const c = await memberConnection(tx, userId, opts.connectionId, { lock: true });
-    const check = checkSend(c, userId, sent);
-    if (!check.ok) throw new ConnectionError(check.error);
-    const [task] = await tx
-      .select()
-      .from(tasks)
-      .where(and(eq(tasks.id, opts.taskId), eq(tasks.userId, userId)));
-    if (!task || task.status !== "open") throw new ConnectionError("not_found");
-    const [open] = await tx
-      .select({ id: handoffs.id })
-      .from(handoffs)
-      .where(and(eq(handoffs.senderTaskId, task.id), inArray(handoffs.status, ["pending", "accepted"])))
-      .limit(1);
-    if (open) throw new ConnectionError("already_sent");
-    await createHandoff(
-      tx,
-      c,
-      userId,
-      { id: task.id, title: task.title, notes: opts.includeNotes ? task.notes : "", dueDate: task.dueDate },
-      { source: opts.source, today },
-    );
+    return sendInTx(tx, c, userId, today, opts, sent);
   });
+}
+
+/** The send itself, inside a transaction that holds the connection (also used by accepting an invite). */
+export async function sendInTx(
+  tx: Tx,
+  c: Connection,
+  userId: string,
+  today: string,
+  opts: Omit<SendOptions, "connectionId">,
+  sentLastDayCount: number,
+): Promise<string> {
+  const check = checkSend(c, userId, sentLastDayCount);
+  if (!check.ok) throw new ConnectionError(check.error);
+  const [task] = await tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, opts.taskId), eq(tasks.userId, userId)));
+  if (!task || task.status !== "open") throw new ConnectionError("not_found");
+  const [open] = await tx
+    .select({ id: handoffs.id })
+    .from(handoffs)
+    .where(and(eq(handoffs.senderTaskId, task.id), inArray(handoffs.status, ["pending", "accepted"])))
+    .limit(1);
+  if (open) throw new ConnectionError("already_sent");
+  const h = await createHandoff(
+    tx,
+    c,
+    userId,
+    { id: task.id, title: task.title, notes: opts.includeNotes ? task.notes : "", dueDate: task.dueDate },
+    { source: opts.source, today },
+  );
+  return h.id;
 }
 
 /** What linking people did on the other side, for a toast. */
