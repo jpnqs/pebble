@@ -121,7 +121,8 @@
     "finished": {
       "title": "{count, plural, =0 {A quiet day} one {You finished one thing} other {You finished # things}}",
       "body": "Take a moment to notice it.",
-      "bodyQuiet": "Quiet days count too. Rest is part of the work."
+      "bodyQuiet": "Quiet days count too. Rest is part of the work.",
+      "focused": "{count, plural, one {Focused once} other {Focused #×}} · {minutes} min"
     },
     "stillOpen": {
       "title": "Still open today",

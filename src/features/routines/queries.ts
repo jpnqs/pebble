@@ -3,11 +3,11 @@ import "server-only";
  * Read side of routines: what the runner, the Routines page and the Today card need.
  * Every query is scoped to `ctx.userId`.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { normalizeWellbeing } from "@/features/mood/lib/mood";
 import { feltDays, type FeltDay } from "@/features/review/lib/felt";
-import { dailyLogs, projects, routineRuns, routines, taskPeople, tasks, weekLogs, type Routine } from "@/db/schema";
+import { dailyLogs, focusSessions, projects, routineRuns, routines, taskPeople, tasks, weekLogs, type Routine } from "@/db/schema";
 import { addDaysISO, dayBoundsIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { getCompletedOn, getInboxTasks, getSomedayTasks, getTodayTasks, listTasks, type TaskView } from "@/server/tasks/queries";
@@ -39,6 +39,8 @@ export type RunnerData = {
   /** Mood check-in is on (Settings → Well-being): the evening reflection asks "How are you today?". */
   moodCheckIn: boolean;
   week: { wins: string | null; nextIntention: string | null };
+  /** Evening wrap-up: today's focus sessions ("Focused 2× · 75 min"); zero sessions hides the line. */
+  focusToday: { sessions: number; minutes: number };
   /** Weekly review: how each of the last 7 days felt (bands only, oldest first). */
   felt: FeltDay[];
   /** The task picked as "first thing tomorrow" during last night's wrap-up. */
@@ -169,6 +171,19 @@ async function loadPool(ctx: UserContext, key: BuiltinKey | "custom"): Promise<T
   }
 }
 
+/** How many focus sessions started today, and their minutes. */
+async function getFocusToday(ctx: UserContext) {
+  const [start, end] = dayBoundsIn(ctx.today, ctx.settings.timezone);
+  const [row] = await db
+    .select({
+      sessions: sql<number>`count(*)::int`,
+      minutes: sql<number>`coalesce(sum(${focusSessions.minutes}), 0)::int`,
+    })
+    .from(focusSessions)
+    .where(and(eq(focusSessions.userId, ctx.userId), gte(focusSessions.startedAt, start), lt(focusSessions.startedAt, end)));
+  return { sessions: row?.sessions ?? 0, minutes: row?.minutes ?? 0 };
+}
+
 /** Everything the runner needs for one routine, or null when the key doesn't exist for this user. */
 export async function getRunnerData(ctx: UserContext, key: string): Promise<RunnerData | null> {
   if (!isRoutineKey(key)) return null;
@@ -177,7 +192,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
 
   const nextWeek = addDaysISO(ctx.weekStart, 7);
   const reviewDays = Array.from({ length: 7 }, (_, i) => addDaysISO(ctx.today, i - 6));
-  const [pool, run, projectList, log, weekRows, lastNight, weekDayLogs] = await Promise.all([
+  const [pool, run, projectList, log, weekRows, lastNight, weekDayLogs, focusToday] = await Promise.all([
     loadPool(ctx, isBuiltinKey(key) ? key : "custom"),
     getOpenRun(ctx, key),
     key === "weekly" ? getProjectSummaries(ctx) : Promise.resolve([]),
@@ -207,6 +222,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
           .from(dailyLogs)
           .where(and(eq(dailyLogs.userId, ctx.userId), gte(dailyLogs.date, reviewDays[0]!), lte(dailyLogs.date, ctx.today)))
       : Promise.resolve([]),
+    key === "evening" ? getFocusToday(ctx) : Promise.resolve({ sessions: 0, minutes: 0 }),
   ]);
 
   const pick = lastNight[0]?.data.firstTaskId;
@@ -237,6 +253,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
       nextIntention: weekRows.find((w) => w.weekStart === nextWeek)?.intention ?? null,
     },
     lastNightPick: typeof pick === "string" ? pick : null,
+    focusToday,
     // With the check-in switched off, only the evening energy speaks for a day.
     felt:
       key === "weekly"

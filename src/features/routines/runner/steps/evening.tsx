@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Check, Cloud, Pin, Sunrise } from "lucide-react";
+import { CalendarRange, Check, Cloud, Pin, Sunrise, Timer } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -23,8 +23,9 @@ import { EveningRecap } from "./evening-recap";
 
 export function FinishedStep() {
   const t = useTranslations("routines.steps.finished");
-  const { tasks } = useRunner();
+  const { tasks, data } = useRunner();
   const done = tasks.filter((x) => x.status === "done");
+  const focus = data.focusToday;
   return (
     <div className="flex flex-col items-center gap-8 pt-2">
       <motion.div
@@ -44,6 +45,12 @@ export function FinishedStep() {
         <span className="text-3xl font-semibold tabular-nums">{done.length}</span>
       </motion.div>
       <StepHeading title={t("title", { count: done.length })} body={done.length ? t("body") : t("bodyQuiet")} />
+      {focus.sessions > 0 && (
+        <p className="-mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Timer className="size-3.5" />
+          {t("focused", { count: focus.sessions, minutes: focus.minutes })}
+        </p>
+      )}
       {done.length > 0 && <TaskLines tasks={done} max={8} className="w-full" />}
     </div>
   );
