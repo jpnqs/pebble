@@ -73,6 +73,12 @@
     "received": "Received",
     "fromAi": "from a meeting suggestion"
   },
+  "week": {
+    "title": "This week with {name}:",
+    "sent": "{count} sent",
+    "done": "{count} done",
+    "waiting": "{count} waiting"
+  },
   "status": {
     "pending": "Waiting for an answer",
     "accepted": "Accepted",

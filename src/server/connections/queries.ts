@@ -4,10 +4,10 @@ import "server-only";
  * user's labels, events say "you" or "them". NOT server actions (they take a userId).
  */
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import { connectionEvents, connectionInvites, connections, handoffs, users, type Connection } from "@/db/schema";
-import { STALE_REQUEST_DAYS, otherUser, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
+import { STALE_REQUEST_DAYS, otherUser, weekWith, type WeekWith, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
 import { namesFor } from "./core";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -79,18 +79,37 @@ export type HandoffView = {
   createdAt: string;
 };
 
-export type PersonConnection = ConnectionSummary & { events: EventView[]; handoffs: HandoffView[] };
+export type PersonConnection = ConnectionSummary & { events: EventView[]; handoffs: HandoffView[]; week: WeekWith };
 
-/** The active connection linked to one of `userId`'s people, with its history. */
-export async function personConnection(userId: string, personId: string): Promise<PersonConnection | null> {
+/** The active connection linked to one of `userId`'s people, with its history and this week's counts. */
+export async function personConnection(userId: string, personId: string, weekStart: Date): Promise<PersonConnection | null> {
   const list = await db
     .select()
     .from(connections)
     .where(and(mine(userId), eq(connections.status, "active"), or(eq(connections.personA, personId), eq(connections.personB, personId))));
   const c = list.find((x) => personOf(x, userId) === personId);
   if (!c) return null;
-  const [names, events, sent] = await Promise.all([namesFor(userId, [c]), activity(userId, c.id), handoffsOf(userId, c.id)]);
-  return { ...summarize(userId, c, names.get(c.id)!), events, handoffs: sent };
+  const [names, events, sent, week] = await Promise.all([
+    namesFor(userId, [c]),
+    activity(userId, c.id),
+    handoffsOf(userId, c.id),
+    weekOf(userId, c.id, weekStart),
+  ]);
+  return { ...summarize(userId, c, names.get(c.id)!), events, handoffs: sent, week };
+}
+
+/** Sent, done and waiting since `weekStart` (see `weekWith`). */
+async function weekOf(userId: string, connectionId: string, weekStart: Date): Promise<WeekWith> {
+  const rows = await db
+    .select({ fromUser: handoffs.fromUser, status: handoffs.status, createdAt: handoffs.createdAt, doneAt: handoffs.doneAt })
+    .from(handoffs)
+    .where(
+      and(
+        eq(handoffs.connectionId, connectionId),
+        or(gte(handoffs.createdAt, weekStart), gte(handoffs.doneAt, weekStart), inArray(handoffs.status, ["pending", "accepted"])),
+      ),
+    );
+  return weekWith(rows, userId, weekStart);
 }
 
 async function activity(userId: string, connectionId: string, limit = 50): Promise<EventView[]> {

@@ -142,6 +142,29 @@ export const isStaleRequest = (sentAt: Date, now: Date) => now.getTime() - sentA
 /** The sender may add one short note to a request that's still waiting; more would be nagging. */
 export const canAddNote = (h: { status: HandoffStatus }, notesSoFar: number) => h.status === "pending" && notesSoFar === 0;
 
+/** "This week with {name}" on the person page: what went back and forth since the week began. */
+export type WeekWith = { sent: number; done: number; waiting: number };
+
+/**
+ * From `userId`'s side: tasks I sent them this week, tasks finished this week (either way), and my
+ * requests still open with them now (waiting for an answer or accepted, not done yet).
+ */
+export function weekWith(
+  list: readonly { fromUser: string; status: HandoffStatus; createdAt: Date; doneAt: Date | null }[],
+  userId: string,
+  weekStart: Date,
+): WeekWith {
+  const since = weekStart.getTime();
+  const out: WeekWith = { sent: 0, done: 0, waiting: 0 };
+  for (const h of list) {
+    const mine = h.fromUser === userId;
+    if (mine && h.createdAt.getTime() >= since) out.sent++;
+    if (h.status === "done" && h.doneAt && h.doneAt.getTime() >= since) out.done++;
+    if (mine && (h.status === "pending" || h.status === "accepted")) out.waiting++;
+  }
+  return out;
+}
+
 export type InviteCheck = "ok" | "expired" | "used" | "own";
 
 export function checkInvite(invite: { userId: string; expiresAt: Date; usedAt: Date | null }, userId: string, now: Date): InviteCheck {

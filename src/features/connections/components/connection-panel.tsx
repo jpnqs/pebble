@@ -50,6 +50,8 @@ export function ConnectionPanel({ connection: c }: { connection: PersonConnectio
         </h2>
       </header>
 
+      <WeekLine week={c.week} name={c.name} />
+
       <div className="space-y-1.5">
         <label htmlFor="connection-rule" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {t("ruleLabel", { name: c.name })}
@@ -78,6 +80,18 @@ export function ConnectionPanel({ connection: c }: { connection: PersonConnectio
         <DisconnectButton connectionId={c.id} name={c.name} onDone={() => router.refresh()} />
       </div>
     </section>
+  );
+}
+
+/** "This week with Ann: 2 sent · 1 done · 1 waiting", only the parts that aren't zero. */
+function WeekLine({ week, name }: { week: PersonConnection["week"]; name: string }) {
+  const t = useTranslations("connections.week");
+  const parts = (["sent", "done", "waiting"] as const).filter((k) => week[k] > 0).map((k) => t(k, { count: week[k] }));
+  if (parts.length === 0) return null;
+  return (
+    <p className="-mt-2 text-sm text-muted-foreground">
+      {t("title", { name })} {parts.join(" · ")}
+    </p>
   );
 }
 

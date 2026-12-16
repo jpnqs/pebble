@@ -15,6 +15,7 @@ import {
   sideOf,
   transition,
   undoAnswerAction,
+  weekWith,
   canAddNote,
   isStaleRequest,
   STALE_REQUEST_DAYS,
@@ -203,5 +204,35 @@ describe("stale requests", () => {
     expect(canAddNote({ status: "pending" }, 1)).toBe(false);
     expect(canAddNote({ status: "accepted" }, 0)).toBe(false);
     expect(canAddNote({ status: "withdrawn" }, 0)).toBe(false);
+  });
+});
+
+describe("weekWith", () => {
+  const start = new Date("2026-12-14T00:00:00Z");
+  const before = new Date("2026-12-10T09:00:00Z");
+  const during = new Date("2026-12-15T09:00:00Z");
+  const h = (fromUser: string, status: "pending" | "accepted" | "declined" | "done" | "withdrawn", createdAt: Date, doneAt: Date | null = null) => ({
+    fromUser,
+    status,
+    createdAt,
+    doneAt,
+  });
+
+  it("is all zero with nothing this week", () => {
+    expect(weekWith([], "ann", start)).toEqual({ sent: 0, done: 0, waiting: 0 });
+    expect(weekWith([h("ann", "declined", before), h("ann", "done", before, before)], "ann", start)).toEqual({ sent: 0, done: 0, waiting: 0 });
+  });
+
+  it("counts what I sent this week, what got done this week and what I still wait on", () => {
+    const list = [
+      h("ann", "pending", during),
+      h("ann", "accepted", before),
+      h("ann", "done", before, during),
+      h("ben", "done", during, during),
+      h("ben", "pending", during),
+      h("ann", "withdrawn", during),
+    ];
+    expect(weekWith(list, "ann", start)).toEqual({ sent: 2, done: 2, waiting: 2 });
+    expect(weekWith(list, "ben", start)).toEqual({ sent: 2, done: 2, waiting: 1 });
   });
 });
