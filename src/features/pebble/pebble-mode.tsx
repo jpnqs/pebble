@@ -38,6 +38,27 @@ const capture = (e: React.PointerEvent) => {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   } catch {}
 };
+/** What Tab can reach inside Pebble Mode. */
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab inside `root` (the page behind is covered, so focus there would be invisible). */
+function trapTab(e: KeyboardEvent, root: HTMLElement | null) {
+  if (!root) return;
+  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (items.length === 0) return;
+  const first = items[0]!;
+  const last = items.at(-1)!;
+  const active = document.activeElement;
+  const inside = active instanceof Node && root.contains(active);
+  if (e.shiftKey && (!inside || active === first || active === root)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (!inside || active === last)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 const pebbleSize = (w: number, h: number) => clamp(Math.min(w < 640 ? w * 0.64 : w * 0.5, h * 0.55), 150, 380);
 
 type Mode = "rest" | "held" | "flying" | "caught" | "returning";
@@ -447,11 +468,22 @@ export default function PebbleMode() {
     } else hideTreat();
   }
 
+  // Focus moves into Pebble Mode while it's open and goes back to where it was afterwards.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+
   // Keyboard: Space lobs the ball to Pebble, Esc leaves. Other app shortcuts are paused meanwhile.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation();
-      if (e.key === "Escape") {
+      if (e.key === "Tab") trapTab(e, root.current);
+      else if (e.key === "Escape") {
         e.preventDefault();
         if (panelRef.current) setPanel(null);
         else pebbleMode.close();
@@ -504,10 +536,12 @@ export default function PebbleMode() {
 
   return (
     <div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label={t("title")}
-      className={cn("fixed inset-0 z-[60] flex flex-col overflow-hidden select-none", backdrop.className)}
+      tabIndex={-1}
+      className={cn("fixed inset-0 z-[60] flex flex-col overflow-hidden outline-none select-none", backdrop.className)}
       style={backdrop.style}
     >
       <Hud progress={progress} t={t} />
