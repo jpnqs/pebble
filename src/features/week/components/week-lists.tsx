@@ -21,7 +21,7 @@ import {
 } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import { dropId, type WeekDayInfo } from "../lib/week";
-import { CapacityBar, COMPACT_LIST, dropHighlight } from "./parts";
+import { CapacityBar, COMPACT_LIST, COMPACT_PAST_LIST, dropHighlight } from "./parts";
 import { DragSurface, useWeekDroppable } from "./week-dnd";
 
 export type Layout = "columns" | "stack";
@@ -124,7 +124,7 @@ export function DayList({
       addLabel={layout === "columns" ? t("day.add") : t("day.addTo", { day: format(date, "EEEE") })}
       renderActions={renderActions}
       aria-label={fullLabel}
-      className={layout === "columns" ? COMPACT_LIST : undefined}
+      className={layout === "columns" ? (day.isPast ? COMPACT_PAST_LIST : COMPACT_LIST) : undefined}
     />
   );
 

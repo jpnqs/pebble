@@ -60,11 +60,18 @@ export function PoolKeeper({ id, tasks }: { id: string; tasks: TaskView[] }) {
  * one-word ellipsis, the row's hover reschedule button and the add row's key hint are hidden
  * (drag, `D` and the detail panel cover rescheduling there).
  */
+const COMPACT_CHROME = cn("[&_[data-task-row]_button:has(>svg.lucide-calendar-days)]:hidden", "[&_input~span]:hidden");
+
 export const COMPACT_LIST = cn(
   "[&_[data-task-row]_.min-w-0>div:first-child]:line-clamp-2 [&_[data-task-row]_.min-w-0>div:first-child]:break-words [&_[data-task-row]_.min-w-0>div:first-child]:whitespace-normal",
-  "[&_[data-task-row]_button:has(>svg.lucide-calendar-days)]:hidden",
-  "[&_input~span]:hidden",
+  COMPACT_CHROME,
 );
+
+/**
+ * Past days are the narrowest columns: titles stay on one line and end in an ellipsis, so a short
+ * column never breaks a word in the middle ("Sketc h…"). The full title is one click away.
+ */
+export const COMPACT_PAST_LIST = COMPACT_CHROME;
 
 /** Soft highlight while a dragged task hovers a drop area. */
 export function dropHighlight(isOver: boolean) {
