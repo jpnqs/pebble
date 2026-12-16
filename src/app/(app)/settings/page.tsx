@@ -9,7 +9,7 @@ import { SettingsView } from "@/features/settings/settings-view";
 import { getAiSettingsView } from "@/server/ai/config";
 import { getUserContext } from "@/server/context";
 
-export const generateMetadata = () => pageTitle("settings");
+export const metadata = pageTitle("settings");
 
 export default async function Page() {
   const t = await getTranslations("settings");
