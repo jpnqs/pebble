@@ -117,7 +117,8 @@
   },
   "commands": {
     "new": "New project",
-    "open": "Open project: {name}"
+    "open": "Open project: {name}",
+    "turnIntoRoutine": "Turn these tasks into a routine"
   },
   "ai": {
     "label": "AI for this project",
@@ -136,5 +137,9 @@
     "add": "{count, plural, =0 {Add to decisions} one {Add # to decisions} other {Add # to decisions}}",
     "added": "{count, plural, one {Logged # decision} other {Logged # decisions}}",
     "error": "Something went wrong. Try again."
+  },
+  "routine": {
+    "action": "Turn into a routine",
+    "hint": "Make a checklist routine from these tasks. You review it before anything is saved."
   }
 }

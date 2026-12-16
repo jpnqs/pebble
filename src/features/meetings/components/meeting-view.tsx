@@ -56,7 +56,7 @@ export function MeetingView({
         getNotes={() => notesRef.current}
         ctx={ctx}
       />
-      <ActionItems meetingId={meeting.id} projectId={meeting.project?.id ?? null} tasks={tasks} ctx={ctx} />
+      <ActionItems meetingId={meeting.id} meetingTitle={meeting.title} projectId={meeting.project?.id ?? null} tasks={tasks} ctx={ctx} />
     </article>
   );
 }

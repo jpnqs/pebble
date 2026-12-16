@@ -1,11 +1,12 @@
 "use client";
 
-import { FolderOpen, FolderPlus } from "lucide-react";
+import { FolderOpen, FolderPlus, Repeat } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { useShell } from "@/components/shell/shell-context";
+import { useRoutineOffer } from "./components/turn-into-routine";
 import { requestNewProject } from "./lib/new-project";
 import { projectOptions, useProjectOptions } from "./lib/options-store";
 
@@ -16,6 +17,7 @@ export function useProjectsCommands(): PaletteCommand[] {
   const pathname = usePathname();
   const { paletteOpen } = useShell();
   const { options } = useProjectOptions(false);
+  const routineOffer = useRoutineOffer();
 
   // Load (or refresh a stale) project list when the palette opens.
   useEffect(() => {
@@ -34,6 +36,18 @@ export function useProjectsCommands(): PaletteCommand[] {
         if (pathname !== "/projects") router.push("/projects");
       },
     },
+    ...(routineOffer
+      ? [
+          {
+            id: "projects-turn-into-routine",
+            group: "actions",
+            label: t("turnIntoRoutine"),
+            icon: Repeat,
+            keywords: ["routine", "checklist", "repeat", "template"],
+            run: routineOffer,
+          } satisfies PaletteCommand,
+        ]
+      : []),
     ...options
       .filter((p) => p.status === "active")
       .map(

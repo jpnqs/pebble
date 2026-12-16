@@ -5,17 +5,21 @@ import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { ListSection, TaskList, useResolvedTasks, type TaskListCtx, type TaskView } from "@/features/tasks";
 import { cn } from "@/lib/utils";
+import { TurnIntoRoutine } from "../components/turn-into-routine";
 
 const EMPTY: TaskView[] = [];
 
 /** Open project tasks (any placement) with an add row, the next-step hint and a collapsed Done list. */
 export function ProjectTasks({
   projectId,
+  projectName,
   open,
   done,
   ctx,
 }: {
   projectId: string;
+  /** For "Turn into a routine" (the routine's suggested name). */
+  projectName: string;
   open: TaskView[];
   done: TaskView[];
   ctx: TaskListCtx;
@@ -47,7 +51,11 @@ export function ProjectTasks({
         </div>
       )}
 
-      <ListSection title={t("openTasks")} count={liveOpen.length}>
+      <ListSection
+        title={t("openTasks")}
+        count={liveOpen.length}
+        action={<TurnIntoRoutine name={projectName} titles={liveOpen.map((task) => task.title)} />}
+      >
         <TaskList
           id={`project:${projectId}`}
           tasks={open}

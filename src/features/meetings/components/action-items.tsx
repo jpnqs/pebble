@@ -4,16 +4,20 @@ import { ChevronRight, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 import { ListSection, TaskList, useResolvedTasks, type TaskListCtx, type TaskView } from "@/features/tasks";
+import { TurnIntoRoutine } from "@/features/projects/components/turn-into-routine";
 import { cn } from "@/lib/utils";
 
 /** Tasks created from this meeting: open ones (with an add row), done ones folded away. */
 export function ActionItems({
   meetingId,
+  meetingTitle,
   projectId,
   tasks,
   ctx,
 }: {
   meetingId: string;
+  /** For "Turn into a routine" (the routine's suggested name). */
+  meetingTitle: string;
   projectId: string | null;
   tasks: TaskView[];
   ctx: TaskListCtx;
@@ -33,7 +37,13 @@ export function ActionItems({
   const doneCount = all.filter((x) => x.status === "done").length;
 
   return (
-    <ListSection title={t("title")} icon={<ListChecks className="size-4" />} count={openCount} className="mt-10">
+    <ListSection
+      title={t("title")}
+      icon={<ListChecks className="size-4" />}
+      count={openCount}
+      action={<TurnIntoRoutine name={meetingTitle} titles={all.map((x) => x.title)} />}
+      className="mt-10"
+    >
       <TaskList
         id={`meeting:${meetingId}:open`}
         tasks={openTasks}
