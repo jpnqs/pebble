@@ -88,6 +88,7 @@ export function TaskDetailBody({
   const t = useTranslations("tasks");
   const actions = useTaskActions(ctx);
   const dayLabel = useDayLabel(ctx.today);
+  const inlineDay = useDayLabel(ctx.today, { inline: true });
   const duration = useDuration();
   const projectRef = useRef<HTMLDivElement>(null);
   const peopleRef = useRef<HTMLDivElement>(null);
@@ -168,7 +169,7 @@ export function TaskDetailBody({
                 {task.scheduledDate && current === null
                   ? dayLabel(task.scheduledDate)
                   : task.scheduledWeek && current === null
-                    ? t("meta.week", { day: dayLabel(task.scheduledWeek) })
+                    ? t("meta.week", { day: inlineDay(task.scheduledWeek) })
                     : t("place.pickDate")}
               </Button>
             </PopoverTrigger>
@@ -330,7 +331,7 @@ export function TaskDetailBody({
         </div>
         {nextPlan && task.status === "open" && (
           <p className="pt-0.5 text-xs text-muted-foreground">
-            {t("detail.repeatNext", { day: dayLabel(nextPlan.date) })}
+            {t("detail.repeatNext", { day: inlineDay(nextPlan.date) })}
           </p>
         )}
       </Section>

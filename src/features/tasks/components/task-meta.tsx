@@ -9,12 +9,22 @@ import { shortTime, splitMinutes, type TaskListCtx, type TaskView } from "../lib
 import { describeRecurrence, recurrencePresetOf } from "../lib/occurrence";
 import { projectColor } from "../lib/project-color";
 
-/** Localised relative day label ("Today", "Tomorrow", "Fri, 11 Dec"). */
-export function useDayLabel(today: string) {
-  const t = useTranslations("tasks.day");
+/**
+ * Localised relative day label ("Today", "Tomorrow", "Fri, 11 Dec"). With `inline`, the relative
+ * words are lower case for use inside a sentence ("Due today", "Done yesterday").
+ */
+export function useDayLabel(today: string, { inline = false }: { inline?: boolean } = {}) {
+  const t = useTranslations("tasks");
   return useCallback(
-    (day: string) => formatDay(day, today, { today: t("today"), tomorrow: t("tomorrow"), yesterday: t("yesterday") }),
-    [t, today],
+    (day: string) =>
+      formatDay(
+        day,
+        today,
+        inline
+          ? { today: t("dayInline.today"), tomorrow: t("dayInline.tomorrow"), yesterday: t("dayInline.yesterday") }
+          : { today: t("day.today"), tomorrow: t("day.tomorrow"), yesterday: t("day.yesterday") },
+      ),
+    [t, today, inline],
   );
 }
 
@@ -74,6 +84,7 @@ export function TaskMeta({
 }) {
   const t = useTranslations("tasks");
   const dayLabel = useDayLabel(ctx.today);
+  const inlineDay = useDayLabel(ctx.today, { inline: true });
   const duration = useDuration();
   const recurrenceLabel = useRecurrenceLabel();
   const repeatLabel = recurrenceLabel(task.recurrence);
@@ -91,7 +102,7 @@ export function TaskMeta({
       ? t("meta.thisWeek")
       : week === addDaysISO(thisWeek, 7)
         ? t("meta.nextWeek")
-        : t("meta.week", { day: dayLabel(week) });
+        : t("meta.week", { day: inlineDay(week) });
 
   const chips = [
     showProject && task.project && (
@@ -127,7 +138,7 @@ export function TaskMeta({
     task.dueDate && (
       <Chip key="due" className={cn(dueSoon && "text-destructive")}>
         <Flag className="size-3" />
-        {t("meta.due", { day: dayLabel(task.dueDate) })}
+        {t("meta.due", { day: inlineDay(task.dueDate) })}
       </Chip>
     ),
     task.estimateMin && (

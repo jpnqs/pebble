@@ -117,6 +117,7 @@ export function AllTasksFilterBar({
   const t = useTranslations("tasks.all");
   const lists = useFilterOptions(options);
   const dayLabel = useDayLabel(today);
+  const inlineDay = useDayLabel(today, { inline: true });
 
   /** What an active filter is set to, in words ("Open, Done"); null when it isn't set. */
   function summary(key: BarKey): string | null {
@@ -137,7 +138,7 @@ export function AllTasksFilterBar({
     if (isCompletedPreset(value)) return t(`completed.${value}`);
     const [from, to] = value.split("..");
     if (from && to) return t("completed.range", { from: dayLabel(from), to: dayLabel(to) });
-    return from ? t("completed.since", { from: dayLabel(from) }) : t("completed.until", { to: dayLabel(to!) });
+    return from ? t("completed.since", { from: inlineDay(from) }) : t("completed.until", { to: inlineDay(to!) });
   }
 
   return (

@@ -57,7 +57,11 @@ export function useTaskActions(ctx: TaskListCtx) {
   return useMemo(() => {
     const placeCtx = { today, weekStartsOn };
     const dayLabel = (day: string) =>
-      formatDay(day, today, { today: t("day.today"), tomorrow: t("day.tomorrow"), yesterday: t("day.yesterday") });
+      formatDay(day, today, {
+        today: t("dayInline.today"),
+        tomorrow: t("dayInline.tomorrow"),
+        yesterday: t("dayInline.yesterday"),
+      });
 
     const failed = (res: ActionResult<unknown>) => {
       if (res.ok) return false;

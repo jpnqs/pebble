@@ -162,7 +162,7 @@ export function AllTasksView({
   }, [hasMore, loadMore, pending]);
 
   const match = useCallback((task: TaskView) => stillMatches(task, filters), [filters]);
-  const dayLabel = useDayLabel(ctx.today);
+  const dayLabel = useDayLabel(ctx.today, { inline: true });
   const renderBadge = useCallback(
     (task: TaskView) => {
       if (task.status === "cancelled") return <StatusBadge>{t("cancelled")}</StatusBadge>;

@@ -4,6 +4,11 @@
     "tomorrow": "Tomorrow",
     "yesterday": "Yesterday"
   },
+  "dayInline": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "yesterday": "yesterday"
+  },
   "duration": {
     "hm": "{h}h {m}m",
     "h": "{h}h",
@@ -68,7 +73,7 @@
     "moved": "Rescheduled",
     "movedInbox": "Moved to Inbox",
     "movedToday": "Moved to Today",
-    "movedTomorrow": "Moved to Tomorrow",
+    "movedTomorrow": "Moved to tomorrow",
     "movedThisWeek": "Moved to this week",
     "movedNextWeek": "Moved to next week",
     "movedSomeday": "Moved to Someday",
