@@ -29,7 +29,7 @@
   svg:is(.lucide-moon, .lucide-bell, .lucide-search, .lucide-folder-kanban, .lucide-folder) {
     --icon-hover: icon-wiggle 520ms ease-in-out;
   }
-  svg:is(.lucide-cloud, .lucide-inbox) {
+  svg:is(.lucide-cloud, .lucide-inbox, .lucide-calendar-arrow-right) {
     --icon-hover: icon-drift 700ms ease-in-out;
   }
   svg:is(.lucide-sparkles, .lucide-star, .lucide-heart, .lucide-zap, .lucide-check, .lucide-circle-check) {
