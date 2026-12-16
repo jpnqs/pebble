@@ -122,7 +122,9 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
       )}
 
       {focusMode && focusCount > 0 ? (
-        <p className="px-3 text-sm text-muted-foreground">{tShell("moreToday", { count: open.length - focusCount })}</p>
+        open.length > focusCount && (
+          <p className="px-3 text-sm text-muted-foreground">{tShell("moreToday", { count: open.length - focusCount })}</p>
+        )
       ) : (
       <ListSection title={t("rest")} icon={<Sun className="size-3.5" />}>
         <TaskList
