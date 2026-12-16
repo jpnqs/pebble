@@ -42,7 +42,11 @@ export function AcceptForm({
     }).catch(() => ({ ok: false as const, error: "failed" }));
     if (!res.ok) {
       setBusy(false);
-      return showError(res.error);
+      showError(res.error);
+      // Nothing left to accept here: show where things stand instead of a button that keeps failing.
+      if (res.error === "already_connected") router.replace("/settings#connections");
+      else if (res.error.startsWith("invite_")) router.refresh();
+      return;
     }
     toast.success(t("done", { name: inviter }));
     void refreshPeople();
