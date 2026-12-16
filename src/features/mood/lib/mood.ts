@@ -31,6 +31,14 @@ export function reactionFor(level: MoodLevel): MoodReaction {
   return band === "rough" ? "comfort" : band === "good" ? "cheer" : "nod";
 }
 
+/**
+ * After a rough or low check-in Pebble quietly offers a breathing minute, at most once a day (per
+ * device: `offeredOn` is the day it last showed). Never after okay, good or great.
+ */
+export function offerBreathe(level: MoodLevel, today: ISODate, offeredOn: ISODate | null): boolean {
+  return moodBand(level) === "rough" && offeredOn !== today;
+}
+
 /** Optional tags after the tap. Sport isn't tracked separately: "moved" is just a tag. */
 export const MOOD_TAGS = ["sleptWell", "moved", "outdoors", "social", "stressed", "tired", "sick"] as const;
 export type MoodTag = (typeof MOOD_TAGS)[number];

@@ -6,6 +6,7 @@ import {
   moodBand,
   needsCare,
   normalizeWellbeing,
+  offerBreathe,
   reactionFor,
   showCheckInCard,
 } from "./mood";
@@ -60,6 +61,18 @@ describe("showCheckInCard", () => {
     expect(showCheckInCard({ ...base, settings: { ...DEFAULT_WELLBEING, dismissedOn: "2026-12-14" } })).toBe(false);
     expect(showCheckInCard({ ...base, settings: { ...DEFAULT_WELLBEING, dismissedOn: "2026-12-13" } })).toBe(true);
     expect(showCheckInCard({ ...base, settings: { ...DEFAULT_WELLBEING, checkIn: false } })).toBe(false);
+  });
+});
+
+describe("offerBreathe", () => {
+  it("offers a breath after rough or low, once a day", () => {
+    expect(offerBreathe(1, "2026-12-14", null)).toBe(true);
+    expect(offerBreathe(2, "2026-12-14", "2026-12-13")).toBe(true);
+    expect(offerBreathe(2, "2026-12-14", "2026-12-14")).toBe(false);
+  });
+
+  it("never after okay, good or great", () => {
+    expect([3, 4, 5].map((l) => offerBreathe(l as 3 | 4 | 5, "2026-12-14", null))).toEqual([false, false, false]);
   });
 });
 

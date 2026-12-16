@@ -26,6 +26,11 @@
     "error": "Couldn't save that. Please try again.",
     "private": "Only you can see this."
   },
+  "breathe": {
+    "offer": "Breathe for a minute?",
+    "start": "Breathe",
+    "dismiss": "No, thanks"
+  },
   "card": {
     "body": "One tap. Nothing else needed.",
     "notToday": "Not today",

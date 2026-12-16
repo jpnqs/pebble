@@ -1,6 +1,8 @@
 "use client";
 
+import { Wind, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -8,9 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { buddy } from "@/features/buddy/store";
+import { runHref } from "@/features/routines/lib/href";
+import { todayIn } from "@/lib/dates";
 import { saveMood, type TodayMood } from "./actions";
-import { cleanTags, MOOD_NOTE_MAX, MOOD_TAGS, reactionFor, type MoodLevel } from "./lib/mood";
+import { cleanTags, MOOD_NOTE_MAX, MOOD_TAGS, moodBand, offerBreathe, reactionFor, type MoodLevel } from "./lib/mood";
 import { MoodFaces } from "./mood-faces";
+import { breatheOffer } from "./store";
 
 /**
  * Today's check-in, saved as it changes: the tap on a face is the check-in (Pebble reacts); tags save
@@ -22,6 +27,8 @@ export function useCheckIn(initial: TodayMood) {
   const [state, setState] = useState(initial);
   const saved = useRef(initial);
   const [opened] = useState(initial);
+  /** "Breathe for a minute?" after a rough or low tap (once a day on this device). */
+  const [breathe, setBreathe] = useState(false);
 
   async function persist(patch: Parameters<typeof saveMood>[0], next: TodayMood, previous: TodayMood) {
     setState(next);
@@ -38,6 +45,11 @@ export function useCheckIn(initial: TodayMood) {
   async function pick(mood: MoodLevel) {
     if (mood === state.mood) return;
     buddy.feel(reactionFor(mood));
+    const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (offerBreathe(mood, today, breatheOffer.shownOn())) {
+      breatheOffer.markShown(today);
+      setBreathe(true);
+    } else if (moodBand(mood) !== "rough") setBreathe(false);
     await persist({ mood }, { ...state, mood }, state);
   }
 
@@ -64,7 +76,7 @@ export function useCheckIn(initial: TodayMood) {
     void persist({ note: state.note }, state, saved.current);
   }
 
-  return { state, changed, pick, undo, setTags, setNote, commitNote };
+  return { state, changed, pick, undo, setTags, setNote, commitNote, breathe, dismissBreathe: () => setBreathe(false) };
 }
 
 /** Faces first; tags and a note slide in once a face is picked. */
@@ -79,6 +91,8 @@ export function CheckInForm({
 }) {
   const t = useTranslations("mood");
   const { state, pick, setTags, setNote, commitNote } = checkIn;
+  const router = useRouter();
+  const pathname = usePathname();
 
   // A note typed but never blurred (Esc closes the dialog, or you navigate away) is still kept.
   const commitLatest = useRef(commitNote);
@@ -100,6 +114,34 @@ export function CheckInForm({
             className="overflow-hidden"
           >
             <div className="space-y-4 pt-5">
+              {checkIn.breathe && (
+                <div className="flex items-center gap-2 rounded-xl bg-background/70 py-1 pr-1 pl-3 text-sm">
+                  <Wind className="size-4 shrink-0 text-primary" />
+                  <span className="flex-1 text-muted-foreground">{t("breathe.offer")}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 shrink-0 pointer-coarse:h-10"
+                    onClick={() => {
+                      commitNote();
+                      checkIn.dismissBreathe();
+                      onDone?.();
+                      router.push(runHref("breathe", pathname));
+                    }}
+                  >
+                    {t("breathe.start")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 shrink-0 text-muted-foreground pointer-coarse:size-10"
+                    onClick={checkIn.dismissBreathe}
+                    aria-label={t("breathe.dismiss")}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              )}
               <div className="space-y-2">
                 <p className="text-center text-sm text-muted-foreground">{t("form.more")}</p>
                 <ToggleGroup
