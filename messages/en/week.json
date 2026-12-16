@@ -60,5 +60,17 @@
     "previous": "Previous week",
     "next": "Next week",
     "thisWeek": "Back to this week"
+  },
+  "lastWeek": {
+    "title": "Last week",
+    "finished": "{count, plural, =0 {nothing finished} one {# finished} other {# finished}}",
+    "moved": "moved forward: {projects}",
+    "leftovers": "{count, plural, one {Still open from last week:} other {# still open from last week:}}",
+    "more": "+{count}",
+    "carry": "Bring into this week",
+    "carried": "{count, plural, one {Moved # task} other {Moved # tasks}} into this week",
+    "undo": "Undo",
+    "dismiss": "Hide until next week",
+    "error": "That didn't work. Please try again."
   }
 }

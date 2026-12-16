@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { useRegisterViewedWeek } from "../lib/viewed-week";
 import { formatWeekRange, WEEK_CAPACITY_DAYS, weekColumns, weekDayInfo, weekHref } from "../lib/week";
 import { WEEK_KEYS } from "../shortcuts";
+import type { LastWeek } from "../queries";
+import { LastWeekCard } from "./last-week-card";
 import { CapacityBar, PoolKeeper, useMediaQuery } from "./parts";
 import { WeekDnd } from "./week-dnd";
 import { DayList, TrayList, UnplannedList, useTrayMatch, type Layout } from "./week-lists";
@@ -30,13 +32,15 @@ export type WeekViewProps = {
   inbox: TaskView[];
   ctx: TaskListCtx;
   capacityMin: number;
+  /** Last week's summary (only when showing this week). */
+  lastWeek?: LastWeek | null;
 };
 
 /** Columns need room for seven readable days; below that, days stack. */
 const COLUMNS_QUERY = "(min-width: 1280px)";
 const SIDEBAR_QUERY = "(min-width: 1536px)";
 
-export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacityMin }: WeekViewProps) {
+export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacityMin, lastWeek }: WeekViewProps) {
   const t = useTranslations("week");
   const router = useRouter();
   const duration = useDuration();
@@ -156,6 +160,8 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
           )}
         </nav>
       </header>
+
+      {isThisWeek && lastWeek && <LastWeekCard lastWeek={lastWeek} thisWeekStart={thisWeekStart} />}
 
       <PoolKeeper id="week:inbox-pool" tasks={inbox} />
 
