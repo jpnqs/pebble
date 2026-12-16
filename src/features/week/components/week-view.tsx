@@ -14,7 +14,7 @@ import { addDaysISO } from "@/lib/dates";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { cn } from "@/lib/utils";
 import { useRegisterViewedWeek } from "../lib/viewed-week";
-import { formatWeekRange, WEEK_CAPACITY_DAYS, weekDayInfo, weekHref } from "../lib/week";
+import { formatWeekRange, WEEK_CAPACITY_DAYS, weekColumns, weekDayInfo, weekHref } from "../lib/week";
 import { WEEK_KEYS } from "../shortcuts";
 import { CapacityBar, PoolKeeper, useMediaQuery } from "./parts";
 import { WeekDnd } from "./week-dnd";
@@ -168,22 +168,8 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
                 <TrayList weekStart={weekStart} isThisWeek={isThisWeek} tasks={byPlace.get("tray") ?? EMPTY} ctx={ctx} layout="columns" />
                 <div
                   className="grid items-stretch gap-2 transition-[grid-template-columns] duration-300"
-                  // Past days shrink (empty ones to just their label) so today and the days ahead
-                  // get room for their titles; today gets a little extra. A past day with tasks
-                  // keeps enough width for a truncated title (7 rem still leaves today room on a
-                  // Sunday when the week starts on Monday).
                   style={{
-                    gridTemplateColumns: days
-                      .map((d) =>
-                        d.isPast
-                          ? (byPlace.get(d.date)?.length ?? 0) > 0
-                            ? "minmax(7rem,0.6fr)"
-                            : "minmax(3.75rem,0.3fr)"
-                          : d.isToday
-                            ? "minmax(0,1.25fr)"
-                            : "minmax(0,1fr)",
-                      )
-                      .join(" "),
+                    gridTemplateColumns: weekColumns(days, (date) => (byPlace.get(date)?.length ?? 0) > 0),
                   }}
                 >
                   {days.map((day) => (

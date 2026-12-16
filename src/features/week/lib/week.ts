@@ -44,6 +44,26 @@ export function weekDayInfo(weekStart: ISODate, today: ISODate): WeekDayInfo[] {
   return weekDays(weekStart).map((date) => ({ date, isToday: date === today, isPast: date < today }));
 }
 
+/**
+ * Grid columns for the seven day columns. Past days shrink (empty ones to just their label) so
+ * today and the days ahead get room for their titles; today gets a little extra. A past day with
+ * tasks keeps enough width for a truncated title, never so narrow that words break mid-way
+ * (6 × 7 rem still leaves today room on a Sunday when the week starts on Monday).
+ */
+export function weekColumns(days: WeekDayInfo[], hasTasks: (date: ISODate) => boolean) {
+  return days
+    .map((d) =>
+      d.isPast
+        ? hasTasks(d.date)
+          ? "minmax(7rem,0.6fr)"
+          : "minmax(3.75rem,0.3fr)"
+        : d.isToday
+          ? "minmax(0,1.25fr)"
+          : "minmax(0,1fr)",
+    )
+    .join(" ");
+}
+
 /** Whether `today` falls in the week starting at `weekStart`. */
 export function containsDay(weekStart: ISODate, day: ISODate) {
   return day >= weekStart && day <= addDaysISO(weekStart, 6);

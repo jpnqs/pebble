@@ -10,6 +10,7 @@ import {
   parseDropId,
   placementFor,
   resolveWeekStart,
+  weekColumns,
   weekDayInfo,
   weekHref,
 } from "./week";
@@ -133,5 +134,26 @@ describe("nearestInDirection", () => {
     expect(nearestInDirection(cols[1]!.box, boxes, "up")).toBe("tray");
     expect(nearestInDirection(tray, boxes, "down")).toBe("d1");
     expect(nearestInDirection(tray, boxes, "up")).toBeNull();
+  });
+});
+
+describe("weekColumns", () => {
+  it("keeps past days with tasks wide enough for a title, shrinks empty ones, widens today", () => {
+    // Week of Mon 7 Dec, today Thu 10 Dec: Mon has tasks, Tue/Wed are empty.
+    const cols = weekColumns(weekDayInfo("2026-12-07", TODAY), (d) => d === "2026-12-07").split(" ");
+    expect(cols).toEqual([
+      "minmax(7rem,0.6fr)",
+      "minmax(3.75rem,0.3fr)",
+      "minmax(3.75rem,0.3fr)",
+      "minmax(0,1.25fr)",
+      "minmax(0,1fr)",
+      "minmax(0,1fr)",
+      "minmax(0,1fr)",
+    ]);
+  });
+
+  it("never lets a past day with tasks shrink to zero", () => {
+    const cols = weekColumns(weekDayInfo("2026-11-30", TODAY), () => true).split(" ");
+    expect(cols.every((c) => c === "minmax(7rem,0.6fr)")).toBe(true);
   });
 });
