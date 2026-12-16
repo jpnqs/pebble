@@ -45,7 +45,12 @@ export function ResetPasswordForm() {
   return (
     <AuthCard title={t("reset.title")} footer={backLink}>
       {done ? (
-        <FormNotice>{t("reset.done")}</FormNotice>
+        <div className="space-y-4">
+          <FormNotice>{t("reset.done")}</FormNotice>
+          <Button asChild className="h-10 w-full">
+            <Link href="/sign-in">{t("signIn.submit")}</Link>
+          </Button>
+        </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <Field
