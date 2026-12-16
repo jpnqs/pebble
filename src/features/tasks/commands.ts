@@ -1,10 +1,15 @@
 "use client";
 
-import { Sun, Undo2 } from "lucide-react";
+import { Bookmark, BookmarkPlus, Sun, Undo2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 import type { PaletteCommand } from "@/components/shell/commands";
+import { useShell } from "@/components/shell/shell-context";
+import { savedViewHref } from "@/lib/tasks/saved-views";
 import { optimistic, useOptimisticState } from "./lib/optimistic-store";
 import { usePageCtx } from "./lib/page-ctx";
+import { savedViews, useSavedViews } from "./lib/saved-views-store";
 import { TASK_LIST_SHORTCUTS } from "./shortcuts";
 import { undoLast, useTaskActions } from "./use-task-actions";
 
@@ -17,6 +22,15 @@ export function useTasksCommands(): PaletteCommand[] {
   const ctx = usePageCtx();
   const actions = useTaskActions(ctx ?? FALLBACK_CTX);
   useOptimisticState(); // re-render when tasks on the page change
+  const router = useRouter();
+  const pathname = usePathname();
+  const { paletteOpen } = useShell();
+  const { views, current } = useSavedViews();
+
+  // Saved All tasks views: loaded once, the first time the palette opens.
+  useEffect(() => {
+    if (paletteOpen) void savedViews.load();
+  }, [paletteOpen]);
 
   const leftovers = ctx
     ? optimistic
@@ -27,6 +41,26 @@ export function useTasksCommands(): PaletteCommand[] {
   const commands: PaletteCommand[] = [
     { id: "tasks-undo", group: "actions", label: t("undo"), icon: Undo2, shortcut: UNDO_KEYS, run: () => undoLast() },
   ];
+  if (current !== null && pathname === "/tasks") {
+    commands.push({
+      id: "tasks-save-view",
+      group: "actions",
+      label: t("saveView"),
+      icon: BookmarkPlus,
+      keywords: ["saved view", "filters", "bookmark"],
+      run: () => savedViews.requestSave(),
+    });
+  }
+  for (const view of views ?? []) {
+    commands.push({
+      id: `tasks-view-${view.id}`,
+      group: "navigation",
+      label: t("openView", { name: view.name }),
+      icon: Bookmark,
+      keywords: ["view", "filters", "all tasks", view.name],
+      run: () => router.push(savedViewHref(view)),
+    });
+  }
   if (leftovers.length > 0) {
     commands.unshift({
       id: "tasks-leftovers-today",

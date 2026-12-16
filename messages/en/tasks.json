@@ -161,7 +161,9 @@
   },
   "commands": {
     "undo": "Undo last task action",
-    "leftoversToToday": "{count, plural, one {Move # leftover to today} other {Move all # leftovers to today}}"
+    "leftoversToToday": "{count, plural, one {Move # leftover to today} other {Move all # leftovers to today}}",
+    "openView": "Open view: {name}",
+    "saveView": "Save these filters as a view"
   },
   "shortcuts": {
     "section": "Task lists",
@@ -341,5 +343,21 @@
     "conflict": "Something changed at the same time. Please try again.",
     "focus_limit": "Three focus tasks is plenty. Unstar one first.",
     "unknown": "That didn't work. Please try again."
+  },
+  "views": {
+    "label": "Saved views",
+    "save": "Save view",
+    "nameLabel": "Name for this view",
+    "namePlaceholder": "Name this view…",
+    "saveHint": "Enter to save · Esc to cancel",
+    "saved": "Saved “{name}”",
+    "renamed": "View renamed",
+    "deleted": "Deleted “{name}”",
+    "rename": "Rename",
+    "renameLabel": "New name for {name}",
+    "delete": "Delete",
+    "menu": "Options for {name}",
+    "undo": "Undo",
+    "error": "Couldn't save your views. Please try again."
   }
 }

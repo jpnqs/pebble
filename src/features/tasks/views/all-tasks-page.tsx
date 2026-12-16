@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { parseFilters, pruneUnknownIds, serializeFilters } from "@/lib/tasks/filters";
+import { normalizeSavedViews } from "@/lib/tasks/saved-views";
 import { getUserContext } from "@/server/context";
 import { browseTasks, getTaskFilterOptions } from "@/server/tasks/browse";
 import { TaskListSkeleton } from "../components/skeletons";
@@ -37,6 +38,7 @@ async function AllTasksData({ searchParams }: { searchParams: SearchParams }) {
       query={serializeFilters(filters).toString()}
       page={page}
       options={options}
+      savedViews={normalizeSavedViews(ctx.settings.savedViews)}
       ctx={{ today: ctx.today, weekStartsOn: ctx.weekStartsOn }}
       timeZone={ctx.settings.timezone}
     />

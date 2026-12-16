@@ -10,7 +10,15 @@ import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { todayIn } from "@/lib/dates";
-import { activeFilterKeys, clearAllFilters, filtersToQuery, stillMatches, type TaskFilters } from "@/lib/tasks/filters";
+import {
+  activeFilterKeys,
+  clearAllFilters,
+  filtersToQuery,
+  serializeFilters,
+  stillMatches,
+  type TaskFilters,
+} from "@/lib/tasks/filters";
+import type { SavedView } from "@/lib/tasks/saved-views";
 import { cn } from "@/lib/utils";
 import type { BrowseResult, TaskFilterOptions } from "@/server/tasks/browse";
 import { loadTaskPage } from "../browse-actions";
@@ -20,6 +28,7 @@ import { highlightSegments, notesSnippet, searchWords } from "../lib/highlight";
 import type { TaskListCtx, TaskView } from "../lib/model";
 import { select } from "../lib/selection";
 import { AllTasksFilterBar } from "./all-tasks-filters";
+import { SavedViewsBar } from "./saved-views-bar";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const LIST_ID = "all-tasks";
@@ -37,6 +46,7 @@ export function AllTasksView({
   query,
   page,
   options,
+  savedViews,
   ctx,
   timeZone,
 }: {
@@ -45,6 +55,7 @@ export function AllTasksView({
   query: string;
   page: BrowseResult;
   options: TaskFilterOptions;
+  savedViews: SavedView[];
   ctx: TaskListCtx;
   timeZone: string;
 }) {
@@ -253,6 +264,8 @@ export function AllTasksView({
           <Shortcut keys="/" className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-flex" />
         )}
       </div>
+
+      <SavedViewsBar initial={savedViews} query={serializeFilters(shown).toString()} />
 
       <AllTasksFilterBar filters={shown} options={options} today={ctx.today} onChange={change} />
 
