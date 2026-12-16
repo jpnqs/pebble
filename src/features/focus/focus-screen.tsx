@@ -31,6 +31,7 @@ import {
   pause,
   remainingMs,
   resume,
+  settle,
   startSession,
   type FocusCandidate,
   type FocusLength,
@@ -121,6 +122,8 @@ export default function FocusScreen() {
   useEffect(() => {
     if (!session || !over || cheered.current === session.startedAt + (session.plannedMin ?? 0)) return;
     cheered.current = session.startedAt + (session.plannedMin ?? 0);
+    // Stop the clock where the timer ended, so time away after "Time's up" isn't counted.
+    writeSession(settle(session, Date.now()));
     setCelebration((c) => ({ n: c.n + 1, big: false }));
     navigator.vibrate?.([30, 50, 30]);
     if (document.visibilityState === "hidden" && notifyReady()) {
@@ -307,7 +310,7 @@ export default function FocusScreen() {
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-8">
         <div className="relative grid shrink-0 place-items-center" style={{ width: size + 36, height: size + 36 }}>
-          {session && <ProgressRing size={size + 36} progress={over ? 1 : progress} dim={paused} pulse={over && !breakMenu} />}
+          {session && <ProgressRing size={size + 36} progress={over ? 1 : progress} dim={paused && !over} pulse={over && !breakMenu} />}
           <button
             type="button"
             aria-label={t("pet")}

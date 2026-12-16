@@ -10,6 +10,7 @@ import {
   pause,
   remainingMs,
   resume,
+  settle,
   startSession,
 } from "./session";
 
@@ -55,6 +56,41 @@ describe("focus session timing", () => {
     expect(minutesOf(s, 29_000)).toBe(0);
     expect(minutesOf(s, 90_000)).toBe(2);
     expect(minutesOf(s, 50 * MIN + 10_000)).toBe(50);
+  });
+
+  it("caps a forgotten open-ended session at a day", () => {
+    expect(minutesOf(startSession(task, null, 0), 3 * 24 * 60 * MIN)).toBe(24 * 60);
+  });
+});
+
+describe("settle", () => {
+  it("stops the clock where the timer ran out", () => {
+    const s = settle(startSession(task, 25, 0), 70 * MIN);
+    expect(s.pausedAt).toBe(25 * MIN);
+    expect(elapsedMs(s, 90 * MIN)).toBe(25 * MIN);
+    expect(isOver(s, 90 * MIN)).toBe(true);
+  });
+
+  it("counts only the timer's length when saving late", () => {
+    expect(minutesOf(startSession(task, 25, 0), 3 * 60 * MIN)).toBe(25);
+    // Pauses before the end still don't count.
+    const paused = resume(pause(startSession(task, 25, 0), 10 * MIN), 20 * MIN);
+    expect(minutesOf(paused, 3 * 60 * MIN)).toBe(25);
+  });
+
+  it("leaves running, paused and open-ended sessions alone", () => {
+    const running = startSession(task, 25, 0);
+    expect(settle(running, 10 * MIN)).toBe(running);
+    const paused = pause(running, 30 * MIN);
+    expect(settle(paused, 60 * MIN)).toBe(paused);
+    const open = startSession(task, null, 0);
+    expect(settle(open, 600 * MIN)).toBe(open);
+  });
+
+  it("keeps going from the end of the timer, not from when you came back", () => {
+    const s = extend(settle(startSession(task, 25, 0), 60 * MIN), 60 * MIN);
+    expect(s.plannedMin).toBe(35);
+    expect(remainingMs(s, 60 * MIN)).toBe(10 * MIN);
   });
 });
 

@@ -11,6 +11,8 @@ export type FocusLength = (typeof FOCUS_LENGTHS)[number];
 export const EXTEND_MIN = 10;
 /** Shorter sessions aren't saved (opened by mistake, changed one's mind). */
 export const MIN_SAVED_MIN = 1;
+/** Longest session saved (a forgotten open-ended one still saves, as a day). */
+export const MAX_SAVED_MIN = 24 * 60;
 
 export type FocusSession = {
   taskId: string;
@@ -50,14 +52,25 @@ export function resume(s: FocusSession, now: number): FocusSession {
   return s.pausedAt === null ? s : { ...s, pausedAt: null, pausedMs: s.pausedMs + (now - s.pausedAt) };
 }
 
+/**
+ * A timer that ran out stops counting at the moment it ran out: time spent away after "Time's up"
+ * (another tab, a closed laptop) isn't focus. Pauses the session at that moment; idempotent.
+ */
+export function settle(s: FocusSession, now: number): FocusSession {
+  if (s.plannedMin === null || s.pausedAt !== null) return s;
+  const overBy = elapsedMs(s, now) - s.plannedMin * 60_000;
+  return overBy > 0 ? { ...s, pausedAt: now - overBy } : s;
+}
+
 /** "Keep going": a few more minutes on top of what's been focused so far. */
 export function extend(s: FocusSession, now: number, min = EXTEND_MIN): FocusSession {
   const focused = Math.ceil(elapsedMs(s, now) / 60_000);
   return { ...resume(s, now), plannedMin: Math.max(s.plannedMin ?? 0, focused) + min };
 }
 
-/** Whole minutes to save, rounded to the nearest minute. */
-export const minutesOf = (s: FocusSession, now: number) => Math.round(elapsedMs(s, now) / 60_000);
+/** Whole minutes to save, rounded to the nearest minute (a run-out timer counts up to its end). */
+export const minutesOf = (s: FocusSession, now: number) =>
+  Math.min(MAX_SAVED_MIN, Math.round(elapsedMs(settle(s, now), now) / 60_000));
 
 /** "24:13", or "1:02:05" past an hour. */
 export function formatClock(ms: number) {
