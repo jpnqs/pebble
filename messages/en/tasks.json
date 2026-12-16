@@ -74,6 +74,7 @@
     "movedInbox": "Moved to Inbox",
     "movedToday": "Moved to Today",
     "movedTomorrow": "Moved to tomorrow",
+    "movedDay": "Moved to {day}",
     "movedThisWeek": "Moved to this week",
     "movedNextWeek": "Moved to next week",
     "movedSomeday": "Moved to Someday",

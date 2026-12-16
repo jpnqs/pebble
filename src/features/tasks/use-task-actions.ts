@@ -81,7 +81,13 @@ export function useTaskActions(ctx: TaskListCtx) {
       if (opts.toast !== false) toast(message, { id, action: { label: t("toast.undo"), onClick: run } });
     };
 
-    const placeLabel = (kind: PlaceKey) => {
+    const placeLabel = (placement: Placement) => {
+      if (placement.kind === "date") {
+        // A picked day reads as one too: "Moved to Friday", "Moved to tomorrow".
+        if (placement.date === today) return t("toast.movedToday");
+        return t("toast.movedDay", { day: dayLabel(placement.date) });
+      }
+      const kind: PlaceKey = placement.kind;
       const keys: Partial<Record<PlaceKey, Parameters<typeof t>[0]>> = {
         inbox: "toast.movedInbox",
         today: "toast.movedToday",
@@ -175,7 +181,7 @@ export function useTaskActions(ctx: TaskListCtx) {
         const res = id ? await moveTask(id, placement) : ({ ok: false, error: "missing" } as const);
         if (failed(res)) return settle(placeFields(task));
         settle();
-        offerUndo(placeLabel(placement.kind), () => restorePlace(task));
+        offerUndo(placeLabel(placement), () => restorePlace(task));
       },
 
       /** Move several tasks at once (one undo for all). */
