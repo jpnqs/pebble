@@ -9,6 +9,8 @@ export type ProjectSummary = ProjectOption & {
   openCount: number;
   doneCount: number;
   nextTask: { id: string; title: string; scheduledDate: string | null } | null;
+  /** Days since anything happened on it, only once that's a while (see `quietDays`). */
+  quietDays: number | null;
 };
 
 /** A decision as the client sees it (dates as ISO strings). */

@@ -6,7 +6,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { decisions, meetings, projects, tasks, type Decision } from "@/db/schema";
+import { todayIn } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
+import { quietDays } from "./lib/touched";
 import type { DecisionView, ProjectOption, ProjectSummary } from "./lib/types";
 
 type Ctx = Pick<UserContext, "userId">;
@@ -20,8 +22,10 @@ export async function listProjectOptionsFor(ctx: Ctx): Promise<ProjectOption[]> 
     .orderBy(asc(projects.rank));
 }
 
-/** Projects with open/done counts and their next step, for the overview. */
-export async function getProjectSummaries(ctx: Ctx): Promise<ProjectSummary[]> {
+/** Projects with open/done counts, their next step and how long they've been quiet, for the overview. */
+export async function getProjectSummaries(
+  ctx: Pick<UserContext, "userId" | "today" | "settings">,
+): Promise<ProjectSummary[]> {
   const rows = await db
     .select({
       id: projects.id,
@@ -29,6 +33,7 @@ export async function getProjectSummaries(ctx: Ctx): Promise<ProjectSummary[]> {
       color: projects.color,
       status: projects.status,
       rank: projects.rank,
+      createdAt: projects.createdAt,
     })
     .from(projects)
     .where(eq(projects.userId, ctx.userId))
@@ -36,12 +41,14 @@ export async function getProjectSummaries(ctx: Ctx): Promise<ProjectSummary[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
 
-  const [counts, open] = await Promise.all([
+  const [counts, open, decided, met] = await Promise.all([
     db
       .select({
         projectId: tasks.projectId,
         open: sql<number>`count(*) filter (where ${tasks.status} = 'open')::int`,
         done: sql<number>`count(*) filter (where ${tasks.status} = 'done')::int`,
+        // Finishing or editing a task touches the project.
+        touched: sql<Date | null>`max(${tasks.updatedAt})`.mapWith(tasks.updatedAt),
       })
       .from(tasks)
       .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.projectId, ids), isNull(tasks.parentId)))
@@ -61,16 +68,36 @@ export async function getProjectSummaries(ctx: Ctx): Promise<ProjectSummary[]> {
         ),
       )
       .orderBy(asc(tasks.scheduledDate), asc(tasks.rank)),
+    db
+      .select({ projectId: decisions.projectId, touched: sql<Date | null>`max(${decisions.updatedAt})`.mapWith(decisions.updatedAt) })
+      .from(decisions)
+      .where(and(eq(decisions.userId, ctx.userId), inArray(decisions.projectId, ids)))
+      .groupBy(decisions.projectId),
+    db
+      .select({ projectId: meetings.projectId, day: sql<string | null>`max(${meetings.date})`.mapWith(meetings.date) })
+      .from(meetings)
+      .where(and(eq(meetings.userId, ctx.userId), inArray(meetings.projectId, ids)))
+      .groupBy(meetings.projectId),
   ]);
 
-  return rows.map((r) => {
+  const tz = ctx.settings.timezone;
+  const day = (d: Date | null | undefined) => (d ? todayIn(tz, new Date(d)) : null);
+  return rows.map(({ createdAt, ...r }) => {
     const c = counts.find((x) => x.projectId === r.id);
     const next = open.find((t) => t.projectId === r.id);
+    const touched = [
+      day(createdAt),
+      day(c?.touched),
+      day(decided.find((x) => x.projectId === r.id)?.touched),
+      // A meeting counts once it has happened.
+      met.find((x) => x.projectId === r.id)?.day ?? null,
+    ].filter((d): d is string => d !== null && d <= ctx.today);
     return {
       ...r,
       openCount: c?.open ?? 0,
       doneCount: c?.done ?? 0,
       nextTask: next ? { id: next.id, title: next.title, scheduledDate: next.scheduledDate } : null,
+      quietDays: r.status === "done" ? null : quietDays(touched, ctx.today),
     };
   });
 }

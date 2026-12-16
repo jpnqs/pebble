@@ -37,7 +37,8 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "listLabel": "Active projects",
-    "keysHint": "<move></move> move · <open></open> open · <create></create> new project · <reorder></reorder> reorder"
+    "keysHint": "<move></move> move · <open></open> open · <create></create> new project · <reorder></reorder> reorder",
+    "lastTouched": "Last touched {count} days ago"
   },
   "page": {
     "back": "Projects",

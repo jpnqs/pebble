@@ -171,6 +171,7 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
       openCount: 0,
       doneCount: 0,
       nextTask: null,
+      quietDays: null,
     };
     startTransition(async () => {
       apply({ type: "add", project: temp });
@@ -361,6 +362,9 @@ function ProjectRow({ project: p, selected, onSelect, muted, handle, style, drag
           <div className="truncate text-sm text-muted-foreground">
             {p.nextTask ? t("next", { title: p.nextTask.title }) : p.status === "active" ? t("noNext") : null}
           </div>
+          {p.quietDays !== null && (
+            <div className="truncate text-xs text-muted-foreground/70">{t("lastTouched", { count: p.quietDays })}</div>
+          )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <span className="text-xs text-muted-foreground tabular-nums">{t("openCount", { count: p.openCount })}</span>
