@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Plus, Scale, Trash2 } from "lucide-react";
+import { NotebookPen, Plus, Scale, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -70,6 +70,7 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
       ...input,
       title: input.title.trim(),
       createdAt: new Date().toISOString(),
+      meeting: null,
     };
     setList((l) => [...l, temp]);
     const res = await createDecision(projectId, input);
@@ -136,6 +137,12 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {d.decidedAt ? format(parseISO(d.decidedAt), "d MMM yyyy") : t("undated")}
                   </span>
+                  {d.meeting && (
+                    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      <NotebookPen className="size-3 shrink-0" />
+                      <span className="truncate">{t("fromMeeting", { title: d.meeting.title || t("untitledMeeting") })}</span>
+                    </span>
+                  )}
                 </div>
                 <div className={cn("font-medium", d.status === "superseded" && "text-muted-foreground")}>{d.title}</div>
                 {d.decision.trim() && (

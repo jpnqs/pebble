@@ -93,7 +93,9 @@
     "undo": "Undo",
     "error": "That didn't work. Please try again.",
     "contextLabel": "Context",
-    "decisionLabel": "Decision"
+    "decisionLabel": "Decision",
+    "fromMeeting": "from {title}",
+    "untitledMeeting": "a meeting"
   },
   "field": {
     "label": "Project",

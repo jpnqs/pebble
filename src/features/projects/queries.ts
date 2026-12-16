@@ -5,7 +5,7 @@ import "server-only";
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { decisions, projects, tasks, type Decision } from "@/db/schema";
+import { decisions, meetings, projects, tasks, type Decision } from "@/db/schema";
 import type { UserContext } from "@/server/context";
 import type { DecisionView, ProjectOption, ProjectSummary } from "./lib/types";
 
@@ -83,7 +83,8 @@ export async function getProject(ctx: Ctx, id: string) {
   return project ?? null;
 }
 
-export function toDecisionView(d: Decision): DecisionView {
+/** `meetingTitle` is the title of `d.meetingId`'s meeting (when the caller joined it). */
+export function toDecisionView(d: Decision, meetingTitle?: string | null): DecisionView {
   return {
     id: d.id,
     projectId: d.projectId,
@@ -93,15 +94,17 @@ export function toDecisionView(d: Decision): DecisionView {
     status: d.status,
     decidedAt: d.decidedAt,
     createdAt: new Date(d.createdAt).toISOString(),
+    meeting: d.meetingId ? { id: d.meetingId, title: meetingTitle ?? "" } : null,
   };
 }
 
 /** Decisions of a project: newest decision date first, undated (still open) ones on top. */
 export async function getDecisions(ctx: Ctx, projectId: string): Promise<DecisionView[]> {
   const rows = await db
-    .select()
+    .select({ decision: decisions, meetingTitle: meetings.title })
     .from(decisions)
+    .leftJoin(meetings, eq(meetings.id, decisions.meetingId))
     .where(and(eq(decisions.userId, ctx.userId), eq(decisions.projectId, projectId)))
     .orderBy(sql`${decisions.decidedAt} desc nulls first`, desc(decisions.createdAt));
-  return rows.map(toDecisionView);
+  return rows.map((r) => toDecisionView(r.decision, r.meetingTitle));
 }

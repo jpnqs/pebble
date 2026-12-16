@@ -11,7 +11,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { decisions, projects, tasks, type Project } from "@/db/schema";
+import { decisions, meetings, projects, tasks, type Decision, type Project } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
 import { notesFingerprint } from "@/lib/ai/fingerprint";
 import { askClaude } from "@/server/ai/claude";
@@ -74,6 +74,23 @@ async function ownedDecision(userId: string, id: string) {
   });
   if (!row) throw new Error("not_found");
   return row;
+}
+
+/** A decision with its meeting's title (for "from {meeting}"). */
+async function decisionView(row: Decision) {
+  if (!row.meetingId) return toDecisionView(row);
+  const meeting = await db.query.meetings.findFirst({ where: eq(meetings.id, row.meetingId), columns: { title: true } });
+  return toDecisionView(row, meeting?.title);
+}
+
+/** The meeting a restored decision came from, if it still exists and belongs to the user. */
+async function ownedMeetingId(userId: string, id: string | null | undefined) {
+  if (!id) return null;
+  const meeting = await db.query.meetings.findFirst({
+    where: and(eq(meetings.id, z.uuid().parse(id)), eq(meetings.userId, userId)),
+    columns: { id: true },
+  });
+  return meeting?.id ?? null;
 }
 
 // ── Reads ────────────────────────────────────────────────────────────────────
@@ -169,7 +186,7 @@ export async function deleteProject(id: string): Promise<ActionResult<DeletedPro
       db.select().from(decisions).where(eq(decisions.projectId, project.id)),
     ]);
     await db.delete(projects).where(eq(projects.id, project.id));
-    return done({ project, decisions: logged.map(toDecisionView), taskIds: linked.map((t) => t.id) });
+    return done({ project, decisions: logged.map((d) => toDecisionView(d)), taskIds: linked.map((t) => t.id) });
   } catch (e) {
     return fail(e);
   }
@@ -196,8 +213,9 @@ export async function restoreProject(snapshot: DeletedProject): Promise<ActionRe
       .returning();
     if (!restored) throw new Error("conflict");
     if (snapshot.decisions.length > 0) {
+      const meetingIds = await Promise.all(snapshot.decisions.map((d) => ownedMeetingId(ctx.userId, d.meeting?.id)));
       await db.insert(decisions).values(
-        snapshot.decisions.map((d) => ({
+        snapshot.decisions.map((d, i) => ({
           id: z.uuid().parse(d.id),
           userId: ctx.userId,
           projectId: restored.id,
@@ -208,6 +226,7 @@ export async function restoreProject(snapshot: DeletedProject): Promise<ActionRe
             status: d.status,
             decidedAt: d.decidedAt,
           }),
+          meetingId: meetingIds[i] ?? null,
           createdAt: new Date(d.createdAt),
         })),
       ).onConflictDoNothing();
@@ -238,7 +257,7 @@ export async function createDecision(projectId: string, input: DecisionInput): P
       .insert(decisions)
       .values({ userId: ctx.userId, projectId: project.id, ...data })
       .returning();
-    return done(toDecisionView(row!));
+    return done(await decisionView(row!));
   } catch (e) {
     return fail(e);
   }
@@ -250,7 +269,7 @@ export async function updateDecision(id: string, patch: Partial<DecisionInput>):
     const existing = await ownedDecision(ctx.userId, id);
     const data = decisionInput.partial().parse(patch);
     const [row] = await db.update(decisions).set(data).where(eq(decisions.id, existing.id)).returning();
-    return done(toDecisionView(row!));
+    return done(await decisionView(row!));
   } catch (e) {
     return fail(e);
   }
@@ -262,7 +281,7 @@ export async function deleteDecision(id: string): Promise<ActionResult<DecisionV
     const ctx = await getUserContext();
     const existing = await ownedDecision(ctx.userId, id);
     await db.delete(decisions).where(eq(decisions.id, existing.id));
-    return done(toDecisionView(existing));
+    return done(await decisionView(existing));
   } catch (e) {
     return fail(e);
   }
@@ -286,12 +305,13 @@ export async function restoreDecision(view: DecisionView): Promise<ActionResult<
         userId: ctx.userId,
         projectId: project.id,
         ...data,
+        meetingId: await ownedMeetingId(ctx.userId, view.meeting?.id),
         createdAt: new Date(view.createdAt),
       })
       .onConflictDoNothing()
       .returning();
     if (!row) throw new Error("conflict");
-    return done(toDecisionView(row));
+    return done(await decisionView(row));
   } catch (e) {
     return fail(e);
   }

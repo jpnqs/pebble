@@ -21,4 +21,6 @@ export type DecisionView = {
   status: "proposed" | "accepted" | "superseded";
   decidedAt: string | null;
   createdAt: string;
+  /** The meeting whose notes recorded it (`!decision` lines), if any. */
+  meeting: { id: string; title: string } | null;
 };
