@@ -41,7 +41,8 @@
     "over": "Over {target}.",
     "dropped": "Moved {title} to {target}.",
     "cancelled": "Cancelled. {title} stays where it was.",
-    "nowhere": "Not over a drop area."
+    "nowhere": "Not over a drop area.",
+    "lightest": "Lightest day"
   },
   "move": "Move",
   "timeline": {

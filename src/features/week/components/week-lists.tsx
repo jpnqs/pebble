@@ -4,6 +4,7 @@
  * The week's task lists (one per day, the tray, the unplanned Inbox), each a drop area wrapping a
  * regular `TaskList`, in two shapes: compact columns for wide screens, stacked sections for phones.
  */
+import { useDndContext } from "@dnd-kit/core";
 import { format, parseISO } from "date-fns";
 import { CalendarDays, CalendarRange, Inbox } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -20,6 +21,7 @@ import {
   type TaskView,
 } from "@/features/tasks";
 import { cn } from "@/lib/utils";
+import { lightestDayAhead, loadAfterDrop, loadsWithout } from "../lib/drag-hint";
 import { dropId, type WeekDayInfo } from "../lib/week";
 import { CapacityBar, COMPACT_LIST, COMPACT_PAST_LIST, dropHighlight } from "./parts";
 import { DragSurface, useWeekDroppable } from "./week-dnd";
@@ -80,12 +82,33 @@ function MoveButton({ task, ctx }: { task: TaskView; ctx: TaskListCtx }) {
 
 // ── Day ──────────────────────────────────────────────────────────────────────
 
+/** What a day needs to know about the whole week for the drag hint. */
+export type WeekLoad = { days: WeekDayInfo[]; planned: TaskView[] };
+
+/**
+ * While a task is dragged: how full this day would get with it, and whether this is the lightest
+ * day ahead (both null when nothing is being dragged).
+ */
+function useDragHint(day: WeekDayInfo, week: WeekLoad) {
+  const { active } = useDndContext();
+  const dragged = (active?.data.current?.task as TaskView | undefined) ?? null;
+  return useMemo(() => {
+    if (!dragged || day.isPast) return null;
+    const loads = loadsWithout(week.planned, dragged);
+    return {
+      after: loadAfterDrop(loads, day.date, dragged),
+      lightest: lightestDayAhead(week.days, loads) === day.date && dragged.scheduledDate !== day.date,
+    };
+  }, [dragged, day, week]);
+}
+
 export function DayList({
   day,
   tasks,
   ctx,
   capacityMin,
   layout,
+  week,
 }: {
   day: WeekDayInfo;
   /** This day's tasks from the server (others join through the match rule). */
@@ -93,6 +116,7 @@ export function DayList({
   ctx: TaskListCtx;
   capacityMin: number;
   layout: Layout;
+  week: WeekLoad;
 }) {
   const t = useTranslations("week");
   const duration = useDuration();
@@ -105,11 +129,22 @@ export function DayList({
   const fullLabel = format(date, "EEEE, d MMMM");
   const { setNodeRef, isOver } = useWeekDroppable({ kind: "day", date: day.date }, dropId({ kind: "day", date: day.date }), fullLabel, day.isPast);
   const renderActions = useMemo(() => rowActions(layout, ctx), [layout, ctx]);
+  const hint = useDragHint(day, week);
+  const showAfter = hint !== null && isOver;
+  const lightest = hint?.lightest === true && !isOver;
 
-  const estimate = planned > 0 && (
-    <span className={cn("tabular-nums", over && "text-chart-2")} title={over ? t("day.over") : undefined}>
-      {t("day.estimate", { planned: duration(planned), capacity: duration(capacityMin) })}
+  const estimate = showAfter ? (
+    <span className={cn("font-medium text-foreground tabular-nums", hint.after > capacityMin && "text-chart-2")} aria-live="polite">
+      {t("day.estimate", { planned: duration(hint.after), capacity: duration(capacityMin) })}
     </span>
+  ) : lightest ? (
+    <span className="font-medium text-primary">{t("drag.lightest")}</span>
+  ) : (
+    planned > 0 && (
+      <span className={cn("tabular-nums", over && "text-chart-2")} title={over ? t("day.over") : undefined}>
+        {t("day.estimate", { planned: duration(planned), capacity: duration(capacityMin) })}
+      </span>
+    )
   );
 
   const list = (
@@ -138,6 +173,7 @@ export function DayList({
           day.isToday ? "border-primary/25 bg-accent/35" : "border-border/70 bg-card/40",
           day.isPast && "opacity-60 saturate-50 hover:opacity-90",
           dropHighlight(isOver),
+          lightest && "border-primary/40 border-dashed",
         )}
       >
         <header className="space-y-1.5 px-2 pt-2 pb-2">
@@ -155,7 +191,7 @@ export function DayList({
             </span>
           </div>
           <div className="flex min-h-4 items-center text-[11px] text-muted-foreground">{estimate}</div>
-          <CapacityBar planned={planned} capacity={capacityMin} />
+          <CapacityBar planned={showAfter ? hint.after : planned} capacity={capacityMin} />
         </header>
         <div className="min-h-24 flex-1">{list}</div>
       </section>
@@ -166,7 +202,11 @@ export function DayList({
     <section
       ref={setNodeRef}
       aria-label={fullLabel}
-      className={cn("rounded-2xl transition-[background-color,box-shadow] duration-200", dropHighlight(isOver))}
+      className={cn(
+        "rounded-2xl transition-[background-color,box-shadow] duration-200",
+        dropHighlight(isOver),
+        lightest && "ring-1 ring-primary/25",
+      )}
     >
       <header
         className={cn(
@@ -183,7 +223,9 @@ export function DayList({
         )}
         <span className="ml-auto text-xs text-muted-foreground">{estimate}</span>
       </header>
-      {planned > 0 && <CapacityBar planned={planned} capacity={capacityMin} className="mx-1 mb-1" />}
+      {(planned > 0 || showAfter) && (
+        <CapacityBar planned={showAfter ? hint.after : planned} capacity={capacityMin} className="mx-1 mb-1" />
+      )}
       <div className={cn(day.isPast && "opacity-70")}>{list}</div>
     </section>
   );

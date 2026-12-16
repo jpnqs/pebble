@@ -70,6 +70,7 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
   );
   const planned = useResolvedTasks(tasks, { listId: "week:all", match: inWeek });
   const plannedMin = sumEstimates(planned);
+  const weekLoad = useMemo(() => ({ days, planned }), [days, planned]);
   const weekCapacity = capacityMin * WEEK_CAPACITY_DAYS;
 
   const go = (start: string) => router.push(weekHref(start, thisWeekStart));
@@ -180,6 +181,7 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
                       ctx={ctx}
                       capacityMin={capacityMin}
                       layout="columns"
+                      week={weekLoad}
                     />
                   ))}
                 </div>
@@ -204,6 +206,7 @@ export function WeekView({ weekStart, thisWeekStart, tasks, inbox, ctx, capacity
                     ctx={ctx}
                     capacityMin={capacityMin}
                     layout="stack"
+                    week={weekLoad}
                   />
                 ))}
             </div>
