@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import type { Placement } from "@/lib/tasks/placement";
 import type { CreateTaskInput } from "@/server/tasks/actions";
+import { TITLE_MAX } from "../lib/model";
 import type { TaskActions } from "../use-task-actions";
 
 /** Inline "Add task" row at the bottom of a list. Enter adds and keeps the input open for the next one. */
@@ -25,6 +26,8 @@ export function AddTaskRow({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  // Esc closes without adding; the blur that follows must not add the typed text after all.
+  const cancelledRef = useRef(false);
 
   function submit() {
     const value = title.trim();
@@ -59,20 +62,24 @@ export function AddTaskRow({
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") {
             e.preventDefault();
             submit();
           } else if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
+            cancelledRef.current = true;
             setTitle("");
             setOpen(false);
           }
         }}
         onBlur={() => {
-          submit();
+          if (!cancelledRef.current) submit();
+          cancelledRef.current = false;
           setOpen(false);
         }}
+        maxLength={TITLE_MAX}
         placeholder={t("placeholder")}
         aria-label={label ?? t("label")}
         className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70 md:text-sm"

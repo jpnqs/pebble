@@ -42,5 +42,5 @@ export { TASK_LIST_SHORTCUTS } from "./shortcuts";
 
 // Types and helpers
 export type { TaskListCtx, TaskView } from "./lib/model";
-export { sumEstimates, splitFocus, placementOf } from "./lib/model";
+export { sumEstimates, splitFocus, placementOf, TITLE_MAX } from "./lib/model";
 export { projectColor } from "./lib/project-color";

@@ -20,6 +20,8 @@ export type CreatedTask = { task: TaskView; listId: string; realId?: string };
 
 export const TEMP_PREFIX = "temp-";
 export const isTempId = (id: string) => id.startsWith(TEMP_PREFIX);
+/** Longest task title the server accepts (`createTask` / `updateTask`). */
+export const TITLE_MAX = 500;
 
 /** The placement that puts a task back where it is now (used for undo). */
 export function placementOf(task: Pick<TaskView, "list" | "scheduledDate" | "scheduledWeek">): Placement {

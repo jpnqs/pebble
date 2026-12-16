@@ -12,6 +12,7 @@ import { createTask, deleteTask, restoreTask, setTaskStatus } from "@/server/tas
 import { cn } from "@/lib/utils";
 import { suggestSteps } from "../ai-actions";
 import { TaskCheckbox } from "../components/task-checkbox";
+import { TITLE_MAX } from "../lib/model";
 import { optimistic } from "../lib/optimistic-store";
 import { buddy } from "@/features/buddy/store";
 
@@ -174,13 +175,14 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void add();
             }
           }}
           placeholder={t("addSubtask")}
           aria-label={t("addSubtask")}
+          maxLength={TITLE_MAX}
           className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
         />
         {ai && !ideas && (

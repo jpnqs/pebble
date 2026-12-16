@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { currentQuickPlacement, PlacementPicker, QUICK_PLACEMENTS } from "../components/placement-picker";
 import { PRIORITY_COLOR, useDayLabel, useDuration } from "../components/task-meta";
 import { RECURRENCE_PRESETS } from "@/lib/tasks/recurrence";
-import { shortTime, type TaskListCtx, type TaskView } from "../lib/model";
+import { shortTime, TITLE_MAX, type TaskListCtx, type TaskView } from "../lib/model";
 import {
   describeRecurrence,
   planNextOccurrence,
@@ -149,13 +149,14 @@ export function TaskDetailBody({
           else flushTitle();
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             flushTitle();
             e.currentTarget.blur();
           }
         }}
         aria-label={t("detail.title")}
+        maxLength={TITLE_MAX}
         className={cn(
           "field-sizing-content w-full resize-none bg-transparent text-xl leading-snug font-semibold tracking-tight outline-none",
           task.status === "done" && "text-muted-foreground line-through",
