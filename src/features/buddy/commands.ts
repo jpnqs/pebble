@@ -64,7 +64,8 @@ export function useBuddyCommands(): PaletteCommand[] {
       keywords: ["pebble", "buddy", "mascot", "maskottchen", "companion", "blob"],
       run: () => {
         setBuddyHidden(!hidden);
-        toast(hidden ? t("shown") : t("hidden"));
+        if (hidden) toast(t("shown"));
+        else toast(t("hidden"), { action: { label: t("help.undo"), onClick: () => setBuddyHidden(false) } });
       },
     },
   ];
