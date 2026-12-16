@@ -22,12 +22,16 @@ import {
 import { draftTask, placementOf, TEMP_PREFIX, type TaskListCtx, type TaskView } from "./lib/model";
 import { optimistic } from "./lib/optimistic-store";
 import { UndoStack } from "./lib/undo-stack";
+import { useTaskErrorMessage } from "./use-task-error";
 import { buddy } from "@/features/buddy/store";
 
 /** Session-wide undo stack (Ctrl/⌘ Z pops it, toasts take their own entry). */
 const undoStack = new UndoStack();
 let tempCounter = 0;
 let undoCounter = 0;
+
+/** A draft whose create failed has no server id: report it like a vanished task. */
+const MISSING = { ok: false, error: "not_found", code: "not_found" } as const;
 
 /** Undo the most recent task action. Returns false when there is nothing to undo. */
 export function undoLast() {
@@ -52,6 +56,7 @@ type PlaceKey = Placement["kind"];
  */
 export function useTaskActions(ctx: TaskListCtx) {
   const t = useTranslations("tasks");
+  const errorMessage = useTaskErrorMessage();
   const { today, weekStartsOn } = ctx;
 
   return useMemo(() => {
@@ -65,7 +70,7 @@ export function useTaskActions(ctx: TaskListCtx) {
 
     const failed = (res: ActionResult<unknown>) => {
       if (res.ok) return false;
-      toast.error(res.error === "focus_limit" ? t("toast.focusLimit") : t("toast.error"));
+      toast.error(errorMessage(res));
       return true;
     };
 
@@ -124,7 +129,7 @@ export function useTaskActions(ctx: TaskListCtx) {
       const settle = optimistic.patch(task.id, { status, completedAt: status === "done" ? new Date() : null });
       if (status === "done" && withUndo) buddy.celebrate();
       const id = await optimistic.resolveId(task.id);
-      const res = id ? await setTaskStatus(id, status) : ({ ok: false, error: "missing" } as const);
+      const res = id ? await setTaskStatus(id, status) : MISSING;
       if (failed(res) || !res.ok) return settle(prev);
       settle();
       // Reopening a recurring task removed its untouched next occurrence: hide it everywhere now.
@@ -158,7 +163,7 @@ export function useTaskActions(ctx: TaskListCtx) {
         on ? { ...placementPatch({ kind: "today" }, placeCtx, task), focusDate: today } : { focusDate: null },
       );
       const id = await optimistic.resolveId(task.id);
-      const res = id ? await setFocus(id, on) : ({ ok: false, error: "missing" } as const);
+      const res = id ? await setFocus(id, on) : MISSING;
       if (failed(res)) return settle(prev);
       settle();
       if (withUndo) {
@@ -178,7 +183,7 @@ export function useTaskActions(ctx: TaskListCtx) {
       async move(task: TaskView, placement: Placement) {
         const settle = optimistic.patch(task.id, placementPatch(placement, placeCtx, task));
         const id = await optimistic.resolveId(task.id);
-        const res = id ? await moveTask(id, placement) : ({ ok: false, error: "missing" } as const);
+        const res = id ? await moveTask(id, placement) : MISSING;
         if (failed(res)) return settle(placeFields(task));
         settle();
         offerUndo(placeLabel(placement), () => restorePlace(task));
@@ -201,7 +206,7 @@ export function useTaskActions(ctx: TaskListCtx) {
       async remove(task: TaskView) {
         const settle = optimistic.remove(task.id);
         const id = await optimistic.resolveId(task.id);
-        const res = id ? await deleteTask(id) : ({ ok: false, error: "missing" } as const);
+        const res = id ? await deleteTask(id) : MISSING;
         if (failed(res) || !res.ok) return settle(true);
         settle();
         const deleted = res.data;
@@ -220,7 +225,7 @@ export function useTaskActions(ctx: TaskListCtx) {
         const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof TaskView]])) as Partial<TaskView>;
         const settle = optimistic.patch(task.id, patch as Partial<TaskView>);
         const id = await optimistic.resolveId(task.id);
-        const res = id ? await updateTask(id, patch) : ({ ok: false, error: "missing" } as const);
+        const res = id ? await updateTask(id, patch) : MISSING;
         if (failed(res)) {
           settle(prev);
           return false;
@@ -240,7 +245,7 @@ export function useTaskActions(ctx: TaskListCtx) {
           Promise.all(ids.map((x) => (x ? optimistic.resolveId(x) : Promise.resolve(null))));
         const settle = optimistic.patch(task.id, { rank: to.rank });
         const [id, beforeId, afterId] = await serverIds([task.id, to.beforeId, to.afterId]);
-        const res = id ? await reorderTask(id, beforeId ?? null, afterId ?? null) : ({ ok: false, error: "missing" } as const);
+        const res = id ? await reorderTask(id, beforeId ?? null, afterId ?? null) : MISSING;
         if (failed(res)) return settle({ rank: task.rank });
         settle();
         offerUndo(
@@ -280,7 +285,7 @@ export function useTaskActions(ctx: TaskListCtx) {
         return request;
       },
     };
-  }, [t, today, weekStartsOn]);
+  }, [t, errorMessage, today, weekStartsOn]);
 }
 
 export type TaskActions = ReturnType<typeof useTaskActions>;

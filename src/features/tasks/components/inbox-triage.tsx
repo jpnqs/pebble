@@ -19,6 +19,7 @@ import { triageInbox } from "../ai-actions";
 import type { TriageSuggestion } from "../lib/ai";
 import type { TaskListCtx, TaskView } from "../lib/model";
 import { optimistic } from "../lib/optimistic-store";
+import { useTaskErrorMessage } from "../use-task-error";
 import { buddy } from "@/features/buddy/store";
 
 type State = { status: "idle" } | { status: "thinking" } | { status: "review"; items: TriageSuggestion[] };
@@ -29,6 +30,7 @@ type State = { status: "idle" } | { status: "thinking" } | { status: "review"; i
  */
 export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx: TaskListCtx; className?: string }) {
   const t = useTranslations("tasks.triage");
+  const errorMessage = useTaskErrorMessage();
   const linkSyncToast = useLinkSyncToast();
   const tq = useTranslations("quickAdd");
   const labels = useQuickAddLabels(ctx.today);
@@ -82,8 +84,10 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
           : null,
       ]);
       settle();
-      if (results.some((r) => r && !r.ok)) {
-        toast.error(t("error"));
+      const failure = results.find((r) => r && !r.ok);
+      if (failure && !failure.ok) {
+        // A specific reason (gone, too long, …) goes under the general line; "unknown" would only repeat it.
+        toast.error(t("error"), failure.code === "unknown" ? undefined : { description: errorMessage(failure) });
         break;
       }
       const linked = results[2];

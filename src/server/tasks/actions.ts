@@ -17,13 +17,20 @@ import {
   occurrenceCopy,
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
+import { TaskActionError, taskErrorCode, type TaskErrorCode } from "@/lib/tasks/errors";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import { syncLinkedPeople, type LinkSync } from "@/server/connections/send";
 import { syncHandoffs } from "@/server/connections/sync";
 import { getUserContext } from "@/server/context";
 import { resolvePersonId, resolveProjectId } from "./resolve";
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+/**
+ * A failure carries a stable `code` (see `lib/tasks/errors.ts`; show it with `useTaskErrorMessage()`).
+ * `error` repeats the code for older callers; it is never raw error text.
+ */
+export type ActionResult<T = undefined> =
+  | { ok: true; data: T }
+  | { ok: false; error: TaskErrorCode; code: TaskErrorCode };
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hhmm = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/);
@@ -89,15 +96,19 @@ function done<T>(data: T): ActionResult<T> {
   return { ok: true, data };
 }
 
+function failWith(code: TaskErrorCode): ActionResult<never> {
+  return { ok: false, error: code, code };
+}
+
 function fail(error: unknown): ActionResult<never> {
-  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
-  console.error(error);
-  return { ok: false, error: error instanceof Error ? error.message : "Something went wrong" };
+  const code = taskErrorCode(error);
+  if (code === "unknown" || code === "conflict") console.error(error);
+  return failWith(code);
 }
 
 async function ownedTask(userId: string, id: string) {
   const task = await db.query.tasks.findFirst({ where: and(eq(tasks.id, id), eq(tasks.userId, userId)) });
-  if (!task) throw new Error("Task not found");
+  if (!task) throw new TaskActionError("not_found", "Task not found");
   return task;
 }
 
@@ -329,7 +340,7 @@ export async function setFocus(id: string, focused: boolean): Promise<ActionResu
         .where(and(eq(tasks.userId, ctx.userId), eq(tasks.focusDate, ctx.today), eq(tasks.status, "open")))) as [
         { count: number },
       ];
-      if (count >= MAX_FOCUS && current.focusDate !== ctx.today) return { ok: false, error: "focus_limit" };
+      if (count >= MAX_FOCUS && current.focusDate !== ctx.today) return failWith("focus_limit");
     }
     const patch = focused
       ? { ...placementPatch({ kind: "today" }, ctx, current), focusDate: ctx.today }

@@ -322,5 +322,13 @@
     "emptySearch": "Nothing matches “{q}” in titles or notes.",
     "clearFilters": "Clear filters",
     "keepTyping": "Keep typing to search…"
+  },
+  "errors": {
+    "not_found": "This task isn't there anymore. Maybe it was deleted elsewhere.",
+    "invalid": "That didn't look quite right. Please check and try again.",
+    "too_long": "That's a bit long. Try something shorter.",
+    "conflict": "Something changed at the same time. Please try again.",
+    "focus_limit": "Three focus tasks is plenty. Unstar one first.",
+    "unknown": "That didn't work. Please try again."
   }
 }

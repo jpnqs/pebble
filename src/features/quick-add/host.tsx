@@ -33,6 +33,7 @@ import { AddedToast, placeHref } from "./added-toast";
 import { spokenToQuickAdd } from "./voice";
 import { buddy } from "@/features/buddy/store";
 import { TITLE_MAX } from "@/features/tasks/lib/model";
+import { useTaskErrorMessage } from "@/features/tasks/use-task-error";
 
 // Last known options, so reopening is instant; refreshed in the background on every open.
 let cachedOptions: QuickAddOptionsData | null = null;
@@ -141,6 +142,7 @@ function QuickAddForm({
 }) {
   const t = useTranslations("quickAdd");
   const tAi = useTranslations("ai");
+  const errorMessage = useTaskErrorMessage();
   const router = useRouter();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useState(prefill);
@@ -242,6 +244,7 @@ function QuickAddForm({
     const res = await createTask(task.input);
     if (!res.ok) {
       toast.error(t("toast.error"), {
+        description: res.code === "unknown" ? undefined : errorMessage(res),
         action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
       });
       return;
@@ -249,7 +252,7 @@ function QuickAddForm({
     let focusLimited = false;
     if (task.focus) {
       const f = await setFocus(res.data.id, true);
-      focusLimited = !f.ok && f.error === "focus_limit";
+      focusLimited = !f.ok && f.code === "focus_limit";
     }
     let message = focusLimited ? t("toast.focusLimit") : labels.added(task.placement, task.projectName);
     if (to.sendTo) {
@@ -342,6 +345,7 @@ function QuickAddForm({
       const res = await createTask(draft.input);
       if (!res.ok) {
         toast.error(t("toast.error"), {
+          description: res.code === "unknown" ? undefined : errorMessage(res),
           action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
         });
         break;

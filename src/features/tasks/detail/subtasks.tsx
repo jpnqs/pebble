@@ -14,6 +14,7 @@ import { suggestSteps } from "../ai-actions";
 import { TaskCheckbox } from "../components/task-checkbox";
 import { TITLE_MAX } from "../lib/model";
 import { optimistic } from "../lib/optimistic-store";
+import { useTaskErrorMessage } from "../use-task-error";
 import { buddy } from "@/features/buddy/store";
 
 let tempSeq = 0;
@@ -31,6 +32,7 @@ function counts(list: Subtask[]) {
 /** Checklist of subtasks: Enter adds, checkbox toggles, × deletes (with undo). */
 export function Subtasks({ parentId, initial, ai = false }: { parentId: string; initial: Subtask[]; ai?: boolean }) {
   const t = useTranslations("tasks.detail");
+  const errorMessage = useTaskErrorMessage();
   const [items, setItems] = useState<Subtask[]>(initial);
   // The latest list, for undo toasts that outlive the render they were made in.
   const itemsRef = useRef(items);
@@ -67,7 +69,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
           : list.filter((s) => s.id !== temp.id),
       );
       if (!res.ok) {
-        toast.error(t("error"));
+        toast.error(errorMessage(res));
         break;
       }
     }
@@ -93,7 +95,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     const settle = update(next);
     const res = await createTask({ title: value, parentId });
     if (!res.ok) {
-      toast.error(t("error"));
+      toast.error(errorMessage(res));
       setItems((list) => list.filter((s) => s.id !== temp));
     } else {
       setItems((list) => list.map((s) => (s.id === temp ? { id: res.data.id, title: value, status: "open" } : s)));
@@ -107,7 +109,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     const settle = update(items.map((s) => (s.id === sub.id ? { ...s, status } : s)));
     const res = await setTaskStatus(sub.id, status);
     if (!res.ok) {
-      toast.error(t("error"));
+      toast.error(errorMessage(res));
       setItems((list) => list.map((s) => (s.id === sub.id ? sub : s)));
       return settle(counts(items));
     }
@@ -120,7 +122,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
     const settle = update(items.filter((s) => s.id !== sub.id));
     const res = await deleteTask(sub.id);
     if (!res.ok) {
-      toast.error(t("error"));
+      toast.error(errorMessage(res));
       setItems((list) => [...list.slice(0, index), sub, ...list.slice(index)]);
       return settle(counts(items));
     }
@@ -134,7 +136,7 @@ export function Subtasks({ parentId, initial, ai = false }: { parentId: string; 
           const back = update(restored);
           const again = await restoreTask(res.data);
           if (!again.ok) {
-            toast.error(t("error"));
+            toast.error(errorMessage(again));
             setItems((list) => list.filter((s) => s.id !== sub.id));
             return back(counts(restored.filter((s) => s.id !== sub.id)));
           }
