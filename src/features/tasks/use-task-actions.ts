@@ -229,15 +229,20 @@ export function useTaskActions(ctx: TaskListCtx) {
         to: { beforeId: string | null; afterId: string | null; rank: string },
         from: { beforeId: string | null; afterId: string | null },
       ) {
+        // Rows added a moment ago still carry a temporary id: send the server ids.
+        const serverIds = (ids: (string | null)[]) =>
+          Promise.all(ids.map((x) => (x ? optimistic.resolveId(x) : Promise.resolve(null))));
         const settle = optimistic.patch(task.id, { rank: to.rank });
-        const res = await reorderTask(task.id, to.beforeId, to.afterId);
+        const [id, beforeId, afterId] = await serverIds([task.id, to.beforeId, to.afterId]);
+        const res = id ? await reorderTask(id, beforeId ?? null, afterId ?? null) : ({ ok: false, error: "missing" } as const);
         if (failed(res)) return settle({ rank: task.rank });
         settle();
         offerUndo(
           t("toast.reordered"),
           async () => {
             const back = optimistic.patch(task.id, { rank: task.rank });
-            failed(await reorderTask(task.id, from.beforeId, from.afterId));
+            const [prevBefore, prevAfter] = await serverIds([from.beforeId, from.afterId]);
+            failed(await reorderTask(id!, prevBefore ?? null, prevAfter ?? null));
             back();
           },
           { toast: false },
