@@ -214,6 +214,26 @@ export async function moveTask(
   }
 }
 
+/**
+ * "Keep" on a Someday check-in: marks the task as touched now (or at `at`, to undo a keep) without
+ * changing anything else.
+ */
+export async function touchTask(id: string, at?: string): Promise<ActionResult<Task>> {
+  try {
+    const ctx = await getUserContext();
+    await ownedTask(ctx.userId, id);
+    const when = z.iso.datetime({ offset: true }).optional().parse(at);
+    const [task] = await db
+      .update(tasks)
+      .set({ updatedAt: when ? new Date(when) : new Date() })
+      .where(eq(tasks.id, id))
+      .returning();
+    return done(task!);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Move many tasks at once (routines: "move the rest to tomorrow"). */
 export async function moveTasks(ids: string[], placement: Placement): Promise<ActionResult<number>> {
   try {

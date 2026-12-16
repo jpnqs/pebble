@@ -82,6 +82,8 @@
     "focused": "Added to today's focus",
     "unfocused": "Removed from focus",
     "deleted": "Task deleted",
+    "kept": "Kept in Someday",
+    "letGo": "Let go. It's still in All tasks if you need it.",
     "reordered": "Reordered",
     "nothingToUndo": "Nothing to undo"
   },
@@ -134,7 +136,10 @@
     "subtitle": "Out of sight until your weekly review.",
     "empty": "Nothing parked here. Ideas for later can rest in Someday.",
     "promote": "Promote to this week",
-    "promoteShort": "This week"
+    "promoteShort": "This week",
+    "stillWanted": "Still want this?",
+    "keep": "Keep",
+    "letGo": "Let go"
   },
   "today": {
     "subtitleEmpty": "A clear day so far.",

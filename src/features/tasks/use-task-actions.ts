@@ -15,6 +15,7 @@ import {
   restoreTask,
   setFocus,
   setTaskStatus,
+  touchTask,
   updateTask,
   type ActionResult,
   type CreateTaskInput,
@@ -225,6 +226,35 @@ export function useTaskActions(ctx: TaskListCtx) {
         offerUndo(t("toast.deleted"), async () => {
           optimistic.unremove(task.id);
           failed(await restoreTask(deleted));
+        });
+      },
+
+      /** Someday check-in "Keep": counts as touched now (with undo). */
+      async keep(task: TaskView) {
+        const before = new Date(task.updatedAt);
+        const settle = optimistic.patch(task.id, { updatedAt: new Date() });
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await touchTask(id) : MISSING;
+        if (failed(res)) return settle({ updatedAt: before });
+        settle();
+        offerUndo(t("toast.kept"), async () => {
+          const back = optimistic.patch(task.id, { updatedAt: before });
+          failed(await touchTask(id!, before.toISOString()));
+          back();
+        });
+      },
+
+      /** Someday check-in "Let go": cancels the task (it stays findable in All tasks), with undo. */
+      async letGo(task: TaskView) {
+        const settle = optimistic.patch(task.id, { status: "cancelled" });
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await setTaskStatus(id, "cancelled") : MISSING;
+        if (failed(res)) return settle({ status: task.status });
+        settle();
+        offerUndo(t("toast.letGo"), async () => {
+          const back = optimistic.patch(task.id, { status: task.status });
+          failed(await setTaskStatus(id!, "open"));
+          back();
         });
       },
 
