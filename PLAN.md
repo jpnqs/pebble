@@ -269,3 +269,52 @@ Tables:
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks,
    `created_at` on `task_people` for an exact "waiting since"
+
+## Ideas (gathered in the 16 Dec 2026 polish pass, not decided)
+
+Each builds on data Pebble already keeps; none adds guilt, streaks outside Pebble Mode or unasked AI calls.
+
+**Towards Recaps (phase 12)**
+- Weekly review: a 7-dot "how it felt" strip in the wins step (`daily_logs.mood`, energy as fallback), the first piece of the week recap.
+- Evening wrap-up: a quiet "Focused 2× · 75 min" line from today's `focus_sessions`.
+- This Week: a "Last week" card (finished, moved) that offers to carry past-day leftovers into the any-day tray in one undoable step.
+- Morning plan greeting quotes last night's "went well" next to the task picked for today.
+
+**Planning**
+- Week drag: show how full the hovered day becomes ("2h 30 of 6h") and point at the lightest day ahead.
+- `D` then `1`–`7`: move the selected task to that weekday (next week if it has passed).
+- A task that comes back as a leftover a third time offers "Make it smaller?" (suggest steps) or Someday. Needs a small counter.
+- Someday: tasks untouched for 60+ days get a quiet "Still want this?" (Keep / Let go, with undo).
+- All tasks: save the current filters as a named view with its own palette command (jsonb in `user_settings`).
+- Quick add: `↑` in an empty field recalls the last few entries (per device).
+
+**People, projects and meetings**
+- A meeting with attendees shows "Waiting on {name}" and their 1:1 agenda next to the notes.
+- A notes line starting with `!decision` records a decision on the meeting's project, like `Ctrl Enter` does for tasks.
+- Batch nudge: pick several items due for a nudge from one person; Pebble drafts one message (one request, on click).
+- Projects overview: a quiet "last touched 12 days ago" line (tasks done, decisions, meetings).
+- A "Turn into a routine" action makes a custom checklist from a meeting's action items or a project's open steps.
+
+**Connections**
+- The invite page says "You're already connected with {name}" up front (needs `connectionBetween()` in `server/connections/queries.ts`).
+- Waiting on: a soft "Still waiting on {name}" for requests pending N days, with withdraw or a reply line.
+- An invite can carry a first task that arrives once they accept.
+- Person page: "This week with {name}": sent, done, waiting (`connection_events`, `handoffs`).
+
+**Well-being, Pebble and chat**
+- After a rough or low check-in, quietly offer "Breathe for a minute?" (never after other moods).
+- Pebble Mode: the streak pauses rather than breaks on days checked in as rough (mood never leaves the rule).
+- Mindful moments: one tap to use the span of today's timed tasks as the reminder window.
+- Chat: a "since last time" starter from data already there (requests that came back done, yesterday's finishes); no tokens until tapped.
+- Chat: `Ctrl+Enter` applies the latest suggestion card, `Esc` skips it.
+
+## Known rough edges (left on purpose in the polish pass)
+
+- Turning a meeting line into a task (`Ctrl Enter`) has no undo for the task itself.
+- Page `<title>`s are hardcoded English (needs `generateMetadata` + `getTranslations` everywhere).
+- "Waiting since" is the task's creation day: `task_people` has no `created_at` yet (see Later).
+- Accepting or declining an incoming request has no undo; removing the AI key has neither undo nor confirm.
+- Subtask titles can't be edited after adding; quick add with only tokens ("tomorrow") does nothing on Enter.
+- The mindful nudge has no `Esc` and a 32px close button; after a reload past "Time's up" focus may notify twice.
+- The mood CSV export doesn't escape cells starting with `=`, `+`, `-`, `@`.
+- `fail()` in `server/tasks/actions.ts` returns raw error text; stable codes would let every caller show friendly copy.
