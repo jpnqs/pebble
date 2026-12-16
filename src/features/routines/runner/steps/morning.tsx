@@ -296,7 +296,7 @@ export function IntentionStep() {
   const { data } = useRunner();
   const [value, setValue] = useStepValue<string>("intention", data.log.intention ?? "");
   useStepCommit(() => {
-    if ((value.trim() || null) !== data.log.intention) return saveDailyLog({ intention: value });
+    if ((value.trim() || null) !== data.log.intention) return saveDailyLog({ intention: value }, data.ctx.today);
   });
   return (
     <div className="space-y-8">

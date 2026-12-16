@@ -11,8 +11,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { dailyLogs, routineRuns, routines, weekLogs, type Routine } from "@/db/schema";
-import { addDaysISO } from "@/lib/dates";
+import { addDaysISO, weekStartOf } from "@/lib/dates";
 import { getUserContext } from "@/server/context";
+import { routineDay } from "./lib/day";
 import { isRoutineKey } from "./lib/steps";
 
 export type RoutineActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -134,7 +135,8 @@ export async function completeRun(runId: string, data?: Record<string, unknown>)
       .where(eq(routineRuns.id, run.id));
     if (run.routineKey === "morning") await upsertDailyLog(ctx.userId, run.date, { morningDoneAt: now });
     if (run.routineKey === "evening") await upsertDailyLog(ctx.userId, run.date, { eveningDoneAt: now });
-    if (run.routineKey === "weekly") await upsertWeekLog(ctx.userId, ctx.weekStart, { reviewedAt: now });
+    // The week the review was opened in, even when it ends after midnight in a new week.
+    if (run.routineKey === "weekly") await upsertWeekLog(ctx.userId, weekStartOf(run.date, ctx.weekStartsOn), { reviewedAt: now });
     return ok(null);
   } catch (e) {
     return fail(e);
@@ -207,13 +209,16 @@ const dailySchema = z
   .partial()
   .strict();
 
-/** Today's intention / energy / reflections (each optional). */
-export async function saveDailyLog(patch: z.input<typeof dailySchema>): Promise<RoutineActionResult> {
+/**
+ * Today's intention / energy / reflections (each optional). `day`: the day the routine was opened
+ * on, so a wrap-up that runs past midnight still writes to its own day (see lib/day.ts).
+ */
+export async function saveDailyLog(patch: z.input<typeof dailySchema>, day?: string): Promise<RoutineActionResult> {
   try {
     const ctx = await getUserContext();
     const data = dailySchema.parse(patch);
     if (Object.keys(data).length === 0) return ok(null, false);
-    await upsertDailyLog(ctx.userId, ctx.today, data);
+    await upsertDailyLog(ctx.userId, routineDay(day, ctx.today), data);
     return ok(null);
   } catch (e) {
     return fail(e);
@@ -227,13 +232,15 @@ const weekSchema = z.object({
   wins: optionalText.optional(),
 });
 
-export async function saveWeekLog(input: z.input<typeof weekSchema>): Promise<RoutineActionResult> {
+/** `day`: the day the review was opened on; "current" is that day's week (see lib/day.ts). */
+export async function saveWeekLog(input: z.input<typeof weekSchema>, day?: string): Promise<RoutineActionResult> {
   try {
     const ctx = await getUserContext();
     const { week, ...patch } = weekSchema.parse(input);
     const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     if (Object.keys(set).length === 0) return ok(null, false);
-    await upsertWeekLog(ctx.userId, week === "current" ? ctx.weekStart : addDaysISO(ctx.weekStart, 7), set);
+    const weekStart = weekStartOf(routineDay(day, ctx.today), ctx.weekStartsOn);
+    await upsertWeekLog(ctx.userId, week === "current" ? weekStart : addDaysISO(weekStart, 7), set);
     return ok(null);
   } catch (e) {
     return fail(e);

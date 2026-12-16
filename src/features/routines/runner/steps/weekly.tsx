@@ -22,7 +22,7 @@ export function WinsStep() {
   const done = tasks.filter((x) => x.status === "done");
   const [wins, setWins] = useStepValue<string>("wins", data.week.wins ?? "");
   useStepCommit(() => {
-    if ((wins.trim() || null) !== data.week.wins) return saveWeekLog({ week: "current", wins });
+    if ((wins.trim() || null) !== data.week.wins) return saveWeekLog({ week: "current", wins }, data.ctx.today);
   });
   return (
     <div className="space-y-8">
@@ -177,7 +177,7 @@ export function WeekIntentionStep() {
   const { data } = useRunner();
   const [value, setValue] = useStepValue<string>("weekIntention", data.week.nextIntention ?? "");
   useStepCommit(() => {
-    if ((value.trim() || null) !== data.week.nextIntention) return saveWeekLog({ week: "next", intention: value });
+    if ((value.trim() || null) !== data.week.nextIntention) return saveWeekLog({ week: "next", intention: value }, data.ctx.today);
   });
   return (
     <div className="space-y-8">

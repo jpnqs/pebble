@@ -11,6 +11,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { dailyLogs, userSettings } from "@/db/schema";
 import type { ISODate } from "@/lib/dates";
+import { routineDay } from "@/features/routines/lib/day";
 import { getUserContext } from "@/server/context";
 import { cleanTags, MOOD_NOTE_MAX, MOOD_TAGS, normalizeWellbeing, type MoodLevel, type MoodTag, type WellbeingSettings } from "./lib/mood";
 
@@ -52,9 +53,10 @@ export async function getTodayMood(): Promise<TodayMood> {
 
 /**
  * Save (part of) today's check-in; fields left out stay as they are. `mood: null` clears the
- * check-in (used by undo), together with its tags and note.
+ * check-in (used by undo), together with its tags and note. `day`: the evening wrap-up passes the
+ * day it was opened on, so a check-in just after midnight still belongs to the day it describes.
  */
-export async function saveMood(input: z.input<typeof checkInSchema>): Promise<MoodResult> {
+export async function saveMood(input: z.input<typeof checkInSchema>, day?: string): Promise<MoodResult> {
   const parsed = checkInSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const ctx = await getUserContext();
@@ -70,7 +72,7 @@ export async function saveMood(input: z.input<typeof checkInSchema>): Promise<Mo
   if (Object.keys(patch).length === 0) return { ok: true };
   await db
     .insert(dailyLogs)
-    .values({ userId: ctx.userId, date: ctx.today, ...patch })
+    .values({ userId: ctx.userId, date: routineDay(day, ctx.today), ...patch })
     .onConflictDoUpdate({ target: [dailyLogs.userId, dailyLogs.date], set: patch });
   return done();
 }

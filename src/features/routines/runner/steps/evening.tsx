@@ -4,6 +4,7 @@ import { CalendarRange, Check, Cloud, Pin, Sunrise } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { MicButton } from "@/components/mic-button";
 import { Input } from "@/components/ui/input";
 import { buddy } from "@/features/buddy/store";
@@ -181,21 +182,29 @@ export function EnergyDots({ value, onChange, label }: { value: number | null; o
 
 export function ReflectionStep() {
   const t = useTranslations("routines.steps.reflection");
+  const tr = useTranslations("routines.runner");
   const { data } = useRunner();
   const [energy, setEnergy] = useStepValue<number | null>("energy", data.log.energy);
   const [wentWell, setWentWell] = useStepValue<string>("wentWell", data.log.wentWell ?? "");
   const [gotInWay, setGotInWay] = useStepValue<string>("gotInWay", data.log.gotInWay ?? "");
   const [mood, setMood] = useStepValue<number | null>("mood", data.log.mood);
 
-  /** Saved right away, like the check-in on Today (it is the same check-in). */
+  /** Saved right away, like the check-in on Today (it is the same check-in), on the day this run belongs to. */
   function pickMood(level: MoodLevel) {
     if (level === mood) return;
+    const before = mood;
     setMood(level);
     buddy.feel(reactionFor(level));
-    void saveMood({ mood: level });
+    void saveMood({ mood: level }, data.ctx.today)
+      .catch(() => ({ ok: false as const }))
+      .then((res) => {
+        if (res.ok) return;
+        setMood(before);
+        toast.error(tr("saveError"));
+      });
   }
 
-  useStepCommit(() => saveDailyLog({ energy, wentWell, gotInWay }));
+  useStepCommit(() => saveDailyLog({ energy, wentWell, gotInWay }, data.ctx.today));
   useStepKeys((e, typing) => {
     const i = digitIndex(e);
     if (typing || i < 0 || i > 4) return false;
