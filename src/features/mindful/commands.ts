@@ -8,7 +8,7 @@ import type { PaletteCommand } from "@/components/shell/commands";
 import { SHORTCUTS } from "@/components/shell/shortcuts";
 import { anyReminderOn } from "./lib/schedule";
 import { logMomentWithToast } from "./log";
-import { isPausedToday, mindful, useMindfulConfig } from "./store";
+import { isPausedToday, mindful, readNudgeState, useMindfulConfig, writeNudgeState } from "./store";
 
 /** Palette commands contributed by mindful moments. */
 export function useMindfulCommands(): PaletteCommand[] {
@@ -17,7 +17,13 @@ export function useMindfulCommands(): PaletteCommand[] {
   const config = useMindfulConfig();
   const remindersOn = config ? anyReminderOn(config.settings) : false;
   const paused = remindersOn && typeof window !== "undefined" && isPausedToday();
-  const messages = { ok: t("logged"), error: t("nudge.error") };
+  const messages = { ok: t("logged"), error: t("nudge.error"), undo: t("undo") };
+  /** Pausing or resuming can be taken back: the timers return to how they were. */
+  const withUndo = (message: string, change: () => void) => {
+    const before = readNudgeState();
+    change();
+    toast(message, { action: { label: t("undo"), onClick: () => writeNudgeState(before) } });
+  };
 
   return [
     {
@@ -54,10 +60,7 @@ export function useMindfulCommands(): PaletteCommand[] {
                 label: t("commands.resume"),
                 icon: BellRing,
                 keywords: ["reminders", "mindful", "nudges"],
-                run: () => {
-                  mindful.resume();
-                  toast(t("resumed"));
-                },
+                run: () => withUndo(t("resumed"), mindful.resume),
               }
             : {
                 id: "mindful-pause",
@@ -65,10 +68,7 @@ export function useMindfulCommands(): PaletteCommand[] {
                 label: t("commands.pause"),
                 icon: BellOff,
                 keywords: ["reminders", "mindful", "nudges", "quiet", "mute"],
-                run: () => {
-                  mindful.pauseToday();
-                  toast(t("paused"));
-                },
+                run: () => withUndo(t("paused"), mindful.pauseToday),
               },
         ]
       : []),

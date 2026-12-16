@@ -5,7 +5,7 @@
  * (completed routine_runs with key "stand" / "walk", so they show in the rhythm dots). Every action
  * is scoped to the signed-in user via `getUserContext()`.
  */
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -68,17 +68,38 @@ export async function saveMindfulSettings(input: MindfulSettings): Promise<Mindf
 const loggable = z.enum(["stand", "walk"]);
 
 /** Note a stand-up or walk for today (counts in the rhythm dots; nothing else depends on it). */
-export async function logMoment(kind: "stand" | "walk"): Promise<MindfulResult> {
+export async function logMoment(kind: "stand" | "walk"): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const parsed = loggable.safeParse(kind);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const ctx = await getUserContext();
-  await db.insert(routineRuns).values({
-    userId: ctx.userId,
-    routineKey: parsed.data,
-    date: ctx.today,
-    completedAt: new Date(),
-    data: { moment: true },
-  });
+  const [row] = await db
+    .insert(routineRuns)
+    .values({
+      userId: ctx.userId,
+      routineKey: parsed.data,
+      date: ctx.today,
+      completedAt: new Date(),
+      data: { moment: true },
+    })
+    .returning({ id: routineRuns.id });
+  revalidatePath("/routines");
+  return { ok: true, id: row!.id };
+}
+
+/** Undo a logged stand-up or walk (only those: never another routine's run). */
+export async function unlogMoment(id: string): Promise<MindfulResult> {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const ctx = await getUserContext();
+  await db
+    .delete(routineRuns)
+    .where(
+      and(
+        eq(routineRuns.id, parsed.data),
+        eq(routineRuns.userId, ctx.userId),
+        inArray(routineRuns.routineKey, loggable.options),
+      ),
+    );
   revalidatePath("/routines");
   return { ok: true };
 }

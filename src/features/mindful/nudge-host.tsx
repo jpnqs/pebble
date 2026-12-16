@@ -38,6 +38,7 @@ function dialogOpen() {
  */
 export function MindfulHost() {
   const t = useTranslations("mindful.nudge");
+  const tm = useTranslations("mindful");
   const router = useRouter();
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
@@ -132,7 +133,7 @@ export function MindfulHost() {
 
   function done(kind: "stand" | "walk") {
     setDue(null);
-    void logMomentWithToast(kind, { ok: t("nice"), error: t("error") });
+    void logMomentWithToast(kind, { ok: t("nice"), error: t("error"), undo: tm("undo") });
   }
 
   function later() {

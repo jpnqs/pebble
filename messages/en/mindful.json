@@ -60,7 +60,7 @@
     "notificationsHint": "Also remind me when Pebble is in a background tab. Only on this device.",
     "notificationsBlocked": "Notifications are blocked for Pebble in this browser. Allow them in the site settings to use this.",
     "notificationsUnsupported": "This browser can't show notifications.",
-    "skipsWhen": "Pebble waits while you're in focus mode, in a routine or in a timed block on Today.",
+    "skipsWhen": "Pebble waits while you're focusing, in a routine, playing in Pebble Mode or in a timed block on Today.",
     "daysShort": {
       "0": "Sun",
       "1": "Mon",
@@ -81,5 +81,6 @@
   },
   "paused": "Reminders paused until tomorrow.",
   "resumed": "Reminders are back on.",
-  "logged": "Noted. Nice break."
+  "logged": "Noted. Nice break.",
+  "undo": "Undo"
 }
