@@ -15,6 +15,12 @@ export function useQuickAddLabels(today: string) {
     [t, today],
   );
 
+  /** `day` for use inside a sentence: "Due today", not "Due Today". */
+  const dayInline = useCallback(
+    (iso: string) => formatDay(iso, today, { today: t("inline.today"), tomorrow: t("inline.tomorrow"), yesterday: t("inline.yesterday") }),
+    [t, today],
+  );
+
   const place = useCallback(
     (p: Placement) => {
       switch (p.kind) {
@@ -64,5 +70,30 @@ export function useQuickAddLabels(today: string) {
     [t],
   );
 
-  return { day, place, estimate, recurrence };
+  /** Toast for a new task: "Added to Inbox", "Added to Platform", "Planned for tomorrow". */
+  const added = useCallback(
+    (p: Placement, projectName?: string) => {
+      switch (p.kind) {
+        case "inbox":
+        case "today":
+        case "someday":
+          return t("toast.addedTo", { place: t(`chips.${p.kind}`) });
+        case "anytime":
+          return t("toast.addedTo", { place: projectName ?? t("chips.anytime") });
+        case "tomorrow":
+        case "thisWeek":
+        case "nextWeek":
+          return t("toast.plannedFor", { when: t(`inline.${p.kind}`) });
+        case "date":
+          return p.date === today
+            ? t("toast.addedTo", { place: t("chips.today") })
+            : t("toast.plannedFor", { when: dayInline(p.date) });
+        case "week":
+          return t("toast.plannedFor", { when: t("inline.week", { date: format(parseISO(p.weekStart), "d MMM") }) });
+      }
+    },
+    [t, today, dayInline],
+  );
+
+  return { day, dayInline, place, added, estimate, recurrence };
 }

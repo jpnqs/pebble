@@ -34,7 +34,7 @@ export function draftChips(draft: AiDraft, labels: ReturnType<typeof useQuickAdd
   const { input } = draft;
   const chips: Chip[] = [{ key: "place", kind: "date", label: labels.place(input.placement) }];
   if (input.scheduledTime) chips.push({ key: "time", kind: "time", label: input.scheduledTime });
-  if (input.dueDate) chips.push({ key: "due", kind: "due", label: t("chips.due", { date: labels.day(input.dueDate) }) });
+  if (input.dueDate) chips.push({ key: "due", kind: "due", label: t("chips.due", { date: labels.dayInline(input.dueDate) }) });
   if (draft.projectName) {
     chips.push({
       key: "project",
@@ -50,7 +50,7 @@ export function draftChips(draft: AiDraft, labels: ReturnType<typeof useQuickAdd
             key: `w-${p.name}`,
             kind: "waiting",
             label: p.followUpDate
-              ? t("ai.waitingUntil", { name: p.name, date: labels.day(p.followUpDate) })
+              ? t("ai.waitingUntil", { name: p.name, date: labels.dayInline(p.followUpDate) })
               : t("chips.waiting", { name: p.name }),
           }
         : { key: `p-${p.name}`, kind: "person", label: `@${p.name}` },

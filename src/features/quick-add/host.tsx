@@ -229,7 +229,6 @@ function QuickAddForm({
     const source = text;
     const task = built;
     const to = recipient;
-    const place = task.placement.kind === "anytime" && task.projectName ? task.projectName : labels.place(task.placement);
 
     if (stayOpen) {
       setText("");
@@ -252,7 +251,7 @@ function QuickAddForm({
       const f = await setFocus(res.data.id, true);
       focusLimited = !f.ok && f.error === "focus_limit";
     }
-    let message = focusLimited ? t("toast.focusLimit") : t("toast.addedTo", { place });
+    let message = focusLimited ? t("toast.focusLimit") : labels.added(task.placement, task.projectName);
     if (to.sendTo) {
       const sent = await sendTask({ taskId: res.data.id, connectionId: to.sendTo.connectionId }).catch(() => ({
         ok: false as const,
@@ -351,9 +350,7 @@ function QuickAddForm({
     }
     if (ids.length === 1) {
       const draft = drafts[0]!;
-      const place =
-        draft.input.placement.kind === "anytime" && draft.projectName ? draft.projectName : labels.place(draft.input.placement);
-      announce(ids[0]!, draft.input.placement, t("toast.addedTo", { place }));
+      announce(ids[0]!, draft.input.placement, labels.added(draft.input.placement, draft.projectName));
     } else if (ids.length > 1) {
       toast(t("ai.addedMany", { count: ids.length }), {
         duration: 6000,

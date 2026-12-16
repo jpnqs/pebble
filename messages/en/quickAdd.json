@@ -45,6 +45,14 @@
     "private": "@{name} · private",
     "notTaking": "@{name} · not taking tasks"
   },
+  "inline": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "yesterday": "yesterday",
+    "thisWeek": "this week",
+    "nextWeek": "next week",
+    "week": "the week of {date}"
+  },
   "recurrence": {
     "daily": "Every day",
     "weekdays": "Every weekday",
@@ -62,6 +70,7 @@
   },
   "toast": {
     "addedTo": "Added to {place}",
+    "plannedFor": "Planned for {when}",
     "undo": "Undo",
     "open": "Open",
     "undone": "Task removed",

@@ -33,7 +33,7 @@ export function PreviewChips({
   if (parsed.placement) chips.push({ key: "place", kind: "date", label: labels.place(parsed.placement) });
   else if (defaults.placement) chips.push({ key: "place", kind: "date", label: labels.place(defaults.placement), fromDefault: true });
   if (parsed.scheduledTime) chips.push({ key: "time", kind: "time", label: parsed.scheduledTime });
-  if (parsed.dueDate) chips.push({ key: "due", kind: "due", label: t("chips.due", { date: labels.day(parsed.dueDate) }) });
+  if (parsed.dueDate) chips.push({ key: "due", kind: "due", label: t("chips.due", { date: labels.dayInline(parsed.dueDate) }) });
   if (parsed.recurrence) chips.push({ key: "rec", kind: "recurrence", label: labels.recurrence(parsed.recurrence) });
   if (built.projectName) {
     chips.push({
