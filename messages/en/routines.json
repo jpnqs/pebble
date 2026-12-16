@@ -71,7 +71,9 @@
     "greeting": {
       "title": "Good morning, {name}.",
       "titleNoName": "Good morning.",
-      "body": "It's {date}. Let's shape today, one small step at a time."
+      "body": "It's {date}. Let's shape today, one small step at a time.",
+      "wentWell": "Last night you wrote what went well:",
+      "picked": "First up, picked last night:"
     },
     "leftovers": {
       "title": "A few things from earlier",

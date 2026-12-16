@@ -20,8 +20,11 @@ import { EmptyNote, WaitingList } from "./common";
 
 export function GreetingStep() {
   const t = useTranslations("routines.steps.greeting");
-  const { data } = useRunner();
+  const { data, tasks } = useRunner();
   const date = format(parseISO(data.ctx.today), "EEEE, d MMMM");
+  // Last night's wrap-up, carried into the morning: what went well, and the task picked for today.
+  const picked = data.lastNightPick ? tasks.find((x) => x.id === data.lastNightPick && x.status === "open") : undefined;
+  const wentWell = data.lastNightWentWell;
   return (
     <div className="flex flex-col items-center gap-8 pt-6">
       <motion.span
@@ -36,6 +39,28 @@ export function GreetingStep() {
         title={data.firstName ? t("title", { name: data.firstName }) : t("titleNoName")}
         body={t("body", { date })}
       />
+      {(wentWell || picked) && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.35 }}
+          className="w-full max-w-md space-y-2 rounded-2xl border border-border/60 bg-card px-4 py-3 text-sm"
+        >
+          {wentWell && (
+            <figure className="space-y-0.5">
+              <figcaption className="text-xs text-muted-foreground">{t("wentWell")}</figcaption>
+              <blockquote className="line-clamp-3 italic">“{wentWell}”</blockquote>
+            </figure>
+          )}
+          {picked && (
+            <p className="flex items-center gap-2">
+              <Moon className="size-3.5 shrink-0 text-primary" />
+              <span className="text-muted-foreground">{t("picked")}</span>
+              <span className="min-w-0 truncate font-medium">{picked.title}</span>
+            </p>
+          )}
+        </motion.div>
+      )}
     </div>
   );
 }

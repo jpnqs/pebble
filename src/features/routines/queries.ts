@@ -45,6 +45,8 @@ export type RunnerData = {
   felt: FeltDay[];
   /** The task picked as "first thing tomorrow" during last night's wrap-up. */
   lastNightPick: string | null;
+  /** Yesterday's "went well" line (morning plan greeting). */
+  lastNightWentWell: string | null;
 };
 
 const dedupe = (lists: TaskView[][]) => {
@@ -192,7 +194,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
 
   const nextWeek = addDaysISO(ctx.weekStart, 7);
   const reviewDays = Array.from({ length: 7 }, (_, i) => addDaysISO(ctx.today, i - 6));
-  const [pool, run, projectList, log, weekRows, lastNight, weekDayLogs, focusToday] = await Promise.all([
+  const [pool, run, projectList, log, weekRows, lastNight, weekDayLogs, focusToday, yesterdayLog] = await Promise.all([
     loadPool(ctx, isBuiltinKey(key) ? key : "custom"),
     getOpenRun(ctx, key),
     key === "weekly" ? getProjectSummaries(ctx) : Promise.resolve([]),
@@ -223,6 +225,13 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
           .where(and(eq(dailyLogs.userId, ctx.userId), gte(dailyLogs.date, reviewDays[0]!), lte(dailyLogs.date, ctx.today)))
       : Promise.resolve([]),
     key === "evening" ? getFocusToday(ctx) : Promise.resolve({ sessions: 0, minutes: 0 }),
+    key === "morning"
+      ? db
+          .select({ wentWell: dailyLogs.wentWell })
+          .from(dailyLogs)
+          .where(and(eq(dailyLogs.userId, ctx.userId), eq(dailyLogs.date, addDaysISO(ctx.today, -1))))
+          .limit(1)
+      : Promise.resolve([]),
   ]);
 
   const pick = lastNight[0]?.data.firstTaskId;
@@ -254,6 +263,7 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
     },
     lastNightPick: typeof pick === "string" ? pick : null,
     focusToday,
+    lastNightWentWell: yesterdayLog[0]?.wentWell?.trim() || null,
     // With the check-in switched off, only the evening energy speaks for a day.
     felt:
       key === "weekly"
