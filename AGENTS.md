@@ -136,6 +136,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Dates:** days are ISO strings in the user's timezone (`ctx.today`); never use `new Date()` to decide what "today" is on the server.
 - **Optimistic UI:** apply the change locally (`useOptimistic` / local state, using `placementPatch` for moves), call the action, show an undo toast; on error, toast and roll back.
 - **Keyboard first:** every new action gets a command in `components/shell/command-palette.tsx`; global keys are defined in `components/shell/shortcuts.ts` (the help dialog renders from it) and bound in `global-hotkeys.tsx` via `useHotkeys`.
+  Single-letter list keys must skip the second key of a `G …` sequence: wrap handlers with `followsGoKey(e)`
+  (`features/tasks/lib/go-keys.ts`, after `trackKeys()`), or `G R` also resolves the selected item.
+  Links that start a routine use `runHref(key, pathname)` (`features/routines/lib/href.ts`) so the runner returns
+  to the page it was started from. Relative days inside a sentence use `useDayLabel(today, { inline: true })`
+  ("Done today", not "Done Today").
 - **Quick add:** all entry points call `useQuickAdd()`; phase 2 replaces its body with the real dialog.
   `@name` of a connected Pebble user sends the task (as a request) after it's created; `!@name` only links the
   person. Who gets it is decided by the pure `pickRecipient()` (`quick-add/recipient.ts`, tested): the first
