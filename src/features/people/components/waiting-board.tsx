@@ -3,7 +3,7 @@
 import { BellRing, Check, CircleCheck, Hourglass, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { startTransition, useMemo, useOptimistic, useState } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useState } from "react";
 import { toast } from "sonner";
 import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ListSection, TaskList, useDayLabel, useTaskActions, type TaskListCtx, type TaskView } from "@/features/tasks";
 import type { ISODate } from "@/lib/dates";
+import { followsGoKey, trackKeys } from "@/features/tasks/lib/go-keys";
 import { useHotkeys } from "@/lib/keyboard/use-hotkeys";
 import { cn } from "@/lib/utils";
 import { resolveWaiting, restoreWaiting, setFollowUp, type PeopleActionResult } from "../actions";
@@ -274,14 +275,16 @@ function WaitingTaskList({
   const match = useMemo(() => (task: TaskView) => ids.has(task.id) && task.status === "open", [ids]);
 
   function onSelected(fn: (task: TaskView) => void) {
-    return () => {
-      if (peopleKeysBlocked()) return;
+    return (e: KeyboardEvent) => {
+      // G R goes to Routines; don't also resolve the selected item.
+      if (peopleKeysBlocked() || followsGoKey(e)) return;
       const taskId = selectedTaskIn(id);
       const task = taskId ? tasks.find((x) => x.id === taskId) : undefined;
       if (task) fn(task);
     };
   }
 
+  useEffect(trackKeys, []);
   useHotkeys([
     { keys: "u", handler: onSelected((task) => ops.followUp(task, personIdsFor(task), bumpFollowUp(ctx.today))) },
     { keys: "r", handler: onSelected((task) => ops.resolve(task, personIdsFor(task))) },
