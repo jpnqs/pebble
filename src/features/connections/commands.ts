@@ -105,6 +105,7 @@ export function useConnectionsCommands(): PaletteCommand[] {
               withdraw: t("send.withdraw"),
               withdrawn: t("send.withdrawn"),
               error: showError,
+              onWithdrawn: () => router.refresh(),
             },
           );
           if (ok) {

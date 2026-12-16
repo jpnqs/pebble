@@ -1,18 +1,20 @@
 "use client";
 
 import { toast } from "sonner";
-import { sendTask, withdrawHandoff } from "./actions";
+import { getTaskHandoff, sendTask, withdrawHandoff } from "./actions";
 
 type Messages = {
   sentRequest: string;
   withdraw: string;
   withdrawn: string;
   error: (code: string) => void;
+  /** After "Withdraw" on the sent toast took the request back. */
+  onWithdrawn?: () => void;
 };
 
 /**
- * Sends a task to a connection and says it's waiting for their answer.
- * Returns whether it was sent.
+ * Sends a task to a connection and says it's waiting for their answer, with "Withdraw" as the undo
+ * while they haven't answered. Returns whether it was sent.
  */
 export async function sendTaskWithToast(
   input: { taskId: string; connectionId: string; source?: "manual" | "ai"; includeNotes?: boolean },
@@ -23,7 +25,17 @@ export async function sendTaskWithToast(
     messages.error(res.error);
     return false;
   }
-  toast.success(messages.sentRequest);
+  toast.success(messages.sentRequest, {
+    action: {
+      label: messages.withdraw,
+      onClick: async () => {
+        const h = await getTaskHandoff(input.taskId).catch(() => null);
+        // Already answered (or gone): nothing to take back any more.
+        if (!h || h.role !== "sender" || h.status !== "pending") return messages.error("not_allowed");
+        if (await withdrawWithToast(h.id, messages)) messages.onWithdrawn?.();
+      },
+    },
+  });
   return true;
 }
 

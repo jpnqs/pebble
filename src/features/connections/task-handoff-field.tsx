@@ -44,7 +44,19 @@ export function TaskHandoffField({ task }: { task: { id: string; title: string; 
     withdraw: t("send.withdraw"),
     withdrawn: t("send.withdrawn"),
     error: showError,
+    onWithdrawn: () => {
+      load();
+      router.refresh();
+    },
   });
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  async function withdraw(h: TaskHandoff) {
+    setWithdrawing(true);
+    const ok = await withdrawWithToast(h.id, messages(h.name));
+    setWithdrawing(false);
+    if (ok) messages(h.name).onWithdrawn();
+  }
 
   if (handoff === undefined) return null;
   const live = handoff && handoff.status !== "withdrawn" && handoff.status !== "declined";
@@ -66,8 +78,9 @@ export function TaskHandoffField({ task }: { task: { id: string; title: string; 
               handoff!.status === "pending" && (
                 <button
                   type="button"
-                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  onClick={() => void withdrawWithToast(handoff!.id, messages(handoff!.name)).then((ok) => ok && (load(), router.refresh()))}
+                  disabled={withdrawing}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+                  onClick={() => void withdraw(handoff!)}
                 >
                   {t("send.withdraw")}
                 </button>
