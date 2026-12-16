@@ -1,9 +1,11 @@
 /** Server entry for /people/[id]: header, 1:1 agenda, waiting-ons, meetings and notes of one person. */
 import { Hourglass, MessagesSquare, UserX } from "lucide-react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { EmptyState } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { PersonConnection } from "@/features/connections/person-connection";
 import { PersonMeetings } from "@/features/meetings/person-meetings";
 import { QuickAddViewDefaults } from "@/features/quick-add/view-defaults";
@@ -29,7 +31,18 @@ async function PersonData({ id }: { id: string }) {
   const parsed = z.uuid().safeParse(id);
   const ctx = await getUserContext();
   const person = parsed.success ? await getPerson(ctx, parsed.data) : null;
-  if (!person) return <EmptyState icon={UserX}>{t("notFound")}</EmptyState>;
+  if (!person) {
+    return (
+      <div className="space-y-4">
+        <EmptyState icon={UserX}>{t("notFound")}</EmptyState>
+        <div className="text-center">
+          <Button variant="ghost" asChild>
+            <Link href="/people">{t("backToPeople")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const [agenda, waiting] = await Promise.all([
     listAgendaTasks(ctx, person.id),

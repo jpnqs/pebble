@@ -4,9 +4,11 @@
  */
 import { eq } from "drizzle-orm";
 import { NotebookPen } from "lucide-react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { tasks as tasksTable } from "@/db/schema";
 import { TaskListSkeleton } from "@/features/tasks";
@@ -52,7 +54,16 @@ async function MeetingData({ params, searchParams }: Parameters<typeof MeetingPa
   const meeting = await getMeeting(ctx, id);
   if (!meeting) {
     const t = await getTranslations("meetings");
-    return <EmptyState icon={NotebookPen}>{t("notFound")}</EmptyState>;
+    return (
+      <div className="space-y-4">
+        <EmptyState icon={NotebookPen}>{t("notFound")}</EmptyState>
+        <div className="text-center">
+          <Button variant="ghost" asChild>
+            <Link href="/meetings">{t("back")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
   }
   const tasks = await listTasks(ctx, eq(tasksTable.meetingId, meeting.id), { includeDone: true });
   return (

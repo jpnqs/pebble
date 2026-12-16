@@ -44,6 +44,7 @@
     "deleted": "Deleted {name}",
     "back": "People",
     "notFound": "This person doesn't exist (anymore).",
+    "backToPeople": "Back to people",
     "more": "More"
   },
   "waiting": {
