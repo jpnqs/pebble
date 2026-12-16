@@ -63,14 +63,20 @@ export function ProjectsStep() {
   const needs = data.projects.filter((p) => !p.hasNextStep && !added.includes(p.id));
   const fine = data.projects.length - needs.length;
 
-  function add(projectId: string) {
-    const title = drafts[projectId]?.trim();
-    if (!title) return false;
-    void actions.create({ title, projectId, placement: { kind: "anytime" } }, "routine:projects");
-    setAdded([...added, projectId]);
-    setDrafts((d) => ({ ...d, [projectId]: "" }));
+  /** Adds the typed next step of each project given; returns whether anything was added. */
+  function add(...projectIds: string[]) {
+    const ready = projectIds.filter((id) => drafts[id]?.trim());
+    for (const projectId of ready) {
+      void actions.create({ title: drafts[projectId]!.trim(), projectId, placement: { kind: "anytime" } }, "routine:projects");
+    }
+    if (ready.length === 0) return false;
+    setAdded([...added, ...ready]);
+    setDrafts((d) => ({ ...d, ...Object.fromEntries(ready.map((id) => [id, ""])) }));
     return true;
   }
+
+  // Next (or pausing) keeps next steps that were typed but not yet entered.
+  useStepCommit(() => add(...needs.map((p) => p.id)));
 
   return (
     <div className="space-y-8">

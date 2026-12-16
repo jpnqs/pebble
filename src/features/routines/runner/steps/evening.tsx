@@ -91,6 +91,11 @@ export function BrainDumpStep() {
     return true;
   }
 
+  // Next (or pausing) with something still typed keeps it, just like Enter.
+  useStepCommit(() => {
+    if (value.trim()) capture();
+  });
+
   return (
     <div className="space-y-8">
       <StepHeading title={t("title")} body={t("body")} />

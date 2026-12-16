@@ -99,6 +99,11 @@ export function EveningRecap({ onAdded }: { onAdded: (titles: string[]) => void 
               }
               // Keep Enter for new lines (and away from the runner's "Next").
               if (e.key === "Enter") e.stopPropagation();
+              // Esc leaves the field first instead of pausing the routine over what's typed.
+              if (e.key === "Escape" && text.trim()) {
+                e.stopPropagation();
+                e.currentTarget.blur();
+              }
             }}
             autoFocus
             rows={4}
