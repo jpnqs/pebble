@@ -20,7 +20,7 @@ export function LevelUp({ level, unlocked, onDone }: { level: number; unlocked: 
       type="button"
       onClick={onDone}
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute top-[18%] left-1/2 z-30 w-[min(20rem,90vw)] -translate-x-1/2 rounded-3xl border bg-background/95 px-6 py-5 text-center shadow-xl backdrop-blur animate-in zoom-in-75 fade-in duration-300"
+      className="absolute top-[18%] left-1/2 z-30 w-[min(20rem,90vw)] -translate-x-1/2 rounded-3xl border bg-background/95 px-6 py-5 text-center shadow-xl backdrop-blur animate-in motion-reduce:animate-none zoom-in-75 fade-in duration-300"
     >
       <div className="text-xs font-medium tracking-wider text-primary uppercase">{t("levelUp.title")}</div>
       <div className="my-1 text-4xl font-semibold">{t("level", { level })}</div>
@@ -47,7 +47,7 @@ export function Banners({ banners, onDone }: { banners: Banner[]; onDone: (key: 
     <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3" aria-live="polite">
       <div
         key={first.key}
-        className="flex items-center gap-2.5 rounded-full border bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur animate-in slide-in-from-top-2 fade-in duration-300"
+        className="flex items-center gap-2.5 rounded-full border bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur animate-in motion-reduce:animate-none slide-in-from-top-2 fade-in duration-300"
       >
         {first.kind === "achievement" ? (
           <>

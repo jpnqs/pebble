@@ -15,13 +15,13 @@ export function AchievementsPanel({ progress, onClose }: { progress: PebbleView;
     <div
       role="dialog"
       aria-label={t("title")}
-      className="absolute inset-x-2 bottom-2 z-20 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur animate-in slide-in-from-bottom-4 fade-in duration-200 md:top-20 md:right-4 md:bottom-auto md:left-auto md:mx-0 md:max-h-[calc(100dvh-7rem)] md:w-96 md:p-4 md:slide-in-from-right-4"
+      className="absolute inset-x-2 bottom-2 z-20 mx-auto max-h-[60dvh] max-w-xl overflow-y-auto rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur animate-in motion-reduce:animate-none slide-in-from-bottom-4 fade-in duration-200 md:top-20 md:right-4 md:bottom-auto md:left-auto md:mx-0 md:max-h-[calc(100dvh-7rem)] md:w-96 md:p-4 md:slide-in-from-right-4"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="mb-3 flex items-center gap-2">
         <h2 className="font-medium">{t("title")}</h2>
         <span className="text-sm text-muted-foreground">{t("count", { earned, total: ACHIEVEMENTS.length })}</span>
-        <button type="button" onClick={onClose} aria-label={t("close")} className="ml-auto rounded-full p-1.5 hover:bg-accent">
+        <button type="button" onClick={onClose} aria-label={t("close")} className="ml-auto rounded-full p-1.5 hover:bg-accent pointer-coarse:p-2.5">
           <X className="size-4" />
         </button>
       </div>

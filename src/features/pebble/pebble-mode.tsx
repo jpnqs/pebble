@@ -557,7 +557,7 @@ export default function PebbleMode() {
         <div className={cn("pointer-events-none absolute inset-x-0 bottom-0", backdrop.floor)} style={{ height: FLOOR_GAP }} />
         {rally > 0 && (
           <div className="pointer-events-none absolute inset-x-0 top-6 text-center">
-            <div key={rally} className="animate-in zoom-in-50 text-5xl font-semibold tabular-nums text-primary drop-shadow-sm duration-200">
+            <div key={rally} className="animate-in motion-reduce:animate-none zoom-in-50 text-5xl font-semibold tabular-nums text-primary drop-shadow-sm duration-200">
               {rally}
             </div>
             <div className={cn("text-sm opacity-70", onBackdrop)}>{t("rally", { count: rally })}</div>
@@ -704,7 +704,7 @@ function Hud({ progress, t }: { progress: PebbleView | null; t: ReturnType<typeo
           type="button"
           onClick={() => pebbleMode.close()}
           aria-label={t("close")}
-          className="flex size-9 items-center justify-center rounded-full bg-background/75 shadow-sm backdrop-blur hover:bg-background"
+          className="flex size-9 items-center justify-center rounded-full bg-background/75 shadow-sm backdrop-blur hover:bg-background pointer-coarse:size-11"
         >
           <X className="size-4" />
         </button>
