@@ -54,7 +54,8 @@ export function MoodSettingsCard({ checkIn: initial }: { checkIn: boolean }) {
     const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: "pebble-check-ins.csv" });
     a.click();
-    URL.revokeObjectURL(url);
+    // Some browsers start the download after this tick: revoking right away can cancel it.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (

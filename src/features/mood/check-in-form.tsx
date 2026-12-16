@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +79,13 @@ export function CheckInForm({
 }) {
   const t = useTranslations("mood");
   const { state, pick, setTags, setNote, commitNote } = checkIn;
+
+  // A note typed but never blurred (Esc closes the dialog, or you navigate away) is still kept.
+  const commitLatest = useRef(commitNote);
+  useEffect(() => {
+    commitLatest.current = commitNote;
+  });
+  useEffect(() => () => commitLatest.current(), []);
 
   return (
     <div className={className}>
