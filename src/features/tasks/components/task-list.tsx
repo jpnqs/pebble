@@ -6,6 +6,7 @@ import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import type { CreateTaskInput } from "@/server/tasks/actions";
+import { followsGoKey, trackKeys } from "../lib/go-keys";
 import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
@@ -273,7 +274,16 @@ export function TaskList({
     { keys: "alt+arrowup", handler: () => reorder(-1) },
     { keys: "alt+arrowdown", handler: () => reorder(1) },
   ];
-  useHotkeys(ownsSelection ? [...always, ...whenSelected] : always);
+  // "G T", "G A", …: the second key goes to a place, it doesn't also act on the selected task.
+  useEffect(trackKeys, []);
+  const notAfterGo = (list: Hotkey[]): Hotkey[] =>
+    list.map((hk) => ({
+      ...hk,
+      handler: (e) => {
+        if (!followsGoKey(e)) hk.handler(e);
+      },
+    }));
+  useHotkeys(notAfterGo(ownsSelection ? [...always, ...whenSelected] : always));
 
   // Enter opens details, but never steals Enter from a focused button, link or field: it is bound
   // here instead of via useHotkeys (which prevents the default of every matching key).
