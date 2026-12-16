@@ -257,13 +257,19 @@ function ProjectPicker({ value, onChange }: { value: MeetingProject | null; onCh
 function AttendeePicker({ meetingId, initial }: { meetingId: string; initial: MeetingAttendee[] }) {
   const t = useTranslations("meetings");
   const options = useMeetingOptions();
-  const [attendees, setLocal] = useState(initial);
+  const [attendees, setAttendeesState] = useState(initial);
+  // Latest list for callbacks that outlive a render (the undo toast).
+  const latest = useRef(initial);
+  const setLocal = (next: MeetingAttendee[]) => {
+    latest.current = next;
+    setAttendeesState(next);
+  };
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const version = useRef(0);
 
   async function commit(next: (MeetingAttendee & { isNew?: boolean })[]) {
-    const prev = attendees;
+    const prev = latest.current;
     const v = ++version.current;
     setLocal(next);
     const res = await setAttendees(
@@ -290,6 +296,23 @@ function AttendeePicker({ meetingId, initial }: { meetingId: string; initial: Me
     void commit([...attendees, person]);
   }
 
+  /** The chip's × is small and easy to hit by accident, so removing gets an undo toast. */
+  async function remove(person: MeetingAttendee) {
+    const at = attendees.findIndex((x) => x.id === person.id);
+    await commit(attendees.filter((x) => x.id !== person.id));
+    if (latest.current.some((x) => x.id === person.id)) return;
+    toast(t("toast.attendeeRemoved", { name: person.name }), {
+      action: {
+        label: t("toast.undo"),
+        onClick: () => {
+          const current = latest.current;
+          if (current.some((x) => x.id === person.id)) return;
+          void commit([...current.slice(0, at), person, ...current.slice(at)]);
+        },
+      },
+    });
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-1">
       {attendees.map((a) => (
@@ -303,7 +326,7 @@ function AttendeePicker({ meetingId, initial }: { meetingId: string; initial: Me
           <span className="max-w-40 truncate">{a.name}</span>
           <button
             type="button"
-            onClick={() => void commit(attendees.filter((x) => x.id !== a.id))}
+            onClick={() => void remove(a)}
             aria-label={t("header.removeAttendee", { name: a.name })}
             className="grid size-6 place-items-center rounded-lg text-muted-foreground opacity-70 transition hover:bg-background hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none"
           >

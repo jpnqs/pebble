@@ -64,6 +64,7 @@
     "open": "Open",
     "error": "Something went wrong. Please try again.",
     "deleted": "Meeting deleted",
+    "attendeeRemoved": "Removed {name}",
     "undo": "Undo"
   },
   "slot": {
