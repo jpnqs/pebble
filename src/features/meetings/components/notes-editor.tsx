@@ -14,6 +14,7 @@ import { NARROW_QUERY, useMediaQuery } from "@/features/tasks/lib/use-media-quer
 import { useIsMac } from "@/lib/keyboard/use-hotkeys";
 import { MicButton } from "@/components/mic-button";
 import { cn } from "@/lib/utils";
+import { deleteTask } from "@/server/tasks/actions";
 import { lineToTask, updateMeeting } from "../actions";
 import {
   isConverted,
@@ -22,6 +23,7 @@ import {
   linesInSelection,
   markConverted,
   previewMarkdown,
+  restoreLines,
 } from "../lib/lines";
 
 const AUTOSAVE_MS = 700;
@@ -29,6 +31,9 @@ const BUTTON_PX = 28;
 export const LINE_TO_TASK_KEY = "mod+enter";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
+
+/** A line that became a task: enough to undo it (delete the task, restore the line). */
+type Converted = { id: string; title: string; marked: string; original: string };
 
 /**
  * Writing-first markdown notes: a plain auto-growing textarea with debounced autosave,
@@ -182,11 +187,11 @@ export function NotesEditor({
 
     void enqueue(async () => {
       setStatus("saving");
-      const created: { id: string; title: string }[] = [];
+      const created: Converted[] = [];
       for (let i = 0; i < lines.length; i++) {
         const res = await lineToTask(meetingId, lines[i]!, { notes: valueRef.current }).catch(() => null);
         if (res?.ok) {
-          created.push({ id: res.data.id, title: res.data.title });
+          created.push({ id: res.data.id, title: res.data.title, marked: marked[i]!, original: lines[i]! });
           savedRef.current = valueRef.current;
         } else {
           revertLine(marked[i]!, lines[i]!);
@@ -196,25 +201,33 @@ export function NotesEditor({
       if (valueRef.current !== savedRef.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
 
       if (created.length < lines.length) toast.error(t("toast.error"));
+      if (created.length === 0) return;
+      const undo = { label: t("toast.undo"), onClick: () => void undoConverted(created) };
       if (created.length === 1) {
         const task = created[0]!;
         toast(t("toast.taskCreated", { title: task.title }), {
-          action: { label: t("toast.open"), onClick: () => taskDetail.open(task.id) },
+          action: undo,
+          cancel: { label: t("toast.open"), onClick: () => taskDetail.open(task.id) },
         });
-      } else if (created.length > 1) {
-        toast(t("toast.tasksCreated", { count: created.length }));
+      } else {
+        toast(t("toast.tasksCreated", { count: created.length }), { action: undo });
       }
     });
   }
 
+  /** Undo for line → task: deletes the tasks and puts their lines back exactly as they were. */
+  async function undoConverted(items: Converted[]) {
+    const results = await Promise.all(items.map((item) => deleteTask(item.id).catch(() => null)));
+    const undone = items.filter((_, i) => results[i]?.ok);
+    if (undone.length < items.length) toast.error(t("toast.error"));
+    const next = restoreLines(valueRef.current, undone);
+    if (next !== valueRef.current) change(next);
+  }
+
   /** Puts a line back the way it was after a failed conversion (if the user didn't edit it since). */
   function revertLine(marked: string, original: string) {
-    const current = valueRef.current;
-    const lines = current.split("\n");
-    const i = lines.indexOf(marked);
-    if (i < 0) return;
-    lines[i] = original;
-    change(lines.join("\n"));
+    const next = restoreLines(valueRef.current, [{ marked, original }]);
+    if (next !== valueRef.current) change(next);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
