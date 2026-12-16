@@ -32,6 +32,11 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
   const [settings, setSettings] = useState(initial);
   const [editing, setEditing] = useState(!initial.hasKey);
   const [key, setKey] = useState("");
+  /**
+   * Removing asks once more: the key never reaches the browser, so it can't be put back with undo
+   * (the one place here where a confirm step beats an undo toast).
+   */
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [checking, startCheck] = useTransition();
   const [, startTransition] = useTransition();
   // Models come from Anthropic's Models API (per key), so new releases appear without an update.
@@ -69,6 +74,7 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
   }
 
   function remove() {
+    setConfirmRemove(false);
     startTransition(async () => {
       const res = await removeAiKey().catch(() => ({ ok: false as const }));
       if (!res.ok) return void toast.error(ts("saveError"));
@@ -134,20 +140,39 @@ export function AiSettings({ initial }: { initial: AiSettingsView }) {
               )}
             </div>
           </form>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-              <Sparkles className="size-3" />
-              {settings.keyHint ? t("keySaved", { hint: settings.keyHint }) : t("keySavedNoHint")}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              {t("replace")}
-            </Button>
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={remove}>
-              {t("remove")}
-            </Button>
-          </div>
-        )}
+        ) : confirmRemove ? (
+            <div
+              role="group"
+              aria-labelledby="ai-remove-confirm"
+              className="flex w-full flex-col gap-2 sm:w-80"
+              onKeyDown={(e) => e.key === "Escape" && setConfirmRemove(false)}
+            >
+              <p id="ai-remove-confirm" className="text-sm text-muted-foreground">
+                {t("removeConfirm")}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="destructive" size="sm" className="h-9" onClick={remove} autoFocus>
+                  {t("removeConfirmButton")}
+                </Button>
+                <Button variant="ghost" size="sm" className="h-9" onClick={() => setConfirmRemove(false)}>
+                  {t("removeKeep")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                <Sparkles className="size-3" />
+                {settings.keyHint ? t("keySaved", { hint: settings.keyHint }) : t("keySavedNoHint")}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                {t("replace")}
+              </Button>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmRemove(true)}>
+                {t("remove")}
+              </Button>
+            </div>
+          )}
       </Row>
 
       <Row label={t("quickAdd")} htmlFor="ai-quick-add" hint={settings.hasKey ? t("quickAddHint") : t("needsKey")}>
