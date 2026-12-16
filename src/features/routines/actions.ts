@@ -9,6 +9,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { taskErrorCode } from "@/lib/tasks/errors";
 import { db } from "@/db";
 import { dailyLogs, routineRuns, routines, weekLogs, type Routine } from "@/db/schema";
 import { addDaysISO, weekStartOf } from "@/lib/dates";
@@ -35,17 +36,17 @@ function ok<T>(data: T, revalidate = true): RoutineActionResult<T> {
   return { ok: true, data };
 }
 
+/** Never sends raw error text to the client: a stable code (lib/tasks/errors.ts) instead. */
 function fail(error: unknown): RoutineActionResult<never> {
-  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
-  console.error(error);
-  return { ok: false, error: error instanceof Error ? error.message : "Something went wrong" };
+  if (!(error instanceof z.ZodError)) console.error(error);
+  return { ok: false, error: taskErrorCode(error) };
 }
 
 async function ownedRun(userId: string, id: string) {
   const run = await db.query.routineRuns.findFirst({
     where: and(eq(routineRuns.id, z.uuid().parse(id)), eq(routineRuns.userId, userId)),
   });
-  if (!run) throw new Error("Run not found");
+  if (!run) throw new Error("not_found");
   return run;
 }
 
@@ -276,7 +277,7 @@ async function ownedRoutine(userId: string, id: string) {
   const routine = await db.query.routines.findFirst({
     where: and(eq(routines.id, z.uuid().parse(id)), eq(routines.userId, userId)),
   });
-  if (!routine) throw new Error("Routine not found");
+  if (!routine) throw new Error("not_found");
   return routine;
 }
 

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useDayLabel, type TaskListCtx } from "@/features/tasks";
+import { useTaskErrorMessage } from "@/features/tasks/use-task-error";
 import type { AiErrorCode } from "@/lib/ai/models";
 import { cn } from "@/lib/utils";
 import { createTask, deleteTask } from "@/server/tasks/actions";
@@ -50,6 +51,7 @@ export function MeetingAi({
 }) {
   const t = useTranslations("meetings.ai");
   const tAi = useTranslations("ai");
+  const taskError = useTaskErrorMessage();
   const router = useRouter();
   const dayLabel = useDayLabel(ctx.today);
   const [summary, setSummary] = useState(initialSummary);
@@ -151,7 +153,7 @@ export function MeetingAi({
           : item.dueDate && { dueDate: item.dueDate }),
       });
       if (!res.ok) {
-        toast.error(t("error"), { description: res.error });
+        toast.error(t("error"), { description: taskError(res) });
         break;
       }
       ids.push(res.data.id);

@@ -9,6 +9,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { taskErrorCode } from "@/lib/tasks/errors";
 import { db } from "@/db";
 import { people, taskPeople, tasks, type Person } from "@/db/schema";
 import { nudgeSchema } from "@/features/tasks/lib/ai";
@@ -39,15 +40,15 @@ function done<T>(data: T): PeopleActionResult<T> {
   return { ok: true, data };
 }
 
+/** Never sends raw error text to the client: a stable code (lib/tasks/errors.ts) instead. */
 function fail(error: unknown): PeopleActionResult<never> {
-  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "Invalid input" };
-  console.error(error);
-  return { ok: false, error: error instanceof Error ? error.message : "Something went wrong" };
+  if (!(error instanceof z.ZodError)) console.error(error);
+  return { ok: false, error: taskErrorCode(error) };
 }
 
 async function ownedPerson(userId: string, id: string) {
   const person = await db.query.people.findFirst({ where: and(eq(people.id, id), eq(people.userId, userId)) });
-  if (!person) throw new Error("Person not found");
+  if (!person) throw new Error("not_found");
   return person;
 }
 
@@ -57,7 +58,7 @@ async function ownedTaskId(userId: string, id: string) {
     .from(tasks)
     .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
     .limit(1);
-  if (!row) throw new Error("Task not found");
+  if (!row) throw new Error("not_found");
   return row.id;
 }
 
@@ -142,7 +143,7 @@ export async function restorePerson(deleted: DeletedPerson): Promise<PeopleActio
       .values({ ...person, userId: ctx.userId })
       .onConflictDoNothing()
       .returning({ id: people.id });
-    if (!restored) throw new Error("Person already exists");
+    if (!restored) throw new Error("conflict");
     const ids = links.map((l) => l.taskId);
     const owned = ids.length
       ? new Set(
@@ -177,7 +178,7 @@ export async function setFollowUp(
     const next = isoDate.nullable().parse(date);
     const where = and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId));
     const [link] = await db.select({ followUpDate: taskPeople.followUpDate }).from(taskPeople).where(where);
-    if (!link) throw new Error("Link not found");
+    if (!link) throw new Error("not_found");
     await db.update(taskPeople).set({ followUpDate: next }).where(where);
     return done(link.followUpDate);
   } catch (e) {

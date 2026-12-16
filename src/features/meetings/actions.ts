@@ -8,6 +8,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { taskErrorCode } from "@/lib/tasks/errors";
 import { db } from "@/db";
 import { decisions, meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
@@ -76,10 +77,10 @@ function ok<T>(data: T, revalidate = true): ActionResult<T> {
   return { ok: true, data };
 }
 
+/** Never sends raw error text to the client: a stable code (lib/tasks/errors.ts) instead. */
 function fail(error: unknown): ActionResult<never> {
-  if (error instanceof z.ZodError) return { ok: false, error: error.issues[0]?.message ?? "invalid" };
-  console.error(error);
-  return { ok: false, error: error instanceof Error ? error.message : "error" };
+  if (!(error instanceof z.ZodError)) console.error(error);
+  return { ok: false, error: taskErrorCode(error) };
 }
 
 async function ownedMeeting(userId: string, id: string) {
