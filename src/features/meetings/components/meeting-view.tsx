@@ -3,20 +3,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuickAddDefaults } from "@/features/quick-add/use-quick-add";
 import type { TaskListCtx, TaskView } from "@/features/tasks";
+import type { OneOnOne } from "../lib/one-on-one";
 import type { MeetingDetail } from "../queries";
 import { ActionItems } from "./action-items";
 import { MeetingAi } from "./meeting-ai";
 import { MeetingHeader } from "./meeting-header";
 import { NotesEditor } from "./notes-editor";
+import { OneOnOnePanel } from "./one-on-one-panel";
 
 export function MeetingView({
   meeting,
   tasks,
+  oneOnOnes,
   ctx,
   isNew,
 }: {
   meeting: MeetingDetail;
   tasks: TaskView[];
+  /** Per attendee: waiting-ons and 1:1 agenda (only attendees with something to show). */
+  oneOnOnes: OneOnOne<TaskView>[];
   ctx: TaskListCtx;
   isNew: boolean;
 }) {
@@ -41,6 +46,7 @@ export function MeetingView({
     <article>
       <MeetingHeader meeting={meeting} ctx={ctx} autoFocusTitle={isNew} />
       <NotesEditor meetingId={meeting.id} initialNotes={meeting.notes} onNotesChange={onNotesChange} />
+      <OneOnOnePanel meetingId={meeting.id} groups={oneOnOnes} ctx={ctx} />
       <MeetingAi
         meetingId={meeting.id}
         projectId={meeting.project?.id ?? null}

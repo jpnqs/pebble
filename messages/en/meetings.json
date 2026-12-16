@@ -118,5 +118,12 @@
     "add": "{count, plural, =0 {Add tasks} one {Add # task} other {Add # tasks}}",
     "added": "{count, plural, one {Added # action item} other {Added # action items}}",
     "error": "Something went wrong. Try again."
+  },
+  "oneOnOne": {
+    "label": "Open things with the people in this meeting",
+    "title": "With these people",
+    "waitingOn": "Waiting on {name}",
+    "agenda": "1:1 agenda",
+    "agendaOf": "1:1 agenda with {name}"
   }
 }

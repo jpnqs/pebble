@@ -5,9 +5,10 @@ import "server-only";
  */
 import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { meetingPeople, meetings, people, projects, tasks } from "@/db/schema";
+import { meetingPeople, meetings, people, projects, taskPeople, tasks } from "@/db/schema";
 import type { ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
+import { listTasks } from "@/server/tasks/queries";
 
 type Ctx = Pick<UserContext, "userId">;
 
@@ -147,4 +148,14 @@ export async function getProjectOptions(ctx: Ctx): Promise<ProjectOption[]> {
     .from(projects)
     .where(and(eq(projects.userId, ctx.userId), inArray(projects.status, ["active", "paused"])))
     .orderBy(asc(projects.rank));
+}
+
+/**
+ * Open tasks (incl. subtasks) linked to any of these people, for the meeting's 1:1 panel
+ * (`groupOneOnOnes` splits them into waiting-ons and agendas, like the person page).
+ */
+export function getAttendeeTasks(ctx: Ctx, personIds: string[]) {
+  if (personIds.length === 0) return Promise.resolve([]);
+  const linked = db.select({ id: taskPeople.taskId }).from(taskPeople).where(inArray(taskPeople.personId, personIds));
+  return listTasks(ctx, inArray(tasks.id, linked), { includeSubtasks: true });
 }
