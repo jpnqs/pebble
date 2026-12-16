@@ -44,6 +44,8 @@ export function MeetingHeader({
   const [project, setProject] = useState<MeetingProject | null>(meeting.project);
   const savedTitle = useRef(meeting.title);
   const titleRef = useRef<HTMLInputElement>(null);
+  // Escape blurs before the reset title renders: skip the blur's save so the edit is really dropped.
+  const skipTitleSave = useRef(false);
 
   useEffect(() => {
     if (!autoFocusTitle) return;
@@ -132,12 +134,19 @@ export function MeetingHeader({
         ref={titleRef}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        onBlur={(e) => void saveTitle(e.currentTarget.value)}
+        onBlur={(e) => {
+          if (skipTitleSave.current) {
+            skipTitleSave.current = false;
+            return;
+          }
+          void saveTitle(e.currentTarget.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
             document.querySelector<HTMLTextAreaElement>("[data-meeting-notes]")?.focus();
           } else if (e.key === "Escape") {
+            skipTitleSave.current = true;
             setTitle(savedTitle.current);
             e.currentTarget.blur();
           }
