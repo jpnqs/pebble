@@ -15,16 +15,21 @@ import { useIsMac } from "@/lib/keyboard/use-hotkeys";
 import { MicButton } from "@/components/mic-button";
 import { cn } from "@/lib/utils";
 import { deleteTask } from "@/server/tasks/actions";
-import { lineToTask, updateMeeting } from "../actions";
+import { deleteDecision } from "@/features/projects/actions";
+import { lineToDecision, lineToTask, updateMeeting } from "../actions";
 import {
+  DECISION_MARKER,
   isConverted,
-  isConvertible,
+  isDecisionLine,
   lineAt,
+  lineKind,
   linesInSelection,
   markConverted,
+  markDecision,
   previewMarkdown,
   restoreLines,
 } from "../lib/lines";
+import { ProjectPickDialog } from "./project-pick-dialog";
 
 const AUTOSAVE_MS = 700;
 const BUTTON_PX = 28;
@@ -32,8 +37,10 @@ export const LINE_TO_TASK_KEY = "mod+enter";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
-/** A line that became a task: enough to undo it (delete the task, restore the line). */
-type Converted = { id: string; title: string; marked: string; original: string };
+/** A note line on its way to becoming a task or a decision. */
+type Pending = { kind: "task" | "decision"; marked: string; original: string };
+/** A line that became a task or decision: enough to undo it (delete it, restore the line). */
+type Converted = Pending & { id: string; title: string };
 
 /**
  * Writing-first markdown notes: a plain auto-growing textarea with debounced autosave,
@@ -60,6 +67,8 @@ export function NotesEditor({
   const [status, setStatus] = useState<SaveState>("saved");
   const [lineTop, setLineTop] = useState<number | null>(null);
   const [canConvert, setCanConvert] = useState(false);
+  // `!decision` lines waiting for the user to pick a project for this meeting.
+  const [picking, setPicking] = useState<Pending[] | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const valueRef = useRef(initialNotes);
   const savedRef = useRef(initialNotes);
@@ -128,7 +137,7 @@ export function NotesEditor({
     const range = lineAt(el.value, el.selectionStart);
     const line = el.value.slice(range.start, range.end);
     const multi = el.value.slice(el.selectionStart, el.selectionEnd).includes("\n");
-    setCanConvert(multi || isConvertible(line));
+    setCanConvert(multi || lineKind(line) !== null);
     setLineTop(caretLineTop(el, range.start));
   }, []);
 
@@ -145,24 +154,35 @@ export function NotesEditor({
     };
   }, [trackCaret]);
 
-  // ── Line → task ──
+  // ── Line → task / decision ──
 
   function convert() {
     const el = ref.current;
     if (!el) return;
     const text = el.value;
-    const ranges = linesInSelection(text, el.selectionStart, el.selectionEnd).filter((r) =>
-      isConvertible(text.slice(r.start, r.end)),
+    const ranges = linesInSelection(text, el.selectionStart, el.selectionEnd).filter(
+      (r) => lineKind(text.slice(r.start, r.end)) !== null,
     );
     if (ranges.length === 0) {
       const { start, end } = lineAt(text, el.selectionStart);
       const line = text.slice(start, end);
-      toast(isConverted(line) ? t("notes.alreadyTask") : t("notes.nothingToConvert"));
+      toast(
+        isConverted(line)
+          ? line.includes(DECISION_MARKER)
+            ? t("notes.alreadyDecision")
+            : t("notes.alreadyTask")
+          : isDecisionLine(line)
+            ? t("notes.emptyDecision")
+            : t("notes.nothingToConvert"),
+      );
       return;
     }
 
-    const lines = ranges.map((r) => text.slice(r.start, r.end));
-    const marked = lines.map(markConverted);
+    const items = ranges.map((r): Pending => {
+      const original = text.slice(r.start, r.end);
+      const kind = lineKind(original)!;
+      return { kind, original, marked: kind === "decision" ? markDecision(original) : markConverted(original) };
+    });
     const first = ranges[0]!;
     const last = ranges.at(-1)!;
     // Rebuild the touched block (converted lines marked, others untouched) and insert it as one edit,
@@ -170,7 +190,7 @@ export function NotesEditor({
     let block = text.slice(first.start, last.end);
     for (let i = ranges.length - 1; i >= 0; i--) {
       const r = ranges[i]!;
-      block = block.slice(0, r.start - first.start) + marked[i] + block.slice(r.end - first.start);
+      block = block.slice(0, r.start - first.start) + items[i]!.marked + block.slice(r.end - first.start);
     }
     el.focus();
     el.setSelectionRange(first.start, last.end);
@@ -184,40 +204,85 @@ export function NotesEditor({
     requestAnimationFrame(() => el.setSelectionRange(caret, caret));
     valueRef.current = next;
     clearTimeout(timer.current);
+    run(items);
+  }
 
+  /** Decision lines that waited for a project: mark them again and record them under `projectId`. */
+  function convertForProject(pending: Pending[], projectId: string) {
+    let next = valueRef.current;
+    const found = pending.filter((p) => {
+      const marked = restoreLines(next, [{ marked: p.original, original: p.marked }]);
+      if (marked === next) return false;
+      next = marked;
+      return true;
+    });
+    if (found.length === 0) return;
+    valueRef.current = next;
+    setValue(next);
+    clearTimeout(timer.current);
+    run(found, projectId);
+  }
+
+  /** Saves the marked lines as tasks / decisions (with the notes), then one toast with Undo. */
+  function run(items: Pending[], projectId?: string) {
     void enqueue(async () => {
       setStatus("saving");
       const created: Converted[] = [];
-      for (let i = 0; i < lines.length; i++) {
-        const res = await lineToTask(meetingId, lines[i]!, { notes: valueRef.current }).catch(() => null);
+      const needProject: Pending[] = [];
+      let failed = 0;
+      for (const item of items) {
+        const notes = valueRef.current;
+        const res =
+          item.kind === "decision"
+            ? await lineToDecision(meetingId, item.original, { notes, projectId }).catch(() => null)
+            : await lineToTask(meetingId, item.original, { notes }).catch(() => null);
         if (res?.ok) {
-          created.push({ id: res.data.id, title: res.data.title, marked: marked[i]!, original: lines[i]! });
-          savedRef.current = valueRef.current;
+          created.push({ ...item, id: res.data.id, title: res.data.title });
+          savedRef.current = notes;
         } else {
-          revertLine(marked[i]!, lines[i]!);
+          revertLine(item.marked, item.original);
+          if (res?.error === "no_project") needProject.push(item);
+          else failed++;
         }
       }
       setStatus(valueRef.current === savedRef.current ? "saved" : "dirty");
       if (valueRef.current !== savedRef.current) timer.current = setTimeout(flush, AUTOSAVE_MS);
 
-      if (created.length < lines.length) toast.error(t("toast.error"));
-      if (created.length === 0) return;
-      const undo = { label: t("toast.undo"), onClick: () => void undoConverted(created) };
-      if (created.length === 1) {
-        const task = created[0]!;
-        toast(t("toast.taskCreated", { title: task.title }), {
-          action: undo,
-          cancel: { label: t("toast.open"), onClick: () => taskDetail.open(task.id) },
+      if (failed > 0) toast.error(t("toast.error"));
+      if (needProject.length > 0) {
+        toast(t("notes.noProject"), {
+          action: { label: t("notes.pickProject"), onClick: () => setPicking(needProject) },
         });
-      } else {
-        toast(t("toast.tasksCreated", { count: created.length }), { action: undo });
       }
+      if (created.length > 0) announce(created);
     });
   }
 
-  /** Undo for line → task: deletes the tasks and puts their lines back exactly as they were. */
+  function announce(created: Converted[]) {
+    const undo = { label: t("toast.undo"), onClick: () => void undoConverted(created) };
+    const decisions = created.filter((c) => c.kind === "decision").length;
+    if (created.length === 1) {
+      const item = created[0]!;
+      if (item.kind === "decision") return void toast(t("toast.decisionRecorded", { title: item.title }), { action: undo });
+      return void toast(t("toast.taskCreated", { title: item.title }), {
+        action: undo,
+        cancel: { label: t("toast.open"), onClick: () => taskDetail.open(item.id) },
+      });
+    }
+    const message =
+      decisions === 0
+        ? t("toast.tasksCreated", { count: created.length })
+        : decisions === created.length
+          ? t("toast.decisionsRecorded", { count: decisions })
+          : t("toast.linesConverted", { tasks: created.length - decisions, decisions });
+    toast(message, { action: undo });
+  }
+
+  /** Undo: deletes the tasks / decisions and puts their lines back exactly as they were. */
   async function undoConverted(items: Converted[]) {
-    const results = await Promise.all(items.map((item) => deleteTask(item.id).catch(() => null)));
+    const results = await Promise.all(
+      items.map((item) => (item.kind === "decision" ? deleteDecision(item.id) : deleteTask(item.id)).catch(() => null)),
+    );
     const undone = items.filter((_, i) => results[i]?.ok);
     if (undone.length < items.length) toast.error(t("toast.error"));
     const next = restoreLines(valueRef.current, undone);
@@ -246,7 +311,7 @@ export function NotesEditor({
     const range = lineAt(el.value, el.selectionStart);
     if (el.selectionStart !== range.end) return;
     const line = el.value.slice(range.start, range.end);
-    const m = /^(\s*)([-*+]|\d+[.)])\s+(\[[ xX→]\]\s*)?/.exec(line);
+    const m = /^(\s*)([-*+]|\d+[.)])\s+(\[[ xX→!]\]\s*)?/.exec(line);
     if (!m) return;
     e.preventDefault();
     if (line.trim() === m[0].trim()) {
@@ -256,7 +321,7 @@ export function NotesEditor({
       return;
     }
     const bullet = /\d/.test(m[2]!) ? `${Number.parseInt(m[2]!, 10) + 1}${m[2]!.slice(-1)}` : m[2] === "+" ? "+" : "-";
-    const checkbox = m[3] && !m[3].includes("→") ? "[ ] " : "";
+    const checkbox = m[3] && !/[→!]/.test(m[3]) ? "[ ] " : "";
     const insert = `\n${m[1]}${bullet} ${checkbox}`;
     if (!document.execCommand?.("insertText", false, insert)) {
       const pos = el.selectionStart;
@@ -390,6 +455,15 @@ export function NotesEditor({
           {t("notes.toTaskFooter")}
         </p>
       )}
+      <ProjectPickDialog
+        open={picking !== null}
+        onOpenChange={(open) => !open && setPicking(null)}
+        onPick={(projectId) => {
+          const pending = picking ?? [];
+          setPicking(null);
+          convertForProject(pending, projectId);
+        }}
+      />
     </section>
   );
 }

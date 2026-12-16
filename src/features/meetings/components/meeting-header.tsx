@@ -42,6 +42,12 @@ export function MeetingHeader({
   const [title, setTitle] = useState(meeting.title);
   const [date, setDate] = useState(meeting.date);
   const [project, setProject] = useState<MeetingProject | null>(meeting.project);
+  // The server can set the project too (a `!decision` line in a meeting without one).
+  const [syncedProject, setSyncedProject] = useState(meeting.project?.id);
+  if (meeting.project?.id !== syncedProject) {
+    setSyncedProject(meeting.project?.id);
+    if (meeting.project) setProject(meeting.project);
+  }
   const savedTitle = useRef(meeting.title);
   const titleRef = useRef<HTMLInputElement>(null);
   // Escape blurs before the reset title renders: skip the blur's save so the edit is really dropped.

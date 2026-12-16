@@ -36,8 +36,8 @@
   },
   "notes": {
     "label": "Notes",
-    "placeholder": "What was discussed? Start a line with - and press {shortcut} to turn it into a task.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob",
-    "placeholderTouch": "What was discussed? Start a line with - and tap “Turn line into task” below.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob",
+    "placeholder": "What was discussed? Start a line with - and press {shortcut} to turn it into a task, or start it with !decision to record a decision.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob\n- !decision Ship the beta on Friday",
+    "placeholderTouch": "What was discussed? Start a line with - and tap “Turn line into task” below. Lines starting with !decision become decisions.\n\n- Send the gateway spec to @anna\n- API keys from @waiting:bob\n- !decision Ship the beta on Friday",
     "edit": "Write",
     "preview": "Preview",
     "emptyPreview": "Nothing written yet.",
@@ -47,10 +47,18 @@
     "saveError": "Couldn't save. Retrying when you type again.",
     "toTask": "→ task",
     "toTaskLong": "Turn line into task",
-    "toTaskHint": "{shortcut} turns the current line into a task",
-    "toTaskFooter": "turns the current line (or selected lines) into a task. Use @name to link people, @waiting:name for waiting on.",
+    "toTaskHint": "{shortcut} turns the current line into a task (or a !decision line into a decision)",
+    "toTaskFooter": "turns the current line (or selected lines) into a task. Use @name to link people, @waiting:name for waiting on. Start a line with !decision to record a decision on the project.",
     "alreadyTask": "This line is already a task",
-    "nothingToConvert": "Put the cursor on a line with text first"
+    "nothingToConvert": "Put the cursor on a line with text first",
+    "emptyDecision": "Write the decision after !decision first",
+    "noProject": "This meeting has no project yet, so the decision has nowhere to go.",
+    "pickProject": "Pick a project",
+    "pickProjectTitle": "Record the decision under",
+    "pickProjectHint": "The meeting joins this project and the decision is recorded there.",
+    "pickProjectSearch": "Search projects…",
+    "pickProjectEmpty": "No projects yet. Create one first.",
+    "alreadyDecision": "This line is already a decision"
   },
   "actionItems": {
     "title": "Action items",
@@ -65,7 +73,10 @@
     "error": "Something went wrong. Please try again.",
     "deleted": "Meeting deleted",
     "attendeeRemoved": "Removed {name}",
-    "undo": "Undo"
+    "undo": "Undo",
+    "decisionRecorded": "Decision recorded: {title}",
+    "decisionsRecorded": "{count, plural, one {# decision recorded} other {# decisions recorded}}",
+    "linesConverted": "{tasks, plural, one {# task} other {# tasks}} and {decisions, plural, one {# decision} other {# decisions}} recorded"
   },
   "slot": {
     "title": "Meetings",

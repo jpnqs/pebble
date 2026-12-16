@@ -9,7 +9,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
+import { decisions, meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
 import { askClaude } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
@@ -26,7 +26,7 @@ import {
   type ActionItemSuggestion,
 } from "./lib/ai";
 import { matchPerson } from "./lib/group";
-import { parseActionLine } from "./lib/lines";
+import { parseActionLine, parseDecisionLine } from "./lib/lines";
 import {
   getPeopleOptions,
   getProjectOptions,
@@ -304,6 +304,62 @@ export async function lineToTask(
         .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
     }
     return ok(res.data);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export type RecordedDecision = { id: string; title: string; project: { id: string; name: string } };
+
+/**
+ * Records a `!decision` line as an accepted decision on the meeting's project (dated the meeting's
+ * day, linked to the meeting). A meeting without a project answers `no_project`; pass `projectId`
+ * (the user's pick) to file the meeting under that project and record it there. Pass
+ * `options.notes` (with the line marked) to save the notes in the same round trip.
+ * Undo: `deleteDecision` from the projects feature.
+ */
+export async function lineToDecision(
+  meetingId: string,
+  line: string,
+  options: { notes?: string; projectId?: string } = {},
+): Promise<ActionResult<RecordedDecision>> {
+  try {
+    const ctx = await getUserContext();
+    const meeting = await ownedMeeting(ctx.userId, meetingId);
+    const opts = z.object({ notes: notes.optional(), projectId: z.uuid().optional() }).parse(options);
+    const text = parseDecisionLine(z.string().max(2000).parse(line)).slice(0, 300);
+    if (!text) return { ok: false, error: "empty" };
+
+    const projectId = meeting.projectId ?? opts.projectId;
+    if (!projectId) return { ok: false, error: "no_project" };
+    const project = await db.query.projects.findFirst({
+      where: and(eq(projects.id, projectId), eq(projects.userId, ctx.userId)),
+      columns: { id: true, name: true },
+    });
+    if (!project) throw new Error("not_found");
+
+    const [row] = await db
+      .insert(decisions)
+      .values({
+        userId: ctx.userId,
+        projectId: project.id,
+        meetingId: meeting.id,
+        title: text,
+        status: "accepted",
+        decidedAt: meeting.date,
+      })
+      .returning({ id: decisions.id, title: decisions.title });
+
+    const patch: Partial<Pick<Meeting, "notes" | "projectId">> = {};
+    if (opts.notes !== undefined) patch.notes = opts.notes;
+    if (!meeting.projectId) patch.projectId = project.id;
+    if (Object.keys(patch).length > 0) {
+      await db
+        .update(meetings)
+        .set(patch)
+        .where(and(eq(meetings.id, meetingId), eq(meetings.userId, ctx.userId)));
+    }
+    return ok({ id: row!.id, title: row!.title, project });
   } catch (e) {
     return fail(e);
   }
