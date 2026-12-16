@@ -17,6 +17,7 @@ function task(id: string, people: PersonLink[], extra: Partial<TaskView> = {}): 
     id,
     userId: "u",
     title: id,
+    carryCount: 0,
     notes: "",
     status: "open",
     list: "active",

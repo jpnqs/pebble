@@ -30,6 +30,8 @@ export const connectionInvites = pgTable(
     tokenHash: text().notNull().unique(),
     /** The inviter's Person this connection will be linked to, if the invite was made from one. */
     personId: uuid().references(() => people.id, { onDelete: "set null" }),
+    /** The inviter's task to send as the first request once the invite is accepted. */
+    taskId: uuid().references(() => tasks.id, { onDelete: "set null" }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     usedAt: timestamp({ withTimezone: true }),
     usedBy: text().references(() => users.id, { onDelete: "set null" }),

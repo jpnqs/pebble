@@ -52,6 +52,8 @@ export const userSettings = pgTable("user_settings", {
   wellbeing: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   /** Sidebar and phone tab bar layout; read through `normalizeNavLayout()` (components/shell/nav-layout.ts). */
   nav: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  /** Saved All tasks views ({ id, name, query }[]); read through `normalizeSavedViews()`. */
+  savedViews: jsonb().$type<unknown[]>().notNull().default([]),
   ...timestamps,
 });
 
@@ -156,6 +158,8 @@ export const tasks = pgTable(
     /** Fractional index for manual ordering. */
     rank: text().notNull(),
     completedAt: timestamp({ withTimezone: true }),
+    /** How often this task was moved on after being left over from an earlier day. */
+    carryCount: smallint().notNull().default(0),
     ...timestamps,
   },
   (t) => [
@@ -179,6 +183,8 @@ export const taskPeople = pgTable(
       .references(() => people.id, { onDelete: "cascade" }),
     role: taskPersonRole().notNull().default("related"),
     followUpDate: date(),
+    /** When the person was linked (for "waiting since"); keep it when a link is re-set. */
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.taskId, t.personId] }), index().on(t.personId)],
 );
@@ -222,6 +228,8 @@ export const decisions = pgTable(
     decision: text().notNull().default(""),
     status: decisionStatus().notNull().default("proposed"),
     decidedAt: date(),
+    /** The meeting whose notes recorded this decision, if any. */
+    meetingId: uuid().references(() => meetings.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [index().on(t.projectId)],

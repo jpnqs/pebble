@@ -181,6 +181,7 @@ export function draftTask(
     id,
     userId: "",
     notes: "",
+    carryCount: 0,
     status: "open",
     scheduledTime: null,
     dueDate: null,
