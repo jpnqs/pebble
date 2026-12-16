@@ -12,7 +12,8 @@ import { AuthCard, Field, FormError, FormNotice } from "./auth-card";
 export function SignInForm() {
   const t = useTranslations("auth");
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const nextParam = useSearchParams().get("next");
+  const next = safeNext(nextParam);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -45,7 +46,7 @@ export function SignInForm() {
       footer={
         <>
           {t("signIn.noAccount")}{" "}
-          <Link href="/sign-up" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={nextParam ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"} className="font-medium text-foreground underline-offset-4 hover:underline">
             {t("signIn.signUpLink")}
           </Link>
         </>

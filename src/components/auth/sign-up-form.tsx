@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { signUp } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
 import { AuthCard, Field, FormError, FormNotice } from "./auth-card";
 
 export function SignUpForm() {
   const t = useTranslations("auth");
+  const router = useRouter();
+  const nextParam = useSearchParams().get("next");
+  const next = safeNext(nextParam);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -23,14 +28,19 @@ export function SignUpForm() {
       name: String(form.get("name")),
       email,
       password: String(form.get("password")),
-      callbackURL: "/today",
+      callbackURL: next,
     });
     if (error) {
       setPending(false);
       return setError(error.message ?? t("genericError"));
     }
-    // Without email verification the account is signed in right away; otherwise wait for the link.
-    if (data?.token) return window.location.assign("/today");
+    // Without email verification the account is signed in right away (the response set the session
+    // cookie, as with sign-in): go on, e.g. back to the invite link that sent them here.
+    if (data?.token) {
+      router.replace(next);
+      router.refresh();
+      return;
+    }
     setPending(false);
     setSentTo(email);
   }
@@ -50,7 +60,7 @@ export function SignUpForm() {
       footer={
         <>
           {t("signUp.hasAccount")}{" "}
-          <Link href="/sign-in" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={nextParam ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"} className="font-medium text-foreground underline-offset-4 hover:underline">
             {t("signUp.signInLink")}
           </Link>
         </>
