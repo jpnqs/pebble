@@ -39,6 +39,8 @@ function pgCode(error: unknown, depth = 0): string | null {
 /** The stable code for anything a task action caught. */
 export function taskErrorCode(error: unknown): TaskErrorCode {
   if (error instanceof TaskActionError) return error.code;
+  // A plain `throw new Error("not_found")` names its code too.
+  if (error instanceof Error && TASK_ERROR_CODES.includes(error.message as TaskErrorCode)) return error.message as TaskErrorCode;
   if (error instanceof z.ZodError) return error.issues.some((i) => i.code === "too_big") ? "too_long" : "invalid";
   const pg = pgCode(error);
   return (pg && PG_CODES[pg]) || "unknown";

@@ -7,6 +7,11 @@ describe("taskErrorCode", () => {
     expect(taskErrorCode(new TaskActionError("not_found", "Task not found"))).toBe("not_found");
   });
 
+  it("reads a code from a plain error's message, but never other text", () => {
+    expect(taskErrorCode(new Error("conflict"))).toBe("conflict");
+    expect(taskErrorCode(new Error("Person not found"))).toBe("unknown");
+  });
+
   it("maps zod errors to invalid or too_long", () => {
     const long = z.string().max(3).safeParse("abcd");
     const bad = z.uuid().safeParse("nope");
