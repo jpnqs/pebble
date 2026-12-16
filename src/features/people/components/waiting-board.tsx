@@ -37,7 +37,7 @@ import { NudgeDraft } from "./nudge-draft";
 import { PersonAvatar } from "./person-avatar";
 
 type Mode =
-  /** The Waiting view: "Follow up today" first, then one group per person. */
+  /** The Waiting view: "Due for a nudge" (today or earlier) first, then one group per person. */
   | "board"
   /** One person's waiting-ons (person page). */
   | "person"
@@ -334,7 +334,9 @@ function WaitingActions({
   return (
     <>
       {nudgee && <NudgeDraft taskId={task.id} personId={nudgee.id} personName={nudgee.name} daysWaiting={days} />}
-      {days !== null && (
+      {/* "Since" is the day the task was added (links have no timestamp), so a same-day "since
+          today" says nothing and can read oddly next to an earlier follow-up date: only show whole days. */}
+      {days !== null && days > 0 && (
         <span
           className="hidden items-center gap-1 px-1.5 text-xs text-muted-foreground tabular-nums @2xl:inline-flex"
           title={t("sinceTitle", { date: dayLabel(since!) })}
