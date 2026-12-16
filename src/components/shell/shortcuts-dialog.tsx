@@ -23,8 +23,8 @@ export function ShortcutsDialog() {
     { label: t("shortcuts.breathe"), keys: SHORTCUTS.breathe },
     { label: t("shortcuts.focusSession"), keys: SHORTCUTS.focusSession },
     { label: t("shortcuts.moodCheckIn"), keys: SHORTCUTS.moodCheckIn },
-    ...NAV_SHORTCUTS.map((n) => ({ label: `${t("palette.groupNavigation")} ${t(`nav.${n.key}`)}`, keys: n.keys })),
   ];
+  const goRows = NAV_SHORTCUTS.map((n) => ({ label: t(`nav.${n.key}`), keys: n.keys }));
 
   const pageRows: { id: string; label: string; keys: string[] }[] = [
     { id: "weekNav", label: t("shortcuts.pages.weekNav"), keys: [WEEK_KEYS.previous, WEEK_KEYS.next] },
@@ -49,6 +49,15 @@ export function ShortcutsDialog() {
         <div className="-mx-1 max-h-[70dvh] overflow-y-auto px-1">
           <ul className="divide-y divide-border">
             {rows.map((r) => (
+              <li key={r.keys} className="flex items-center justify-between py-2 text-sm">
+                <span>{r.label}</span>
+                <Shortcut keys={r.keys} />
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-5 mb-1 text-xs font-medium text-muted-foreground">{t("palette.groupNavigation")}</h3>
+          <ul className="divide-y divide-border">
+            {goRows.map((r) => (
               <li key={r.keys} className="flex items-center justify-between py-2 text-sm">
                 <span>{r.label}</span>
                 <Shortcut keys={r.keys} />
