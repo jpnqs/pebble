@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Check, Send, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Send, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -24,10 +24,11 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
   const hydrated = useHydrated();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [replies, setReplies] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  /** The request being answered, and how. */
+  const [busy, setBusy] = useState<{ id: string; choice: "accept" | "decline" } | null>(null);
 
   async function answer(r: IncomingRequest, choice: "accept" | "decline") {
-    setBusy(r.id);
+    setBusy({ id: r.id, choice });
     const res = await respondToHandoff(r.id, choice, replies[r.id] ?? null).catch(() => ({ ok: false as const, error: "failed" }));
     setBusy(null);
     if (!res.ok) return showError(res.error);
@@ -65,7 +66,7 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
                   </span>
                 )}
               </p>
-              <p className="mt-0.5 font-medium">{r.title}</p>
+              <p className="mt-0.5 font-medium break-words">{r.title}</p>
               {r.notes && <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-muted-foreground">{r.notes}</p>}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
@@ -84,10 +85,10 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
                 />
                 <div className="flex gap-2">
                   <Button size="sm" onClick={() => void answer(r, "accept")} disabled={busy !== null}>
-                    <Check /> {t("accept")}
+                    {busy?.id === r.id && busy.choice === "accept" ? <Loader2 className="animate-spin" /> : <Check />} {t("accept")}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => void answer(r, "decline")} disabled={busy !== null}>
-                    <X /> {t("decline")}
+                    {busy?.id === r.id && busy.choice === "decline" ? <Loader2 className="animate-spin" /> : <X />} {t("decline")}
                   </Button>
                 </div>
               </div>

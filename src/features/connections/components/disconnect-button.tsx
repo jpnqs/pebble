@@ -1,6 +1,6 @@
 "use client";
 
-import { Unlink } from "lucide-react";
+import { Loader2, Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -31,17 +31,18 @@ export function DisconnectButton({ connectionId, name, onDone }: { connectionId:
       <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setOpen(true)}>
         <Unlink /> {t("disconnect")}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("disconnect")}</DialogTitle>
             <DialogDescription>{t("disconnectConfirm", { name })}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               {t("cancel")}
             </Button>
             <Button variant="destructive" onClick={confirm} disabled={busy}>
+              {busy && <Loader2 className="animate-spin" />}
               {t("disconnect")}
             </Button>
           </DialogFooter>

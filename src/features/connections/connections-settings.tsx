@@ -72,14 +72,14 @@ export function ConnectionsSettingsCard() {
         list.map((c) => (
           <div key={c.id} className="flex flex-col gap-2 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <div className="min-w-0 space-y-0.5">
-              <p className="flex items-center gap-1.5 text-sm font-medium">
+              <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
                 {c.personId ? (
-                  <Link href={`/people/${c.personId}`} className="inline-flex items-center gap-1 hover:underline">
-                    {c.name}
-                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  <Link href={`/people/${c.personId}`} className="inline-flex min-w-0 items-center gap-1 hover:underline">
+                    <span className="truncate">{c.name}</span>
+                    <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
                   </Link>
                 ) : (
-                  c.name
+                  <span className="truncate">{c.name}</span>
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
