@@ -110,7 +110,7 @@
     "deleted": "Project deleted",
     "undo": "Undo",
     "error": "That didn't work. Please try again.",
-    "statusChanged": "Marked as {status}"
+    "statusChanged": "{status, select, active {Back to active} paused {Paused for now} done {Marked as done} other {Status changed}}"
   },
   "commands": {
     "new": "New project",

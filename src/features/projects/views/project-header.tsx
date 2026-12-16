@@ -64,6 +64,27 @@ export function ProjectHeader({ project }: { project: ProjectOption }) {
     return true;
   }
 
+  /** Status changes move the project between overview groups, so they get an undo toast. */
+  async function changeStatus(status: ProjectStatus) {
+    const previous = value.status;
+    if (status === previous) return;
+    if (!(await save({ status }))) return;
+    toast(t("toast.statusChanged", { status }), {
+      action: {
+        label: t("toast.undo"),
+        onClick: async () => {
+          setValue((v) => {
+            const next = { ...v, status: previous };
+            projectOptions.upsert(next);
+            return next;
+          });
+          const res = await updateProject(project.id, { status: previous });
+          if (!res.ok) toast.error(t("toast.error"));
+        },
+      },
+    });
+  }
+
   function saveName() {
     const trimmed = name.trim();
     if (!trimmed) return setName(value.name);
@@ -132,8 +153,11 @@ export function ProjectHeader({ project }: { project: ProjectOption }) {
               e.currentTarget.blur();
             }
             if (e.key === "Escape") {
+              // React clears currentTarget after the handler, so keep the element for the next frame.
+              const el = e.currentTarget;
+              e.stopPropagation();
               setName(value.name);
-              requestAnimationFrame(() => e.currentTarget?.blur());
+              requestAnimationFrame(() => el.blur());
             }
           }}
           aria-label={t("page.rename")}
@@ -151,7 +175,7 @@ export function ProjectHeader({ project }: { project: ProjectOption }) {
             <DropdownMenuContent align="end">
               <DropdownMenuRadioGroup
                 value={value.status}
-                onValueChange={(s) => void save({ status: s as ProjectStatus })}
+                onValueChange={(s) => void changeStatus(s as ProjectStatus)}
               >
                 {PROJECT_STATUSES.map((s) => (
                   <DropdownMenuRadioItem key={s} value={s}>
