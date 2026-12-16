@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Calendar as CalendarIcon, CalendarRange, Cloud, Inbox, Sun, Sunrise } from "lucide-react";
+import { Calendar as CalendarIcon, CalendarArrowRight, CalendarRange, Cloud, Inbox, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Calendar } from "@/components/ui/calendar";
 import type { Placement } from "@/lib/tasks/placement";
@@ -13,7 +13,7 @@ import type { TaskListCtx, TaskView } from "../lib/model";
 export const QUICK_PLACEMENTS = [
   { kind: "inbox", icon: Inbox },
   { kind: "today", icon: Sun },
-  { kind: "tomorrow", icon: Sunrise },
+  { kind: "tomorrow", icon: CalendarArrowRight },
   { kind: "thisWeek", icon: CalendarRange },
   { kind: "someday", icon: Cloud },
 ] as const satisfies { kind: Placement["kind"]; icon: typeof Inbox }[];

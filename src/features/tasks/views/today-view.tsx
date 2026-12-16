@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { ChevronRight, Cloud, Hourglass, Star, Sun, Sunrise } from "lucide-react";
+import { CalendarArrowRight, ChevronRight, Cloud, Hourglass, Star, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
@@ -213,7 +213,7 @@ function LeftoverActions({ task, ctx }: { task: TaskView; ctx: TaskListCtx }) {
   const actions = useTaskActions(ctx);
   const items = [
     { kind: "today", icon: Sun, label: t("place.today") },
-    { kind: "tomorrow", icon: Sunrise, label: t("place.tomorrow") },
+    { kind: "tomorrow", icon: CalendarArrowRight, label: t("place.tomorrow") },
     { kind: "someday", icon: Cloud, label: t("place.someday") },
   ] as const;
   return (
