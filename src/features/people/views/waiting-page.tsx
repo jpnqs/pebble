@@ -3,6 +3,7 @@ import { Hourglass } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { StaleRequests } from "@/features/connections/stale-requests";
 import { TaskListSkeleton } from "@/features/tasks";
 import { getUserContext } from "@/server/context";
 import { WaitingBoard } from "../components/waiting-board";
@@ -13,6 +14,9 @@ export async function WaitingPage() {
   return (
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <Suspense fallback={null}>
+        <StaleRequests />
+      </Suspense>
       <Suspense fallback={<TaskListSkeleton rows={5} />}>
         <WaitingData />
       </Suspense>
