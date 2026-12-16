@@ -82,6 +82,9 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
         </ToggleGroup>
       </div>
 
+      {/* Like Projects: the empty card first, the add row right under it. */}
+      {list.length === 0 && <EmptyState icon={Users}>{t("empty")}</EmptyState>}
+
       <div className="space-y-0.5" role="list">
         {visible.map((person) => (
           <PersonRow
@@ -98,10 +101,8 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
         />
       </div>
 
-      {list.length === 0 ? (
-        <EmptyState icon={Users}>{t("empty")}</EmptyState>
-      ) : (
-        visible.length === 0 && query && <p className="px-1 text-sm text-muted-foreground">{t("noMatch", { query })}</p>
+      {list.length > 0 && visible.length === 0 && query && (
+        <p className="px-1 text-sm text-muted-foreground">{t("noMatch", { query })}</p>
       )}
     </div>
   );
