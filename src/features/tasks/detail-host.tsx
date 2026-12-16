@@ -84,6 +84,10 @@ export function TaskDetailHost() {
           data-task-detail=""
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => {
+            // A field that reverts on Esc (e.g. renaming a subtask) gets Esc first: the panel stays.
+            if ((e.target as HTMLElement | null)?.closest?.("[data-escape-reverts]")) e.preventDefault();
+          }}
           onInteractOutside={(e) => {
             // Clicking another task (or a toast) switches/keeps the panel instead of closing it.
             const target = e.target as HTMLElement | null;

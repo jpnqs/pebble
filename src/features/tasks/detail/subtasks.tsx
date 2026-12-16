@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useAiErrorToast } from "@/components/ai/use-ai-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { createTask, deleteTask, restoreTask, setTaskStatus } from "@/server/tasks/actions";
+import { createTask, deleteTask, restoreTask, setTaskStatus, updateTask } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
 import { suggestSteps } from "../ai-actions";
 import { TaskCheckbox } from "../components/task-checkbox";
@@ -143,6 +143,35 @@ export function Subtasks({
     settle();
   }
 
+  // ── Renaming (click or Enter on a title; Enter/blur saves, Esc reverts) ──
+  const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null);
+
+  function setTitleOf(id: string, value: string) {
+    setItems((list) => list.map((s) => (s.id === id ? { ...s, title: value } : s)));
+  }
+
+  async function rename(sub: Subtask, value: string, withUndo = true) {
+    const next = value.trim();
+    if (!next || next === sub.title || sub.id.startsWith("temp-")) return;
+    setTitleOf(sub.id, next);
+    const res = await updateTask(sub.id, { title: next });
+    if (!res.ok) {
+      toast.error(errorMessage(res));
+      return setTitleOf(sub.id, sub.title);
+    }
+    if (!withUndo) return;
+    toast(t("subtaskRenamed"), {
+      action: { label: t("undo"), onClick: () => void rename({ ...sub, title: next }, sub.title, false) },
+    });
+  }
+
+  function finishEditing(save: boolean) {
+    if (!editing) return;
+    const sub = items.find((s) => s.id === editing.id);
+    setEditing(null);
+    if (save && sub) void rename(sub, editing.draft);
+  }
+
   async function remove(sub: Subtask) {
     if (sub.id.startsWith("temp-")) return;
     const index = items.indexOf(sub);
@@ -183,9 +212,49 @@ export function Subtasks({
             onToggle={() => void toggle(sub)}
             label={sub.status === "done" ? t("reopenSubtask") : t("completeSubtask")}
           />
-          <span className={cn("flex-1 truncate text-sm", sub.status === "done" && "text-muted-foreground line-through")}>
-            {sub.title}
-          </span>
+          {editing?.id === sub.id ? (
+            <input
+              autoFocus
+              value={editing.draft}
+              onChange={(e) => setEditing({ id: sub.id, draft: e.target.value })}
+              onBlur={() => finishEditing(true)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  finishEditing(true);
+                } else if (e.key === "Escape") {
+                  // Revert this field only; the panel stays open.
+                  e.preventDefault();
+                  e.stopPropagation();
+                  finishEditing(false);
+                }
+              }}
+              aria-label={t("editSubtask")}
+              data-escape-reverts=""
+              maxLength={TITLE_MAX}
+              className="h-8 min-w-0 flex-1 rounded-md bg-background px-1.5 text-sm outline-none ring-1 ring-ring/40"
+            />
+          ) : (
+            <span
+              role="button"
+              tabIndex={sub.id.startsWith("temp-") ? -1 : 0}
+              title={t("editSubtask")}
+              onClick={() => !sub.id.startsWith("temp-") && setEditing({ id: sub.id, draft: sub.title })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !sub.id.startsWith("temp-")) {
+                  e.preventDefault();
+                  setEditing({ id: sub.id, draft: sub.title });
+                }
+              }}
+              className={cn(
+                "flex-1 cursor-text truncate rounded-md px-1.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                sub.status === "done" && "text-muted-foreground line-through",
+              )}
+            >
+              {sub.title}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => void remove(sub)}

@@ -115,6 +115,8 @@
     "reopenSubtask": "Mark subtask as not done",
     "deleteSubtask": "Delete subtask",
     "subtaskDeleted": "Subtask deleted",
+    "subtaskRenamed": "Subtask renamed",
+    "editSubtask": "Edit subtask",
     "undo": "Undo",
     "created": "Created {date}",
     "completed": "Completed {date}",
