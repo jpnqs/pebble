@@ -5,8 +5,8 @@
  * One `useFrame` drives everything; mood changes blend over a few frames instead of snapping.
  * Loaded lazily (three.js is heavy) and only rendered while the tab is visible.
  */
-import { Canvas, invalidate, useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Outfit } from "@/features/pebble/lib/items";
 import { Accessories } from "./accessories";
@@ -693,6 +693,35 @@ function Blob({ mood, focus, celebration, pets, dark, reduced, hover, dizzy = 0,
   );
 }
 
+/** Vertical field of view that frames Pebble in its box (camera 6.2 away). */
+const FOV = 32;
+/**
+ * Extra canvas above the box, as a share of its height: hops, cheers and jump tricks rise above
+ * the box instead of being cut off at its top edge. Pebble keeps its size and place in the box.
+ */
+const HEADROOM = 0.6;
+
+/**
+ * Frames the box exactly as a plain FOV camera would, but draws the area above it too: the frustum is
+ * the top part of a taller, symmetric one (setViewOffset), so the perspective doesn't change.
+ */
+function HeadroomCamera() {
+  const get = useThree((s) => s.get);
+  const { width, height } = useThree((s) => s.size);
+  useLayoutEffect(() => {
+    if (!width || !height) return;
+    const camera = get().camera as THREE.PerspectiveCamera;
+    const box = height / (1 + HEADROOM);
+    const full = box * (1 + 2 * HEADROOM);
+    camera.fov = (2 * Math.atan((1 + 2 * HEADROOM) * Math.tan(((FOV / 2) * Math.PI) / 180)) * 180) / Math.PI;
+    camera.aspect = width / full;
+    camera.setViewOffset(width, full, 0, 0, width, height);
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [get, width, height]);
+  return null;
+}
+
 export default function BuddyScene(props: BuddySceneProps) {
   // Stop rendering while the tab is in the background.
   const [visible, setVisible] = useState(true);
@@ -704,17 +733,22 @@ export default function BuddyScene(props: BuddySceneProps) {
   }, []);
 
   return (
-    <Canvas
-      frameloop={!visible ? "never" : props.reduced ? "demand" : "always"}
-      dpr={[1, 2]}
-      camera={{ position: [0, 0.15, 6.2], fov: 32 }}
-      gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
-      style={{ pointerEvents: "none" }}
-      aria-hidden
-    >
-      <ambientLight intensity={1.1} />
-      <directionalLight position={[2.5, 3, 4]} intensity={1.6} />
-      <Blob {...props} />
-    </Canvas>
+    // The canvas reaches above the box (HEADROOM), so it sits in a box-sized, positioned wrapper.
+    <div className="pointer-events-none relative size-full" aria-hidden>
+      <div className="absolute inset-x-0 bottom-0" style={{ top: `${-HEADROOM * 100}%` }}>
+        <Canvas
+          frameloop={!visible ? "never" : props.reduced ? "demand" : "always"}
+          dpr={[1, 2]}
+          camera={{ position: [0, 0.15, 6.2], fov: FOV, manual: true }}
+          gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
+          style={{ pointerEvents: "none" }}
+        >
+          <HeadroomCamera />
+          <ambientLight intensity={1.1} />
+          <directionalLight position={[2.5, 3, 4]} intensity={1.6} />
+          <Blob {...props} />
+        </Canvas>
+      </div>
+    </div>
   );
 }
