@@ -18,7 +18,7 @@ const MARKDOWN = cn(
   "[&_ul]:list-disc [&_ul]:pl-5 [&_input[type=checkbox]]:mr-1.5 [&_li:has(input)]:list-none",
 );
 
-/** Markdown notes about a person: click to edit, saves after a pause and on blur. */
+/** Markdown notes about a person: click to edit, saves after a pause, on blur and when leaving. */
 export function PersonNotes({ personId, notes }: { personId: string; notes: string }) {
   const t = useTranslations("people.person");
   const tw = useTranslations("people.waiting");
@@ -44,6 +44,19 @@ export function PersonNotes({ personId, notes }: { personId: string; notes: stri
     const timer = setTimeout(() => void persist(draft), SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   });
+
+  // Leaving the page within the save delay would drop the last words: flush them on unmount.
+  const latest = useRef({ draft, saved });
+  useEffect(() => {
+    latest.current = { draft, saved };
+  });
+  useEffect(
+    () => () => {
+      const { draft: d, saved: s } = latest.current;
+      if (d !== s) void updatePerson(personId, { notes: d });
+    },
+    [personId],
+  );
 
   useEffect(() => {
     if (!justSaved) return;
