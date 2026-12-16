@@ -97,6 +97,12 @@ src/
   lib/dates.ts              ISO-day helpers (todayIn, weekStartOf, dayBoundsIn, formatDay)
   lib/tasks/placement.ts    placement rules shared by server + optimistic client updates
   lib/tasks/filters.ts      All tasks filters: URL parse/serialise, date ranges (pure, tested)
+  lib/tasks/errors.ts       stable error codes for actions (taskErrorCode, TaskActionError)
+  lib/tasks/carry.ts        carry-over count rules for leftovers ("Make it smaller?")
+  lib/tasks/links.ts        when a task ↔ person link started (linkStartedAt, "waiting since")
+  lib/tasks/saved-views.ts  All tasks saved views (normalizeSavedViews; stored in user_settings.savedViews)
+  lib/page-title.ts         page <title>s from messages/en/titles.json (`export const metadata = pageTitle("today")`)
+  features/review/lib/      recap maths, starting with "how it felt" (felt.ts, pure, tested)
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
   lib/                      auth, session, email, keyboard, utils
@@ -124,6 +130,12 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Data:** read with `getUserContext()` + `listTasks()`/view queries; write tasks only through `server/tasks/actions.ts`.
   Other entities (projects, people, …) get their own `features/<feature>/actions.ts` ("use server", always scoped by `userId`).
   Never export helpers that take a `userId` from a `"use server"` file: every export becomes a public endpoint.
+- **Errors:** actions never return raw error text. Failures carry a stable code (`taskErrorCode()` in
+  `lib/tasks/errors.ts`; throw `TaskActionError` or `new Error("not_found")`), shown with `useTaskErrorMessage()`.
+- **Links to people:** `task_people.created_at` is when the link started. Never delete and re-insert links that stay;
+  apply `linkStartedAt()` (related → waiting on restarts the clock) and pass the old time back on undo.
+- **Carry-overs:** moving an open leftover on counts `tasks.carryCount` (`lib/tasks/carry.ts`); undoing a move passes
+  `{ carryCount }` to `moveTask`.
 
 ## Conventions
 
@@ -230,9 +242,15 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   (`features/tasks/browse-actions.ts`, re-parses the query string). A new task property needs a filter key there,
   a condition in `browse.ts`, a menu in `all-tasks-filters.tsx` and strings under `tasks.all`. Search hits are marked
   with the pure helpers in `features/tasks/lib/highlight.ts` (rows take `highlight` words and a `detail` line).
+  Filters can be saved as named views (`features/tasks/saved-views-actions.ts`, palette "Open view: …").
+- **Meeting notes:** `Ctrl Enter` turns a line into a task, or records a decision when it starts with `!decision`
+  (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).
+- **Page-bound palette offers:** a command that acts on a card or list (carry last week, turn into a routine, batch
+  nudge) registers only while it is on screen (`useCarryOffer()`, `useRoutineOffer()`, `requestBatchNudge()`).
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
+  Confirm only what can't be undone: deleting mood data, removing the AI key (it never reaches the client).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
