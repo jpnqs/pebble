@@ -156,6 +156,8 @@ function QuickAddForm({
   // ↑/↓ in an empty field walk through this device's last entries (-1 = your own text).
   const [recents, setRecents] = useState(loadRecents);
   const [recall, setRecall] = useState(-1);
+  // Enter with only dates, #projects or @people: say what's missing instead of doing nothing.
+  const [needsWords, setNeedsWords] = useState(false);
   // Opened by voice: add the task as soon as you stop talking (undo is in the toast).
   const autoSubmitRef = useRef(voice);
   const submitRef = useRef<(stayOpen: boolean) => Promise<void>>(async () => {});
@@ -234,7 +236,10 @@ function QuickAddForm({
   }
 
   async function submit(stayOpen: boolean) {
-    if (!parsed.title) return;
+    if (!parsed.title) {
+      if (text.trim()) setNeedsWords(true);
+      return;
+    }
     // Keep the text to shorten instead of failing on the server.
     if (parsed.title.length > TITLE_MAX) return void toast.error(t("toast.tooLong", { max: TITLE_MAX }));
     const source = text;
@@ -415,6 +420,7 @@ function QuickAddForm({
     setRecall(next);
     setText(value);
     setCaret(value.length);
+    setNeedsWords(false);
     requestAnimationFrame(() => inputRef.current?.setSelectionRange(value.length, value.length));
     return true;
   }
@@ -499,6 +505,7 @@ function QuickAddForm({
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setActive(0);
             setDismissedAt(null);
+            setNeedsWords(false);
             setRecall(-1);
           }}
           onSelect={updateCaret}
@@ -555,7 +562,8 @@ function QuickAddForm({
         />
         <Button
           className="ml-auto h-11 shrink-0 rounded-xl px-5 text-base sm:hidden"
-          disabled={aiView.status === "thinking" || (aiView.status !== "review" && !(aiMode ? text.trim() : parsed.title))}
+          // Only tokens still enables it: tapping shows the "add a few words" hint instead.
+          disabled={aiView.status === "thinking" || (aiView.status !== "review" && !text.trim())}
           onClick={() => {
             if (aiView.status === "review") void addDrafts(keepOpen);
             else if (aiMode) void interpret();
@@ -567,6 +575,21 @@ function QuickAddForm({
         </Button>
         </div>
       </div>
+
+      <AnimatePresence initial={false}>
+        {needsWords && !parsed.title && (
+          <motion.p
+            key="needs-words"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden px-4 pb-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            {t("needsWords")}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence initial={false}>
         {interim && (

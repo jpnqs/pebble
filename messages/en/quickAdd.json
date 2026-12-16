@@ -10,6 +10,7 @@
   "placeholderKeepOpen": "Capture one after another…",
   "add": "Add",
   "hint": "Try: fri 14:00 #project @person !high ~30m",
+  "needsWords": "Add a few words for the task, then Enter.",
   "showSyntax": "Syntax",
   "hideSyntax": "Hide syntax",
   "keys": {
