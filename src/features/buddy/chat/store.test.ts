@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HISTORY_TURNS } from "./lib";
-import { historyOf, type ChatMessage } from "./store";
+import { historyOf, latestOpenChanges, type ChatMessage } from "./store";
 
 const msg = (i: number, patch: Partial<ChatMessage> = {}): ChatMessage => ({
   id: String(i),
@@ -26,5 +26,24 @@ describe("historyOf", () => {
     const changes = [{ kind: "focus", taskId: "t", title: "A", on: true }] as unknown as ChatMessage["changes"];
     const [turn] = historyOf([msg(1, { changes, changeState: "applied" })]);
     expect(turn!.text).toBe("message 1\n(1 suggested change: applied)");
+  });
+});
+
+describe("latestOpenChanges", () => {
+  const changes = [{ kind: "focus", taskId: "t", title: "A", on: true }] as unknown as ChatMessage["changes"];
+
+  it("finds the newest card while it's open", () => {
+    const list = [msg(1, { changes }), msg(2), msg(3, { changes }), msg(4)];
+    expect(latestOpenChanges(list)?.id).toBe("3");
+  });
+
+  it("never reaches past the newest card once it's answered", () => {
+    expect(latestOpenChanges([msg(1, { changes }), msg(3, { changes, changeState: "applied" })])).toBeNull();
+    expect(latestOpenChanges([msg(1, { changes }), msg(3, { changes, changeState: "dismissed" })])).toBeNull();
+  });
+
+  it("is null without suggestions", () => {
+    expect(latestOpenChanges([msg(0), msg(1)])).toBeNull();
+    expect(latestOpenChanges([msg(1, { changes: [] })])).toBeNull();
   });
 });

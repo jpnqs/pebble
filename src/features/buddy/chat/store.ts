@@ -97,6 +97,15 @@ export function useBuddyChat() {
   );
 }
 
+/**
+ * The suggestion card `Ctrl+Enter` applies and `Esc` skips: the newest message with suggested
+ * changes, while it's still open (an answered card further up is never reached by keys).
+ */
+export function latestOpenChanges(messages: readonly ChatMessage[]): ChatMessage | null {
+  const last = messages.findLast((m) => (m.changes?.length ?? 0) > 0);
+  return last && (last.changeState ?? "open") === "open" ? last : null;
+}
+
 const STATE_NOTE = { open: "not applied yet", applied: "applied", dismissed: "skipped", undone: "undone" } as const;
 
 function changeNote(m: ChatMessage) {

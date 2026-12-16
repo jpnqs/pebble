@@ -43,7 +43,7 @@ import { streamBuddyMessage } from "./stream";
 import { applyChanges } from "./apply";
 import type { ChatChange, ChatRef } from "./lib";
 import { liveText, MESSAGE_CHARS } from "./lib";
-import { buddyChat, historyOf, newMessageId, useBuddyChat, type ChatMessage } from "./store";
+import { buddyChat, historyOf, latestOpenChanges, newMessageId, useBuddyChat, type ChatMessage } from "./store";
 import { useKeyboard } from "./use-keyboard";
 
 /** Starters that fit the time of day (keys under `buddy.chat.suggestions`). */
@@ -91,6 +91,9 @@ export function BuddyChat() {
   /** The reply being written: shown as it streams, saved to the chat when it's finished. */
   const [live, setLive] = useState<{ text: string; tool: string | null } | null>(null);
   const stopper = useRef<AbortController | null>(null);
+  /** Ctrl+Enter applies this card, Esc skips it. */
+  const openCard = latestOpenChanges(messages);
+  const cards = useChangeActions();
 
   // Jump to the end when the chat opens.
   useEffect(() => {
@@ -208,6 +211,17 @@ export function BuddyChat() {
           if (desktop) input.current?.focus();
         }}
         onCloseAutoFocus={(e) => e.preventDefault()}
+        // Esc skips an open suggestion first; the next Esc closes the chat.
+        onEscapeKeyDown={(e) => {
+          if (!openCard || pending) return;
+          e.preventDefault();
+          cards.skip(openCard);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing || !openCard || pending) return;
+          e.preventDefault();
+          void cards.apply(openCard);
+        }}
         // On desktop the page stays usable next to the chat; close it with Esc or the button.
         onInteractOutside={(e) => desktop && e.preventDefault()}
         style={
@@ -303,6 +317,7 @@ export function BuddyChat() {
                 <li key={m.id}>
                   <Message
                     message={m}
+                    latest={m === openCard}
                     onNavigate={() => !desktop && buddyChat.close()}
                     onRetry={m.failed && m === messages.at(-1) && !pending ? () => retry(m.id) : undefined}
                   />
@@ -344,6 +359,8 @@ export function BuddyChat() {
             onChange={(e) => buddyChat.setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                // Ctrl+Enter with a suggestion open applies it (handled by the sheet).
+                if ((e.ctrlKey || e.metaKey) && openCard) return;
                 e.preventDefault();
                 void send(draft);
               }
@@ -455,10 +472,13 @@ function ChatCost({ messages, compact: small }: { messages: ChatMessage[]; compa
 
 function Message({
   message,
+  latest,
   onNavigate,
   onRetry,
 }: {
   message: ChatMessage;
+  /** The open card the chat's keys act on. */
+  latest: boolean;
   onNavigate: () => void;
   onRetry?: () => void;
 }) {
@@ -490,7 +510,7 @@ function Message({
     <div className="mr-6 space-y-2">
       <RichText text={message.text} refs={message.refs ?? {}} onNavigate={onNavigate} />
       {message.stopped && <p className="text-[11px] text-muted-foreground/70">{t("stopped")}</p>}
-      {message.changes && message.changes.length > 0 && <ChangeCard message={message} />}
+      {message.changes && message.changes.length > 0 && <ChangeCard message={message} latest={latest} />}
       {u && (
         <p
           className="text-[11px] text-muted-foreground/70 tabular-nums"
@@ -608,9 +628,55 @@ function RefChip({ target, onNavigate }: { target: ChatRef; onNavigate: () => vo
 
 // ── Suggested changes ────────────────────────────────────────────────────────
 
-function ChangeCard({ message }: { message: ChatMessage }) {
+/** Cards being applied right now (a click and Ctrl+Enter never apply the same card twice). */
+const applying = new Set<string>();
+
+/**
+ * Apply, undo and skip for suggestion cards, shared by the card's buttons and the chat's keys
+ * (`Ctrl+Enter` applies the newest open card, `Esc` skips it): same path, same undo toast.
+ */
+function useChangeActions() {
+  const t = useTranslations("buddy.chat");
+
+  async function undo(id: string) {
+    const run = undos.get(id);
+    if (!run) return;
+    undos.delete(id);
+    await run();
+    buddyChat.update(id, { changeState: "undone" });
+  }
+
+  async function apply(message: ChatMessage, onBusy?: (busy: boolean) => void) {
+    const skipped = new Set(message.skipped ?? []);
+    const chosen = (message.changes ?? []).filter((_, i) => !skipped.has(i));
+    if (chosen.length === 0 || applying.has(message.id) || (message.changeState ?? "open") !== "open") return;
+    applying.add(message.id);
+    onBusy?.(true);
+    const result = await applyChanges(chosen).finally(() => applying.delete(message.id));
+    onBusy?.(false);
+    if (result.applied > 0) {
+      undos.set(message.id, result.undo);
+      buddyChat.update(message.id, { changeState: "applied" });
+      if (chosen.some((c) => c.kind === "status" && c.status === "done")) buddy.celebrate();
+      toast.success(t("appliedToast", { count: result.applied }), {
+        action: { label: t("undo"), onClick: () => void undo(message.id) },
+      });
+    }
+    if (result.failed > 0) toast.error(t("failedToast", { count: result.failed }));
+  }
+
+  function skip(message: ChatMessage) {
+    if (applying.has(message.id)) return;
+    buddyChat.update(message.id, { changeState: "dismissed" });
+  }
+
+  return { apply, undo, skip };
+}
+
+function ChangeCard({ message, latest }: { message: ChatMessage; latest: boolean }) {
   const t = useTranslations("buddy.chat");
   const [busy, setBusy] = useState(false);
+  const { apply, undo, skip } = useChangeActions();
   const changes = message.changes!;
   const state = message.changeState ?? "open";
   const skipped = new Set(message.skipped ?? []);
@@ -618,29 +684,6 @@ function ChangeCard({ message }: { message: ChatMessage }) {
   const choosable = state === "open" && changes.length > 1;
   const toggle = (i: number) =>
     buddyChat.update(message.id, { skipped: skipped.has(i) ? [...skipped].filter((n) => n !== i) : [...skipped, i] });
-
-  async function apply() {
-    setBusy(true);
-    const result = await applyChanges(chosen);
-    setBusy(false);
-    if (result.applied > 0) {
-      undos.set(message.id, result.undo);
-      buddyChat.update(message.id, { changeState: "applied" });
-      if (chosen.some((c) => c.kind === "status" && c.status === "done")) buddy.celebrate();
-      toast.success(t("appliedToast", { count: result.applied }), {
-        action: { label: t("undo"), onClick: () => void undo() },
-      });
-    }
-    if (result.failed > 0) toast.error(t("failedToast", { count: result.failed }));
-  }
-
-  async function undo() {
-    const run = undos.get(message.id);
-    if (!run) return;
-    undos.delete(message.id);
-    await run();
-    buddyChat.update(message.id, { changeState: "undone" });
-  }
 
   return (
     <div className={cn("rounded-xl border bg-background p-2", state !== "open" && "opacity-80")}>
@@ -658,7 +701,7 @@ function ChangeCard({ message }: { message: ChatMessage }) {
       <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
         {state === "open" ? (
           <>
-            <Button size="sm" className="h-7 pointer-coarse:h-9" onClick={apply} disabled={busy || chosen.length === 0}>
+            <Button size="sm" className="h-7 pointer-coarse:h-9" onClick={() => void apply(message, setBusy)} disabled={busy || chosen.length === 0}>
               <Check />
               {changes.length === 1
                 ? t("apply")
@@ -671,21 +714,23 @@ function ChangeCard({ message }: { message: ChatMessage }) {
               variant="ghost"
               className="h-7 text-muted-foreground pointer-coarse:h-9"
               disabled={busy}
-              onClick={() => buddyChat.update(message.id, { changeState: "dismissed" })}
+              onClick={() => skip(message)}
             >
               {t("skip")}
             </Button>
-            {choosable && (
+            {choosable ? (
               <span className="ml-auto text-[11px] text-muted-foreground/70 max-sm:order-first max-sm:ml-0 max-sm:basis-full">
                 {t("tapToSkip")}
               </span>
+            ) : (
+              latest && <span className="ml-auto hidden text-[11px] text-muted-foreground/70 [@media(pointer:fine)]:inline">{t("cardKeys")}</span>
             )}
           </>
         ) : (
           <>
             <span className="text-xs text-muted-foreground">{t(`state.${state}`)}</span>
             {state === "applied" && undos.has(message.id) && (
-              <Button size="sm" variant="ghost" className="h-7 text-muted-foreground pointer-coarse:h-9" onClick={() => void undo()}>
+              <Button size="sm" variant="ghost" className="h-7 text-muted-foreground pointer-coarse:h-9" onClick={() => void undo(message.id)}>
                 {t("undo")}
               </Button>
             )}

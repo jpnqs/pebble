@@ -138,6 +138,7 @@
     },
     "applySome": "Apply {count}",
     "tapToSkip": "Uncheck what you don't want",
+    "cardKeys": "Ctrl+Enter apply · Esc skip",
     "retry": "Try again",
     "cleared": "Chat cleared",
     "replyCost": "{tokens} tokens · ≈ {cost}",
