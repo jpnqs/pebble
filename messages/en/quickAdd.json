@@ -66,6 +66,8 @@
     "open": "Open",
     "undone": "Task removed",
     "error": "Couldn't add the task",
+    "undoError": "Couldn't undo that. Please try again.",
+    "tooLong": "That's a long title. Keep it under {max} characters and put the rest in notes.",
     "retry": "Try again",
     "focusLimit": "Added, but you already have 3 focus tasks today",
     "sentTo": "Sent to {name}: it waits in their Inbox for an answer",

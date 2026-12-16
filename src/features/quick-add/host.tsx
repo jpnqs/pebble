@@ -32,6 +32,7 @@ import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type 
 import { AddedToast, placeHref } from "./added-toast";
 import { spokenToQuickAdd } from "./voice";
 import { buddy } from "@/features/buddy/store";
+import { TITLE_MAX } from "@/features/tasks/lib/model";
 
 // Last known options, so reopening is instant; refreshed in the background on every open.
 let cachedOptions: QuickAddOptionsData | null = null;
@@ -223,6 +224,8 @@ function QuickAddForm({
 
   async function submit(stayOpen: boolean) {
     if (!parsed.title) return;
+    // Keep the text to shorten instead of failing on the server.
+    if (parsed.title.length > TITLE_MAX) return void toast.error(t("toast.tooLong", { max: TITLE_MAX }));
     const source = text;
     const task = built;
     const to = recipient;
@@ -240,7 +243,6 @@ function QuickAddForm({
     const res = await createTask(task.input);
     if (!res.ok) {
       toast.error(t("toast.error"), {
-        description: res.error,
         action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
       });
       return;
@@ -277,7 +279,7 @@ function QuickAddForm({
             toast.dismiss(toastId);
             const del = await deleteTask(id);
             if (del.ok) toast(t("toast.undone"));
-            else toast.error(del.error);
+            else toast.error(t("toast.undoError"));
           }}
           onOpen={() => {
             toast.dismiss(toastId);
@@ -341,7 +343,6 @@ function QuickAddForm({
       const res = await createTask(draft.input);
       if (!res.ok) {
         toast.error(t("toast.error"), {
-          description: res.error,
           action: { label: t("toast.retry"), onClick: () => openQuickAdd(source, defaults) },
         });
         break;
@@ -361,7 +362,7 @@ function QuickAddForm({
           onClick: async () => {
             const results = await Promise.all(ids.map((id) => deleteTask(id)));
             if (results.every((r) => r.ok)) toast(t("toast.undone"));
-            else toast.error(t("toast.error"));
+            else toast.error(t("toast.undoError"));
           },
         },
       });
