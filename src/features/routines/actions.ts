@@ -360,12 +360,13 @@ export async function moveRoutine(id: string, dir: "up" | "down"): Promise<Routi
   }
 }
 
-/** Light list for the command palette. */
+/** Light list for the command palette (only checklists with something to run). */
 export async function listRoutinesForPalette(): Promise<{ id: string; name: string }[]> {
   const ctx = await getUserContext();
-  return db
-    .select({ id: routines.id, name: routines.name })
+  const rows = await db
+    .select({ id: routines.id, name: routines.name, steps: routines.steps })
     .from(routines)
     .where(and(eq(routines.userId, ctx.userId), eq(routines.active, true)))
     .orderBy(asc(routines.rank));
+  return rows.filter((r) => r.steps.length > 0).map(({ id, name }) => ({ id, name }));
 }

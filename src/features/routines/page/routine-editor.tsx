@@ -70,13 +70,14 @@ function EditorForm({ initial, onDone }: { initial: EditableRoutine; onDone: () 
       return;
     }
     setSaving(true);
-    // A step still in the input counts.
-    const allSteps = draft.trim() ? [...steps, { id: newId(), title: draft.trim() }] : steps;
+    // A step still in the input counts; a step whose title was cleared is dropped.
+    const typed = draft.trim() ? [...steps, { id: newId(), title: draft }] : steps;
+    const allSteps = typed.map((s) => ({ ...s, title: s.title.trim() })).filter((s) => s.title);
     const input = { name, steps: allSteps, weekdays, time: time || null, active };
-    const res = initial.id ? await updateRoutine(initial.id, input) : await createRoutine(input);
+    const res = await (initial.id ? updateRoutine(initial.id, input) : createRoutine(input)).catch(() => null);
     setSaving(false);
-    if (!res.ok) {
-      toast.error(res.error);
+    if (!res?.ok) {
+      toast.error(t("error"));
       return;
     }
     toast(t("saved"));

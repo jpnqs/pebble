@@ -156,6 +156,8 @@ export function RoutinesView({
                   muted={!c.routine.active}
                   today={today}
                   item={c}
+                  // Nothing to run yet: the button adds steps instead of opening an empty run.
+                  onAddSteps={c.routine.steps.length === 0 ? () => setEditing(c.routine) : undefined}
                   menu={
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -214,6 +216,7 @@ function RoutineCard({
   item,
   menu,
   muted,
+  onAddSteps,
 }: {
   index: number;
   href: string;
@@ -225,6 +228,7 @@ function RoutineCard({
   item: RoutineListItem;
   menu?: React.ReactNode;
   muted?: boolean;
+  onAddSteps?: () => void;
 }) {
   const t = useTranslations("routines.page");
   const dayLabel = useDayLabel(today);
@@ -253,11 +257,17 @@ function RoutineCard({
           <Rhythm days={item.rhythm} />
           <p className="text-xs text-muted-foreground">{item.lastRun ? t("lastRun", { day: dayLabel(item.lastRun) }) : t("never")}</p>
         </div>
-        <Button asChild className="h-11 rounded-xl px-4 md:h-8">
-          <Link href={href}>
-            <Play className="size-3.5" /> {t("start")}
-          </Link>
-        </Button>
+        {onAddSteps ? (
+          <Button variant="outline" onClick={onAddSteps} className="h-11 rounded-xl px-4 md:h-8">
+            <Plus className="size-3.5" /> {t("addSteps")}
+          </Button>
+        ) : (
+          <Button asChild className="h-11 rounded-xl px-4 md:h-8">
+            <Link href={href}>
+              <Play className="size-3.5" /> {t("start")}
+            </Link>
+          </Button>
+        )}
       </div>
     </motion.article>
   );

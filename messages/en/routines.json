@@ -271,6 +271,7 @@
     "add": "New routine",
     "empty": "No routines yet. A Monday kickoff or a 1:1 prep checklist works well.",
     "start": "Start",
+    "addSteps": "Add steps",
     "edit": "Edit",
     "delete": "Delete",
     "moveUp": "Move up",
@@ -321,7 +322,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "saved": "Routine saved",
-    "needsName": "Give it a name first."
+    "needsName": "Give it a name first.",
+    "error": "That didn't save. Please try again."
   },
   "commands": {
     "morning": "Start morning plan",

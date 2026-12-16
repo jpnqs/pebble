@@ -310,6 +310,9 @@ export async function getCardState(ctx: UserContext) {
       completed: Boolean(r.completedAt),
       dismissed: Boolean(r.data.dismissed),
     })),
-    custom: custom.map((r) => ({ id: r.id, name: r.name, weekdays: r.weekdays, time: r.time, active: r.active, steps: r.steps.length })),
+    // A checklist without steps has nothing to run yet: no card for it.
+    custom: custom
+      .filter((r) => r.steps.length > 0)
+      .map((r) => ({ id: r.id, name: r.name, weekdays: r.weekdays, time: r.time, active: r.active, steps: r.steps.length })),
   };
 }
