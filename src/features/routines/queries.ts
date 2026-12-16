@@ -6,6 +6,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { normalizeWellbeing } from "@/features/mood/lib/mood";
+import { feltDays, type FeltDay } from "@/features/review/lib/felt";
 import { dailyLogs, projects, routineRuns, routines, taskPeople, tasks, weekLogs, type Routine } from "@/db/schema";
 import { addDaysISO, dayBoundsIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
@@ -38,6 +39,8 @@ export type RunnerData = {
   /** Mood check-in is on (Settings → Well-being): the evening reflection asks "How are you today?". */
   moodCheckIn: boolean;
   week: { wins: string | null; nextIntention: string | null };
+  /** Weekly review: how each of the last 7 days felt (bands only, oldest first). */
+  felt: FeltDay[];
   /** The task picked as "first thing tomorrow" during last night's wrap-up. */
   lastNightPick: string | null;
 };
@@ -173,7 +176,8 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
   if (!isBuiltinKey(key) && !custom) return null;
 
   const nextWeek = addDaysISO(ctx.weekStart, 7);
-  const [pool, run, projectList, log, weekRows, lastNight] = await Promise.all([
+  const reviewDays = Array.from({ length: 7 }, (_, i) => addDaysISO(ctx.today, i - 6));
+  const [pool, run, projectList, log, weekRows, lastNight, weekDayLogs] = await Promise.all([
     loadPool(ctx, isBuiltinKey(key) ? key : "custom"),
     getOpenRun(ctx, key),
     key === "weekly" ? getProjectSummaries(ctx) : Promise.resolve([]),
@@ -196,6 +200,12 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
           )
           .orderBy(desc(routineRuns.startedAt))
           .limit(1)
+      : Promise.resolve([]),
+    key === "weekly"
+      ? db
+          .select({ date: dailyLogs.date, mood: dailyLogs.mood, energy: dailyLogs.energy })
+          .from(dailyLogs)
+          .where(and(eq(dailyLogs.userId, ctx.userId), gte(dailyLogs.date, reviewDays[0]!), lte(dailyLogs.date, ctx.today)))
       : Promise.resolve([]),
   ]);
 
@@ -227,6 +237,11 @@ export async function getRunnerData(ctx: UserContext, key: string): Promise<Runn
       nextIntention: weekRows.find((w) => w.weekStart === nextWeek)?.intention ?? null,
     },
     lastNightPick: typeof pick === "string" ? pick : null,
+    // With the check-in switched off, only the evening energy speaks for a day.
+    felt:
+      key === "weekly"
+        ? feltDays(reviewDays, normalizeWellbeing(ctx.settings.wellbeing).checkIn ? weekDayLogs : weekDayLogs.map((l) => ({ ...l, mood: null })))
+        : [],
   };
 }
 

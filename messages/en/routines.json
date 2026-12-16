@@ -168,7 +168,19 @@
       "title": "Your wins this week",
       "body": "{count, plural, =0 {A quieter week. That's allowed.} one {One thing done.} other {# things done.}} What are you glad about?",
       "label": "Wins",
-      "placeholder": "Big or small…"
+      "placeholder": "Big or small…",
+      "felt": {
+        "title": "How it felt",
+        "headline": "{good, plural, =0 {A heavier week. That happens} one {# of {logged} days felt good} other {# of {logged} days felt good}}",
+        "okay": "{count} okay",
+        "tougher": "{count, plural, one {{days} was tougher} other {{days} were tougher}}",
+        "band": {
+          "good": "good",
+          "okay": "okay",
+          "rough": "tougher",
+          "none": "not logged"
+        }
+      }
     },
     "projects": {
       "title": "Your projects",

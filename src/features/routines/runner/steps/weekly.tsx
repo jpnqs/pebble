@@ -6,8 +6,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { feltSummary, type FeltDay } from "@/features/review/lib/felt";
 import { projectColor } from "@/features/tasks";
 import { weekDays } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { saveWeekLog } from "../../actions";
 import { isPlanCandidate, isSomeday, isWaiting, nextWeekOf } from "../../lib/pool";
 import { useRunner, useStepCommit, useStepValue } from "../context";
@@ -27,6 +29,7 @@ export function WinsStep() {
   return (
     <div className="space-y-8">
       <StepHeading title={t("title")} body={t("body", { count: done.length })} />
+      <FeltStrip days={data.felt} />
       {done.length > 0 && (
         <div className="max-h-64 overflow-y-auto rounded-2xl border border-border/60 bg-card p-2">
           <TaskLines tasks={done} max={30} />
@@ -51,6 +54,56 @@ export function WinsStep() {
           className="min-h-24 rounded-2xl bg-card px-4 py-3 text-base"
         />
       </div>
+    </div>
+  );
+}
+
+const BAND_DOT: Record<NonNullable<FeltDay["band"]> | "none", string> = {
+  good: "bg-primary",
+  okay: "bg-primary/40",
+  rough: "bg-foreground/45",
+  none: "border border-dashed border-muted-foreground/40 bg-transparent",
+};
+
+/**
+ * "How it felt" over the reviewed week: one dot per day (mood, else evening energy; dashed = not
+ * logged) and, from three logged days on, "5 of 7 days felt good" with okay and tougher days beside it.
+ * Hidden when no day was logged.
+ */
+function FeltStrip({ days }: { days: FeltDay[] }) {
+  const t = useTranslations("routines.steps.wins.felt");
+  const summary = feltSummary(days);
+  if (summary.logged === 0) return null;
+  const dayName = (d: string) => format(parseISO(d), "EEE");
+  const others = [
+    summary.okay > 0 && t("okay", { count: summary.okay }),
+    summary.roughDays.length > 0 && t("tougher", { days: summary.roughDays.map(dayName).join(", "), count: summary.roughDays.length }),
+  ].filter(Boolean);
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/60 bg-card px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-muted-foreground">{t("title")}</span>
+        <ol className="flex items-end gap-2" aria-label={t("title")}>
+          {days.map((d) => {
+            const state = d.band ?? "none";
+            return (
+              <li key={d.date} className="flex flex-col items-center gap-1" title={`${dayName(d.date)}: ${t(`band.${state}`)}`}>
+                <span className={cn("size-3.5 rounded-full", BAND_DOT[state])} />
+                <span className="text-[10px] text-muted-foreground/80" aria-hidden>
+                  {format(parseISO(d.date), "EEEEE")}
+                </span>
+                <span className="sr-only">{`${dayName(d.date)}: ${t(`band.${state}`)}`}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {summary.headline && (
+        <p className="text-sm">
+          {t("headline", { good: summary.good, logged: summary.logged })}
+          {others.length > 0 && <span className="text-muted-foreground">{` · ${others.join(" · ")}`}</span>}
+        </p>
+      )}
     </div>
   );
 }
