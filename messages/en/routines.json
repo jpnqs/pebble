@@ -63,6 +63,7 @@
     "followUp": "Followed up",
     "resolve": "Resolved",
     "followedUpToast": "Noted. You'll see it again {day}.",
+    "undo": "Undo",
     "empty": "Nothing left to chase.",
     "error": "That didn't work. Please try again."
   },

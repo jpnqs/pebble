@@ -2,6 +2,7 @@
 
 import { CalendarRange, Check, Cloud, Hourglass, Inbox, Layers, PanelRight, Sun, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { InboxTriage, taskDetail, useDayLabel, type TaskView } from "@/features/tasks";
 import { addDaysISO } from "@/lib/dates";
@@ -93,24 +94,39 @@ export function WaitingList({ tasks }: { tasks: TaskView[] }) {
   const dayLabel = useDayLabel(ctx.today);
   const [handled, setHandled] = useStepValue<string[]>("waitingHandled", []);
   const visible = tasks.filter((x) => !handled.includes(x.id));
+  // An undo can come after other items were handled: it only brings back its own.
+  const latest = useRef(handled);
+  useEffect(() => {
+    latest.current = handled;
+  });
+  const unhide = (id: string) => setHandled(latest.current.filter((x) => x !== id));
+
+  const peopleOf = (task: TaskView, followUpDate?: string) =>
+    task.people.map((p) => ({
+      personId: p.id,
+      role: p.role,
+      followUpDate: followUpDate && p.role === "waiting_on" ? followUpDate : p.followUpDate,
+    }));
 
   async function followUp(task: TaskView) {
     const nextDate = addDaysISO(ctx.today, FOLLOW_UP_DAYS);
     setHandled([...handled, task.id]);
-    const res = await setTaskPeople(
-      task.id,
-      task.people.map((p) => ({
-        personId: p.id,
-        role: p.role,
-        followUpDate: p.role === "waiting_on" ? nextDate : p.followUpDate,
-      })),
-    );
+    const res = await setTaskPeople(task.id, peopleOf(task, nextDate));
     if (!res.ok) {
-      setHandled(handled.filter((id) => id !== task.id));
+      unhide(task.id);
       toast.error(t("error"));
       return;
     }
-    toast(t("followedUpToast", { day: dayLabel(nextDate) }));
+    toast(t("followedUpToast", { day: dayLabel(nextDate) }), {
+      action: {
+        label: t("undo"),
+        onClick: async () => {
+          const back = await setTaskPeople(task.id, peopleOf(task));
+          if (!back.ok) return void toast.error(t("error"));
+          unhide(task.id);
+        },
+      },
+    });
   }
 
   if (visible.length === 0) {
@@ -148,10 +164,8 @@ export function WaitingList({ tasks }: { tasks: TaskView[] }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setHandled([...handled, task.id]);
-                  void actions.complete(task);
-                }}
+                // Completing takes it off the list by itself, and its undo brings it back.
+                onClick={() => void actions.complete(task)}
                 className="h-10 rounded-xl bg-accent px-3 text-sm text-accent-foreground transition-colors hover:bg-accent/70 md:h-8"
               >
                 {t("resolve")}
