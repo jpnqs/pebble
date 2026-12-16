@@ -78,7 +78,7 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
         Object.keys(fields).length ? updateTask(task.id, fields) : null,
         s.people.length
           ? setTaskPeople(task.id, [
-              ...task.people.map((p) => ({ personId: p.id, role: p.role, followUpDate: p.followUpDate })),
+              ...task.people.map((p) => ({ personId: p.id, role: p.role, followUpDate: p.followUpDate, linkedAt: p.linkedAt })),
               ...s.people,
             ])
           : null,
@@ -123,7 +123,7 @@ export function InboxTriage({ tasks, ctx, className }: { tasks: TaskView[]; ctx:
           s.people.length
             ? setTaskPeople(
                 task.id,
-                task.people.map((p) => ({ personId: p.id, role: p.role, followUpDate: p.followUpDate })),
+                task.people.map((p) => ({ personId: p.id, role: p.role, followUpDate: p.followUpDate, linkedAt: p.linkedAt })),
               )
             : null,
         ]);

@@ -8,7 +8,14 @@ import type { UserContext } from "@/server/context";
 /** A task plus the light-weight relations every list row shows. */
 export type TaskView = Task & {
   project: { id: string; name: string; color: string } | null;
-  people: { id: string; name: string; role: "related" | "waiting_on"; followUpDate: string | null }[];
+  people: {
+    id: string;
+    name: string;
+    role: "related" | "waiting_on";
+    followUpDate: string | null;
+    /** When the link started (ISO timestamp, "waiting since"); missing on links made optimistically. */
+    linkedAt?: string;
+  }[];
   subtaskCount: number;
   subtaskDoneCount: number;
 };
@@ -48,6 +55,7 @@ export async function attachRelations(list: (Task & { project: TaskView["project
         name: people.name,
         role: taskPeople.role,
         followUpDate: taskPeople.followUpDate,
+        linkedAt: taskPeople.createdAt,
       })
       .from(taskPeople)
       .innerJoin(people, eq(people.id, taskPeople.personId))
@@ -63,7 +71,13 @@ export async function attachRelations(list: (Task & { project: TaskView["project
       ...t,
       people: links
         .filter((l) => l.taskId === t.id)
-        .map((l) => ({ id: l.id, name: l.name, role: l.role, followUpDate: l.followUpDate })),
+        .map((l) => ({
+          id: l.id,
+          name: l.name,
+          role: l.role,
+          followUpDate: l.followUpDate,
+          linkedAt: l.linkedAt.toISOString(),
+        })),
       subtaskCount: mine.length,
       subtaskDoneCount: mine.filter((s) => s.status === "done").length,
     };

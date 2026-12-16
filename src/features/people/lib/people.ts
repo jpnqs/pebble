@@ -84,7 +84,7 @@ export function toLinkInput(links: PersonLink[], isTemp: (id: string) => boolean
   return links.map((l) =>
     isTemp(l.id)
       ? { name: l.name, role: l.role, followUpDate: l.followUpDate }
-      : { personId: l.id, role: l.role, followUpDate: l.followUpDate },
+      : { personId: l.id, role: l.role, followUpDate: l.followUpDate, linkedAt: l.linkedAt },
   );
 }
 

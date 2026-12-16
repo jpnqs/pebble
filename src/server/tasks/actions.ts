@@ -18,6 +18,7 @@ import {
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
 import { carryAfterMove, carryAfterStatus, CARRY_MAX } from "@/lib/tasks/carry";
+import { linkStartedAt } from "@/lib/tasks/links";
 import { TaskActionError, taskErrorCode, type TaskErrorCode } from "@/lib/tasks/errors";
 import { MAX_FOCUS, placementPatch, type Placement } from "@/lib/tasks/placement";
 import { syncLinkedPeople, type LinkSync } from "@/server/connections/send";
@@ -42,6 +43,8 @@ const personLink = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   role: z.enum(["related", "waiting_on"]).default("related"),
   followUpDate: isoDate.nullish(),
+  /** When a removed link started (undo of an unlink), so "waiting since" survives it. */
+  linkedAt: z.iso.datetime({ offset: true }).nullish(),
 });
 
 const placementSchema: z.ZodType<Placement> = z.discriminatedUnion("kind", [
@@ -123,19 +126,36 @@ async function edgeRank(userId: string, edge: "first" | "last") {
   return row?.rank ?? null;
 }
 
-/** Links people to a task; returns their ids in order. */
-async function linkPeople(userId: string, taskId: string, links: z.infer<typeof personLink>[]) {
+type ExistingLink = { personId: string; role: "related" | "waiting_on"; createdAt: Date };
+
+/**
+ * Links people to a task (upsert); returns their ids in order. Links in `existing` keep when they
+ * started (`linkStartedAt`), so re-setting a task's people never resets "waiting since".
+ */
+async function linkPeople(
+  userId: string,
+  taskId: string,
+  links: z.infer<typeof personLink>[],
+  existing: ExistingLink[] = [],
+) {
   const ids: string[] = [];
+  const now = new Date();
   for (const link of links) {
     const personId = link.personId ?? (link.name ? await resolvePersonId(userId, link.name) : null);
-    if (!personId) continue;
+    if (!personId || ids.includes(personId)) continue;
     ids.push(personId);
+    const createdAt = linkStartedAt(
+      existing.find((e) => e.personId === personId),
+      link.role,
+      now,
+      link.linkedAt ? new Date(link.linkedAt) : null,
+    );
     await db
       .insert(taskPeople)
-      .values({ taskId, personId, role: link.role, followUpDate: link.followUpDate ?? null })
+      .values({ taskId, personId, role: link.role, followUpDate: link.followUpDate ?? null, createdAt })
       .onConflictDoUpdate({
         target: [taskPeople.taskId, taskPeople.personId],
-        set: { role: link.role, followUpDate: link.followUpDate ?? null },
+        set: { role: link.role, followUpDate: link.followUpDate ?? null, createdAt },
       });
   }
   return ids;
@@ -424,11 +444,17 @@ export async function setTaskPeople(id: string, links: z.input<typeof personLink
     const ctx = await getUserContext();
     await ownedTask(ctx.userId, id);
     const parsed = z.array(personLink).parse(links);
-    const before = await db.select({ personId: taskPeople.personId }).from(taskPeople).where(eq(taskPeople.taskId, id));
-    await db.delete(taskPeople).where(eq(taskPeople.taskId, id));
-    const linked = await linkPeople(ctx.userId, id, parsed);
-    const added = linked.filter((p) => !before.some((b) => b.personId === p));
+    const before = await db
+      .select({ personId: taskPeople.personId, role: taskPeople.role, createdAt: taskPeople.createdAt })
+      .from(taskPeople)
+      .where(eq(taskPeople.taskId, id));
+    // Upsert instead of delete-and-reinsert: links that stay keep when they started.
+    const linked = await linkPeople(ctx.userId, id, parsed, before);
     const removed = before.map((b) => b.personId).filter((p) => !linked.includes(p));
+    if (removed.length) {
+      await db.delete(taskPeople).where(and(eq(taskPeople.taskId, id), inArray(taskPeople.personId, removed)));
+    }
+    const added = linked.filter((p) => !before.some((b) => b.personId === p));
     return done(await syncLinkedPeople(ctx.userId, ctx.today, id, { added, removed }));
   } catch (e) {
     return fail(e);

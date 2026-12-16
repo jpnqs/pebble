@@ -10,7 +10,7 @@ import { todayIn, type ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { listTasks, type TaskView } from "@/server/tasks/queries";
 import { personCountColumns } from "./lib/count-sql";
-import type { PersonMeta } from "./lib/waiting";
+import { waitingStartedAt, type PersonMeta } from "./lib/waiting";
 
 type Ctx = Pick<UserContext, "userId">;
 
@@ -76,9 +76,9 @@ export async function peopleMetaFor(ctx: Ctx, list: TaskView[]): Promise<Record<
 }
 
 /**
- * The day each task started waiting. `task_people` has no timestamp of its own yet, so this is
- * the day the task was created, in the user's timezone.
+ * The day each task started waiting (its earliest "waiting on" link, or only `personId`'s), in the
+ * user's timezone. See `waitingStartedAt()`.
  */
-export function waitingSince(list: TaskView[], timezone: string): Record<string, ISODate> {
-  return Object.fromEntries(list.map((t) => [t.id, todayIn(timezone, new Date(t.createdAt))]));
+export function waitingSince(list: TaskView[], timezone: string, personId?: string): Record<string, ISODate> {
+  return Object.fromEntries(list.map((t) => [t.id, todayIn(timezone, waitingStartedAt(t, personId))]));
 }

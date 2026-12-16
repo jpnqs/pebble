@@ -6,7 +6,7 @@ import "server-only";
  * NOT server actions (they take a userId), so never export them from a "use server" module;
  * the user's own edits still go through `actions.ts`. Used by `server/connections/*`.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { db } from "@/db";
 import { taskPeople, tasks } from "@/db/schema";
@@ -52,12 +52,22 @@ export async function setTaskStatusFor(tx: Tx, userId: string, taskId: string, s
   return Boolean(task);
 }
 
-/** Marks `userId`'s task as waiting on their Person, with a follow-up day. */
+/**
+ * Marks `userId`'s task as waiting on their Person, with a follow-up day. A link that was already
+ * "waiting on" keeps when it started; a related one starts waiting now (`lib/tasks/links.ts`).
+ */
 export async function linkWaiting(tx: Tx, taskId: string, personId: string, followUpDate: string) {
   await tx
     .insert(taskPeople)
     .values({ taskId, personId, role: "waiting_on", followUpDate })
-    .onConflictDoUpdate({ target: [taskPeople.taskId, taskPeople.personId], set: { role: "waiting_on", followUpDate } });
+    .onConflictDoUpdate({
+      target: [taskPeople.taskId, taskPeople.personId],
+      set: {
+        role: "waiting_on",
+        followUpDate,
+        createdAt: sql`case when ${taskPeople.role} = 'waiting_on' then ${taskPeople.createdAt} else now() end`,
+      },
+    });
 }
 
 /** No longer waiting on that Person for this task (the task itself stays). */

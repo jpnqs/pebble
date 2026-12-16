@@ -86,7 +86,7 @@ async function PersonData({ id }: { id: string }) {
               personId={person.id}
               idPrefix={`person:${person.id}:waiting`}
               tasks={waiting}
-              since={waitingSince(waiting, ctx.settings.timezone)}
+              since={waitingSince(waiting, ctx.settings.timezone, person.id)}
               ctx={listCtx}
               emptyState={<p className="px-2 py-1 text-sm text-muted-foreground/80">{t("waitingEmpty")}</p>}
             />

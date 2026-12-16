@@ -7,6 +7,7 @@ import {
   countDue,
   daysWaiting,
   isFollowUpDue,
+  waitingStartedAt,
   type PersonLink,
 } from "./waiting";
 
@@ -131,5 +132,27 @@ describe("applyLinkPatches", () => {
     expect(out[0]!.people).toEqual([wait("a", "Anna", "2026-12-13")]);
     expect(out[1]).toBe(tasks[1]);
     expect(applyLinkPatches(tasks, [])).toBe(tasks);
+  });
+});
+
+describe("waitingStartedAt", () => {
+  const at = (link: PersonLink, linkedAt: string): PersonLink => ({ ...link, linkedAt });
+
+  it("uses the earliest waiting-on link, not the task's creation", () => {
+    const t = task("a", [
+      at(wait("p1", "Ana"), "2026-12-05T09:00:00Z"),
+      at(wait("p2", "Ben"), "2026-12-03T09:00:00Z"),
+      at(rel("p3", "Cy"), "2026-12-02T09:00:00Z"),
+    ]);
+    expect(waitingStartedAt(t).toISOString()).toBe("2026-12-03T09:00:00.000Z");
+  });
+
+  it("can ask for one person's link", () => {
+    const t = task("a", [at(wait("p1", "Ana"), "2026-12-05T09:00:00Z"), at(wait("p2", "Ben"), "2026-12-03T09:00:00Z")]);
+    expect(waitingStartedAt(t, "p1").toISOString()).toBe("2026-12-05T09:00:00.000Z");
+  });
+
+  it("falls back to the task's creation for links without a time", () => {
+    expect(waitingStartedAt(task("a", [wait("p1", "Ana")])).toISOString()).toBe("2026-12-01T10:00:00.000Z");
   });
 });

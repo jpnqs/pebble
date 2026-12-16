@@ -27,6 +27,21 @@ export function daysWaiting(since: ISODate, today: ISODate) {
   return Math.max(0, differenceInCalendarDays(parseISO(today), parseISO(since)));
 }
 
+/**
+ * When the task started waiting: the earliest `linkedAt` of its "waiting on" links (only `personId`'s
+ * when given). Falls back to the task's creation for links without a time (made optimistically).
+ */
+export function waitingStartedAt(
+  task: Pick<TaskView, "people" | "createdAt">,
+  personId?: string,
+): Date {
+  const times = waitingLinks(task)
+    .filter((l) => !personId || l.id === personId)
+    .map((l) => (l.linkedAt ? new Date(l.linkedAt).getTime() : NaN))
+    .filter((ms) => !Number.isNaN(ms));
+  return times.length ? new Date(Math.min(...times)) : new Date(task.createdAt);
+}
+
 /** The follow-up date after "Followed up" with a quick choice. */
 export function bumpFollowUp(today: ISODate, days: number = DEFAULT_FOLLOW_UP_DAYS): ISODate {
   return addDaysISO(today, days);

@@ -377,8 +377,8 @@ function WaitingActions({
   return (
     <>
       {nudgee && <NudgeDraft taskId={task.id} personId={nudgee.id} personName={nudgee.name} daysWaiting={days} />}
-      {/* "Since" is the day the task was added (links have no timestamp), so a same-day "since
-          today" says nothing and can read oddly next to an earlier follow-up date: only show whole days. */}
+      {/* "Since" is the day the person was linked as "waiting on"; a same-day "since today" says
+          nothing, so only whole days show. */}
       {days !== null && days > 0 && (
         <span
           className="hidden items-center gap-1 px-1.5 text-xs text-muted-foreground tabular-nums @2xl:inline-flex"
