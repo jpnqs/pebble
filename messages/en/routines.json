@@ -279,7 +279,7 @@
     "more": "More",
     "lastRun": "Last: {day}",
     "never": "Not run yet",
-    "rhythm": "Last 14 days",
+    "rhythm": "Last 14 days: {done, plural, =0 {none done} one {# day done} other {# days done}}{partly, plural, =0 {} one {, # partly} other {, # partly}}",
     "rhythmDay": "{day}: {state}",
     "state": {
       "done": "done",

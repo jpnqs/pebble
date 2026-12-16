@@ -277,7 +277,14 @@ function RoutineCard({
 function Rhythm({ days }: { days: RhythmDay[] }) {
   const t = useTranslations("routines.page");
   return (
-    <div className="flex items-center gap-1" role="img" aria-label={t("rhythm")}>
+    <div
+      className="flex items-center gap-1"
+      role="img"
+      aria-label={t("rhythm", {
+        done: days.filter((d) => d.state === "done").length,
+        partly: days.filter((d) => d.state === "partly").length,
+      })}
+    >
       {days.map((d) => (
         <span
           key={d.date}
