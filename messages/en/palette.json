@@ -16,6 +16,7 @@
   "groupProjects": "Projects",
   "groupPeople": "People",
   "searching": "Searching…",
+  "searchAllTasks": "Search all tasks and notes for “{q}”",
   "projectStatus": {
     "paused": "Paused",
     "done": "Done"

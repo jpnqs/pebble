@@ -1,12 +1,14 @@
 "use client";
 
-import { CircleCheck, Circle, Loader2, User, Users } from "lucide-react";
+import { CircleCheck, Circle, ListTodo, Loader2, User, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { taskDetail } from "@/features/tasks/use-task-detail";
 import { projectColor } from "@/features/tasks/lib/project-color";
+import { EMPTY_FILTERS, filtersToQuery } from "@/lib/tasks/filters";
 import type { PaletteResults } from "./actions";
+import { searchPatterns } from "./lib/query";
 import { usePaletteQuery } from "./query-store";
 import { usePaletteSearch } from "./use-palette-search";
 
@@ -16,7 +18,10 @@ import { usePaletteSearch } from "./use-palette-search";
  */
 export function PaletteSearch({ commandIds, onPick }: { commandIds: ReadonlySet<string>; onPick: () => void }) {
   const t = useTranslations("palette");
-  const search = usePaletteSearch(usePaletteQuery());
+  const router = useRouter();
+  const query = usePaletteQuery();
+  const search = usePaletteSearch(query);
+  const q = query.trim().replace(/\s+/g, " ");
   return (
     <>
       {search.loading && (
@@ -28,6 +33,22 @@ export function PaletteSearch({ commandIds, onPick }: { commandIds: ReadonlySet<
       )}
       <CommandEmpty>{search.loading ? null : t("empty")}</CommandEmpty>
       <PaletteResultGroups results={search.results} commandIds={commandIds} onPick={onPick} />
+      {/* The palette shows a few title matches; All tasks has every one, notes included. */}
+      {!search.loading && searchPatterns(q).length > 0 && (
+        <CommandGroup>
+          <CommandItem
+            value="search-all-tasks"
+            keywords={[t("searchAllTasks", { q }), q]}
+            onSelect={() => {
+              onPick();
+              router.push(`/tasks${filtersToQuery({ ...EMPTY_FILTERS, q })}`);
+            }}
+          >
+            <ListTodo />
+            <span className="truncate">{t("searchAllTasks", { q })}</span>
+          </CommandItem>
+        </CommandGroup>
+      )}
     </>
   );
 }
