@@ -1,7 +1,8 @@
 import "server-only";
 /**
  * Task writes Pebble makes on a user's behalf, not from their own click: a task someone sent them
- * landing in their Inbox, or the sender's "waiting on" closing when the receiver finishes.
+ * landing in their Inbox (or leaving it when they undo accepting it), or the sender's "waiting on"
+ * closing when the receiver finishes.
  * NOT server actions (they take a userId), so never export them from a "use server" module;
  * the user's own edits still go through `actions.ts`. Used by `server/connections/*`.
  */
@@ -64,4 +65,9 @@ export async function unlinkWaiting(tx: Tx, taskId: string, personId: string) {
   await tx
     .delete(taskPeople)
     .where(and(eq(taskPeople.taskId, taskId), eq(taskPeople.personId, personId), eq(taskPeople.role, "waiting_on")));
+}
+
+/** Removes `userId`'s task (with its subtasks), e.g. their copy of a request whose accept they undid. */
+export async function deleteTaskFor(tx: Tx, userId: string, taskId: string) {
+  await tx.delete(tasks).where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)));
 }
