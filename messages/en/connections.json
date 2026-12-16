@@ -35,7 +35,13 @@
     "expires": "Works once, until {date}",
     "fromPerson": "Connect on Pebble",
     "fromPersonHint": "Send {name} an invite link to hand tasks to each other.",
-    "share": "Pebble invite"
+    "share": "Pebble invite",
+    "firstTask": "First task (optional)",
+    "firstTaskNone": "No task, just connect",
+    "firstTaskNew": "Type a new task…",
+    "firstTaskPlaceholder": "What should {name} get first?",
+    "firstTaskHint": "Sent to them as a request once they accept.",
+    "withTask": "Once they accept, “{title}” is sent to them as a request."
   },
   "accept": {
     "title": "Connect on Pebble",
@@ -48,6 +54,8 @@
     "accept": "Connect",
     "decline": "Not now",
     "done": "Connected with {name}",
+    "doneWithTask": "Connected with {name}. Their first task waits in your Inbox",
+    "firstTask": "{name} would like to send you “{title}” first. It waits in your Inbox until you accept or decline it.",
     "invalid": "This invite link doesn't work",
     "expired": "This invite link has expired. Ask for a new one.",
     "used": "This invite link was already used.",

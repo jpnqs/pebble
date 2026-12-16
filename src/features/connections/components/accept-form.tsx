@@ -48,7 +48,7 @@ export function AcceptForm({
       else if (res.error.startsWith("invite_")) router.refresh();
       return;
     }
-    toast.success(t("done", { name: inviter }));
+    toast.success(t(res.data.firstTask ? "doneWithTask" : "done", { name: inviter }));
     void refreshPeople();
     router.replace(`/people/${res.data.personId}`);
   }

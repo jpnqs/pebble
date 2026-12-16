@@ -7,6 +7,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { handoffs, tasks, type Connection } from "@/db/schema";
 import { checkSend, firstConnected } from "@/features/connections/lib/rules";
+import { todayIn } from "@/lib/dates";
+import { getSettings } from "@/server/context";
 import { ConnectionError, applyHandoff, createHandoff, memberConnection, type Tx } from "./core";
 import { connectedPeople, sentLastDay } from "./queries";
 
@@ -54,6 +56,23 @@ export async function sendInTx(
     { source: opts.source, today },
   );
   return h.id;
+}
+
+/**
+ * The task an invite carried, sent by the inviter once the invite is accepted (inside that
+ * transaction). False when it can't go any more (done, deleted, already sent, or "Off"): the
+ * connection still stands.
+ */
+export async function sendInviteTask(tx: Tx, c: Connection, inviter: string, taskId: string): Promise<boolean> {
+  const settings = await getSettings(inviter);
+  const sent = await sentLastDay(c.id, inviter);
+  try {
+    await sendInTx(tx, c, inviter, todayIn(settings.timezone), { taskId, source: "manual", includeNotes: false }, sent);
+    return true;
+  } catch (e) {
+    if (e instanceof ConnectionError) return false;
+    throw e;
+  }
 }
 
 /** What linking people did on the other side, for a toast. */

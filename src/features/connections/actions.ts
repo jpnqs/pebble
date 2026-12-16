@@ -15,6 +15,7 @@ import {
   connectedPeople,
   countIncoming,
   hashToken,
+  inviteTask,
   listConnectionsFor,
   openInvites,
   taskHandoff,
@@ -23,7 +24,7 @@ import {
   type TaskHandoff,
 } from "@/server/connections/queries";
 import { addNoteAs, undoAnswerAs } from "@/server/connections/answers";
-import { sendTaskAs } from "@/server/connections/send";
+import { sendInviteTask, sendTaskAs } from "@/server/connections/send";
 import { getUserContext } from "@/server/context";
 import { RULES, checkInvite, cleanReply, inviteExpiry, pairKey, personColumn, ruleColumn, ruleOf, sideOf } from "./lib/rules";
 
@@ -43,16 +44,24 @@ function failed(e: unknown): ConnectionResult<never> {
 
 // ── Invites ──────────────────────────────────────────────────────────────────
 
-/** A single-use invite link token, valid for a week. Made from a Person, it links to them. */
-export async function createInvite(personId?: string | null): Promise<ConnectionResult<{ token: string; expiresAt: string }>> {
+/**
+ * A single-use invite link token, valid for a week. Made from a Person, it links to them. It can
+ * carry one of my open tasks, sent to them as the first request once they accept.
+ */
+export async function createInvite(
+  personId?: string | null,
+  taskId?: string | null,
+): Promise<ConnectionResult<{ token: string; expiresAt: string; task: string | null }>> {
   try {
     const ctx = await getUserContext();
     const pid = personId ? z.uuid().parse(personId) : null;
     if (pid && !(await ownsPerson(db, ctx.userId, pid))) throw new ConnectionError("not_found");
+    const task = taskId ? await inviteTask(ctx.userId, z.uuid().parse(taskId)) : null;
+    if (taskId && !task) throw new ConnectionError("not_found");
     const token = randomBytes(18).toString("base64url");
     const expiresAt = inviteExpiry(new Date());
-    await db.insert(connectionInvites).values({ userId: ctx.userId, tokenHash: hashToken(token), personId: pid, expiresAt });
-    return { ok: true, data: { token, expiresAt: expiresAt.toISOString() } };
+    await db.insert(connectionInvites).values({ userId: ctx.userId, tokenHash: hashToken(token), personId: pid, taskId: task?.id ?? null, expiresAt });
+    return { ok: true, data: { token, expiresAt: expiresAt.toISOString(), task: task?.title ?? null } };
   } catch (e) {
     return failed(e);
   }
@@ -84,8 +93,12 @@ const acceptInput = z.object({
   rule: z.enum(RULES),
 });
 
-/** Accepts an invite: connects both accounts (or reconnects them) and links each side's Person. */
-export async function acceptInvite(input: z.input<typeof acceptInput>): Promise<ConnectionResult<{ personId: string }>> {
+/**
+ * Accepts an invite: connects both accounts (or reconnects them) and links each side's Person. A
+ * task the invite carries is then sent through the normal path, so it waits in my Inbox as a
+ * request (skipped when it was finished or deleted meanwhile, or when I chose "Off").
+ */
+export async function acceptInvite(input: z.input<typeof acceptInput>): Promise<ConnectionResult<{ personId: string; firstTask: boolean }>> {
   try {
     const ctx = await getUserContext();
     const data = acceptInput.parse(input);
@@ -134,7 +147,8 @@ export async function acceptInvite(input: z.input<typeof acceptInput>): Promise<
         : await tx.insert(connections).values(values).returning();
       await tx.update(connectionInvites).set({ usedAt: new Date(), usedBy: me }).where(eq(connectionInvites.id, invite.id));
       await logEvent(tx, { connectionId: c!.id, actorId: me, type: existing ? "reconnected" : "connected", data: { via: "invite", rule: data.rule } });
-      return { personId: myPerson };
+      const firstTask = invite.taskId ? await sendInviteTask(tx, c!, inviter, invite.taskId) : false;
+      return { personId: myPerson, firstTask };
     });
     return done(result);
   } catch (e) {

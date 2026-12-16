@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { createTask } from "@/server/tasks/actions";
 import type { HandoffView, PersonConnection } from "@/server/connections/queries";
 import { setRule } from "../actions";
 import type { HandoffStatus, Rule } from "../lib/rules";
@@ -117,17 +120,73 @@ function HandoffRow({ h }: { h: HandoffView }) {
   );
 }
 
-/** Not connected yet: send them an invite link from here. */
-export function InviteCard({ personId, name }: { personId: string; name: string }) {
+const NO_TASK = "__none";
+const NEW_TASK = "__new";
+
+/** Not connected yet: send them an invite link from here, optionally with a first task. */
+export function InviteCard({ personId, name, tasks = [] }: { personId: string; name: string; tasks?: { id: string; title: string }[] }) {
   const t = useTranslations("connections.invite");
+  const showError = useConnectionError();
+  const [choice, setChoice] = useState(NO_TASK);
+  const [title, setTitle] = useState("");
+
+  /** The task to carry: the one picked, or a new one typed here (linked to them like the agenda). */
+  async function prepare(): Promise<string | null | false> {
+    if (choice === NO_TASK) return null;
+    if (choice !== NEW_TASK) return choice;
+    if (!title.trim()) return null;
+    const res = await createTask({ title: title.trim(), placement: { kind: "anytime" }, people: [{ personId, role: "related" }] }).catch(() => null);
+    if (!res?.ok) {
+      showError("failed");
+      return false;
+    }
+    // Made once: another link from here starts without it again.
+    setTitle("");
+    setChoice(NO_TASK);
+    return res.data.id;
+  }
+
   return (
-    <section className="space-y-2 rounded-2xl border border-dashed p-4">
-      <p className="flex items-center gap-2 text-sm font-medium">
-        <Link2 className="size-4 text-muted-foreground" />
-        {t("fromPerson")}
-      </p>
-      <p className="text-xs text-muted-foreground">{t("fromPersonHint", { name })}</p>
-      <InviteButton personId={personId} />
+    <section className="space-y-3 rounded-2xl border border-dashed p-4">
+      <div className="space-y-1">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <Link2 className="size-4 text-muted-foreground" />
+          {t("fromPerson")}
+        </p>
+        <p className="text-xs text-muted-foreground">{t("fromPersonHint", { name })}</p>
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor="invite-first-task" className="text-xs font-medium text-muted-foreground">
+          {t("firstTask")}
+        </label>
+        <Select value={choice} onValueChange={setChoice}>
+          <SelectTrigger id="invite-first-task" className="h-9! w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_TASK}>{t("firstTaskNone")}</SelectItem>
+            {tasks.map((task) => (
+              <SelectItem key={task.id} value={task.id}>
+                <span className="block max-w-64 truncate">{task.title}</span>
+              </SelectItem>
+            ))}
+            <SelectItem value={NEW_TASK}>{t("firstTaskNew")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {choice === NEW_TASK && (
+          <Input
+            autoFocus
+            value={title}
+            maxLength={500}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t("firstTaskPlaceholder", { name })}
+            aria-label={t("firstTaskPlaceholder", { name })}
+            className="h-9 text-sm"
+          />
+        )}
+        {choice !== NO_TASK && <p className="text-xs text-muted-foreground">{t("firstTaskHint")}</p>}
+      </div>
+      <InviteButton personId={personId} prepare={prepare} />
     </section>
   );
 }

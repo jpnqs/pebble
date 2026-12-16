@@ -20,24 +20,29 @@ export function InviteButton({
   label,
   variant = "outline",
   onCreated,
+  prepare,
 }: {
   personId?: string | null;
   label?: string;
   variant?: "outline" | "default" | "secondary";
   onCreated?: () => void;
+  /** Runs first: the task the invite carries (null for none), or false to stop. */
+  prepare?: () => Promise<string | null | false>;
 }) {
   const t = useTranslations("connections.invite");
   const ts = useTranslations("connections.settings");
   const showError = useConnectionError();
   const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; expiresAt: string; task: string | null } | null>(null);
 
   async function create() {
     setBusy(true);
-    const res = await createInvite(personId).catch(() => ({ ok: false as const, error: "failed" }));
+    const taskId = prepare ? await prepare() : null;
+    if (taskId === false) return setBusy(false);
+    const res = await createInvite(personId, taskId).catch(() => ({ ok: false as const, error: "failed" }));
     setBusy(false);
     if (!res.ok) return showError(res.error);
-    setLink({ url: inviteUrl(res.data.token), expiresAt: res.data.expiresAt });
+    setLink({ url: inviteUrl(res.data.token), expiresAt: res.data.expiresAt, task: res.data.task });
     onCreated?.();
   }
 
@@ -68,6 +73,7 @@ export function InviteButton({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">{t("expires", { date: format(new Date(link.expiresAt), "d MMM, HH:mm") })}</p>
+              {link.task && <p className="text-xs text-muted-foreground">{t("withTask", { title: link.task })}</p>}
             </div>
           )}
         </DialogContent>

@@ -6,7 +6,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
-import { connectionEvents, connectionInvites, connections, handoffs, users, type Connection } from "@/db/schema";
+import { connectionEvents, connectionInvites, connections, handoffs, tasks, users, type Connection } from "@/db/schema";
 import { STALE_REQUEST_DAYS, otherUser, weekWith, type WeekWith, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
 import { namesFor } from "./core";
 
@@ -300,6 +300,19 @@ export async function inviteByToken(token: string) {
     .from(connectionInvites)
     .innerJoin(users, eq(users.id, connectionInvites.userId))
     .where(eq(connectionInvites.tokenHash, hashToken(token)));
+  return row ?? null;
+}
+
+/**
+ * The task an invite of `userId`'s carries, while it can still be sent: theirs and open. Null once
+ * it's done, cancelled or deleted (the invite then simply connects).
+ */
+export async function inviteTask(userId: string, taskId: string | null): Promise<{ id: string; title: string } | null> {
+  if (!taskId) return null;
+  const [row] = await db
+    .select({ id: tasks.id, title: tasks.title })
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId), eq(tasks.status, "open")));
   return row ?? null;
 }
 

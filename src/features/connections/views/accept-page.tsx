@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ViewSkeleton } from "@/features/tasks";
 import { listPeopleOptions } from "@/features/people/actions";
 import { PersonAvatar } from "@/features/people/components/person-avatar";
-import { connectionBetween, inviteByToken } from "@/server/connections/queries";
+import { connectionBetween, inviteByToken, inviteTask } from "@/server/connections/queries";
 import { getUserContext } from "@/server/context";
 import { AcceptForm } from "../components/accept-form";
 import { checkInvite } from "../lib/rules";
@@ -61,7 +61,7 @@ async function AcceptData({ token }: { token: string }) {
       </div>
     );
   }
-  const { people } = await listPeopleOptions();
+  const [{ people }, firstTask] = await Promise.all([listPeopleOptions(), inviteTask(found.invite.userId, found.invite.taskId)]);
   const match = people.find((p) => p.name.toLowerCase() === found.inviter.toLowerCase());
   return (
     <div className="max-w-lg space-y-6">
@@ -72,6 +72,11 @@ async function AcceptData({ token }: { token: string }) {
           <p className="text-sm leading-relaxed text-muted-foreground">{t("body")}</p>
         </div>
       </div>
+      {firstTask && (
+        <p className="rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm leading-relaxed">
+          {t("firstTask", { name: found.inviter, title: firstTask.title })}
+        </p>
+      )}
       <AcceptForm token={token} inviter={found.inviter} people={people.filter((p) => !p.isTeam)} suggested={match?.id ?? null} />
     </div>
   );
