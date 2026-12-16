@@ -1,10 +1,12 @@
 /**
- * Pure helpers for meeting notes: turning a markdown line into a task and marking it as converted.
- * No React, no server imports: unit-tested in lines.test.ts.
+ * Pure helpers for meeting notes: turning a markdown line into a task (or a `!decision` line into a
+ * project decision) and marking it as converted. No React, no server imports: unit-tested in lines.test.ts.
  */
 
 /** Marker written into a note line once it became a task: `- [→] Send the spec to @anna`. */
 export const CONVERTED_MARKER = "[→]";
+/** Marker written into a `!decision` line once it was recorded: `- [!] Go with Postgres`. */
+export const DECISION_MARKER = "[!]";
 
 export type PersonMention = { name: string; role: "related" | "waiting_on" };
 
@@ -16,8 +18,9 @@ export type ActionLine = {
 };
 
 // Leading list syntax: indentation, bullet / number, optional checkbox ([ ], [x], [→]).
-const LIST_PREFIX = /^(\s*)(?:(?:[-*+]|\d+[.)])\s+)?(?:\[(?: |x|X|→)\]\s*)?/;
-const CONVERTED = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[→\]/;
+const LIST_PREFIX = /^(\s*)(?:(?:[-*+]|\d+[.)])\s+)?(?:\[(?: |x|X|→|!)\]\s*)?/;
+const CONVERTED = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:→|!)\]/;
+const DECISION = /^!decision\b[\s:–—-]*/i;
 const HEADING = /^\s*#{1,6}\s/;
 
 /** Splits a line into its indentation and the text after list markers / checkboxes. */
@@ -26,7 +29,7 @@ export function stripListMarker(line: string): { indent: string; text: string } 
   return { indent: m[1] ?? "", text: line.slice(m[0].length).trim() };
 }
 
-/** Whether the line was already turned into a task. */
+/** Whether the line was already turned into a task or recorded as a decision. */
 export function isConverted(line: string) {
   return CONVERTED.test(line);
 }
@@ -41,6 +44,28 @@ export function isConvertible(line: string) {
 export function markConverted(line: string) {
   const { indent, text } = stripListMarker(line);
   return `${indent}- ${CONVERTED_MARKER} ${text}`;
+}
+
+/** Whether a (not yet converted) line starts with `!decision` after its list marker. */
+export function isDecisionLine(line: string) {
+  return !isConverted(line) && DECISION.test(stripListMarker(line).text);
+}
+
+/** The decision a `!decision` line records (`- !decision: Go with Postgres` → `Go with Postgres`), "" if none. */
+export function parseDecisionLine(line: string) {
+  return stripListMarker(line).text.replace(DECISION, "").replace(/\s+/g, " ").trim();
+}
+
+/** Rewrites a recorded decision line: `- !decision Go with Postgres` → `- [!] Go with Postgres`. */
+export function markDecision(line: string) {
+  const { indent } = stripListMarker(line);
+  return `${indent}- ${DECISION_MARKER} ${parseDecisionLine(line)}`;
+}
+
+/** What Ctrl+Enter does with a line: record a decision, create a task, or nothing. */
+export function lineKind(line: string): "decision" | "task" | null {
+  if (isDecisionLine(line)) return parseDecisionLine(line) ? "decision" : null;
+  return isConvertible(line) ? "task" : null;
 }
 
 const NAME = `("[^"]+"|[\\p{L}\\p{N}][\\p{L}\\p{N}._'-]*[\\p{L}\\p{N}]|[\\p{L}\\p{N}])`;
@@ -113,7 +138,25 @@ export function replaceRange(text: string, range: LineRange, content: string) {
   return text.slice(0, range.start) + content + text.slice(range.end);
 }
 
-/** For the preview: render converted lines as a quiet arrow instead of a literal `[→]`. */
+/** For the preview: render converted lines as a quiet arrow (decisions as ◆) instead of a literal marker. */
 export function previewMarkdown(notes: string) {
-  return notes.replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[→\]\s*/gm, "$1→ ");
+  return notes
+    .replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[→\]\s*/gm, "$1→ ")
+    .replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[!\]\s*/gm, "$1◆ ");
+}
+
+/**
+ * Puts converted lines back the way they were (undo): each `marked` line is replaced by its
+ * `original`, first match each, so lines the user edited since stay as they are.
+ */
+export function restoreLines(notes: string, pairs: { marked: string; original: string }[]) {
+  const lines = notes.split("\n");
+  let changed = false;
+  for (const { marked, original } of pairs) {
+    const i = lines.indexOf(marked);
+    if (i < 0) continue;
+    lines[i] = original;
+    changed = true;
+  }
+  return changed ? lines.join("\n") : notes;
 }

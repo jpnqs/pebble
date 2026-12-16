@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   isConverted,
+  isDecisionLine,
+  lineKind,
+  markDecision,
+  parseDecisionLine,
+  restoreLines,
   isConvertible,
   lineAt,
   linesInSelection,
@@ -137,5 +142,56 @@ describe("line ranges", () => {
 describe("previewMarkdown", () => {
   it("renders converted markers as arrows", () => {
     expect(previewMarkdown("- [→] Do it\n  * [→] Nested\n- [ ] Open")).toBe("- → Do it\n  * → Nested\n- [ ] Open");
+  });
+});
+
+describe("!decision lines", () => {
+  it.each([
+    ["!decision Go with Postgres", "Go with Postgres"],
+    ["- !decision: Go with Postgres", "Go with Postgres"],
+    ["  * !Decision — ship on Friday", "ship on Friday"],
+    ["1. !decision   use   the  old API", "use the old API"],
+  ])("%j", (line, title) => {
+    expect(isDecisionLine(line)).toBe(true);
+    expect(parseDecisionLine(line)).toBe(title);
+    expect(lineKind(line)).toBe("decision");
+  });
+
+  it("ignores other lines", () => {
+    expect(isDecisionLine("- decision: Postgres")).toBe(false);
+    expect(isDecisionLine("- !decisions are hard")).toBe(false);
+    expect(isDecisionLine("- [!] Go with Postgres")).toBe(false);
+    expect(lineKind("- Send the spec")).toBe("task");
+    expect(lineKind("- !decision")).toBe(null);
+    expect(lineKind("## Notes")).toBe(null);
+  });
+
+  it("marks a recorded decision so it is neither a task nor a decision again", () => {
+    const marked = markDecision("  - !decision: Go with Postgres");
+    expect(marked).toBe("  - [!] Go with Postgres");
+    expect(isConverted(marked)).toBe(true);
+    expect(lineKind(marked)).toBe(null);
+  });
+
+  it("renders the marker quietly in the preview", () => {
+    expect(previewMarkdown("- [!] Go with Postgres")).toBe("- ◆ Go with Postgres");
+  });
+});
+
+describe("restoreLines", () => {
+  it("puts marked lines back exactly", () => {
+    const notes = "# Notes\n- [→] Send spec\n  - [!] Postgres\nother";
+    expect(
+      restoreLines(notes, [
+        { marked: "- [→] Send spec", original: "* [ ] Send spec" },
+        { marked: "  - [!] Postgres", original: "  - !decision: Postgres" },
+      ]),
+    ).toBe("# Notes\n* [ ] Send spec\n  - !decision: Postgres\nother");
+  });
+
+  it("leaves lines that were edited since", () => {
+    expect(restoreLines("- [→] Send the spec", [{ marked: "- [→] Send spec", original: "- Send spec" }])).toBe(
+      "- [→] Send the spec",
+    );
   });
 });
