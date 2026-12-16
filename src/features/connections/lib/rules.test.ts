@@ -14,6 +14,8 @@ import {
   ruleOf,
   sideOf,
   transition,
+  undoAnswerAction,
+  UNDO_ANSWER_MS,
   type StoredRule,
 } from "./rules";
 
@@ -138,5 +140,46 @@ describe("firstConnected", () => {
   it("finds nobody when no linked person is connected", () => {
     expect(firstConnected(["p-dana"], connected)).toBeUndefined();
     expect(firstConnected([], connected)).toBeUndefined();
+  });
+});
+
+describe("undoAnswerAction", () => {
+  const now = new Date("2026-12-16T12:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const accepted = { toUser: "ben", status: "accepted" as const };
+  const declined = { toUser: "ben", status: "declined" as const };
+  const answer = (type: string, at = ago(10_000), actorId: string | null = "ben", via: unknown = "manual") => ({ type, at, actorId, via });
+
+  it("takes back a fresh accept or decline", () => {
+    expect(undoAnswerAction(accepted, answer("task_accepted"), "ben", now)).toBe("unaccept");
+    expect(undoAnswerAction(declined, answer("task_declined"), "ben", now)).toBe("undecline");
+    expect(transition("accepted", "unaccept", "receiver")).toBe("pending");
+    expect(transition("declined", "undecline", "receiver")).toBe("pending");
+  });
+
+  it("only for the receiver, by hand", () => {
+    expect(undoAnswerAction(accepted, answer("task_accepted"), "ann", now)).toBeNull();
+    expect(undoAnswerAction(accepted, answer("task_accepted", ago(1000), null), "ben", now)).toBeNull();
+    // Deleting one's copy declines too, but that's not an answer to undo.
+    expect(undoAnswerAction(declined, answer("task_declined", ago(1000), "ben", "task"), "ben", now)).toBeNull();
+    expect(transition("accepted", "unaccept", "sender")).toBeNull();
+  });
+
+  it("only while it's still the latest thing that happened", () => {
+    expect(undoAnswerAction(accepted, null, "ben", now)).toBeNull();
+    expect(undoAnswerAction(accepted, answer("replied"), "ben", now)).toBeNull();
+    expect(undoAnswerAction({ toUser: "ben", status: "done" }, answer("task_accepted"), "ben", now)).toBeNull();
+    expect(undoAnswerAction(declined, answer("task_accepted"), "ben", now)).toBeNull();
+  });
+
+  it("only within the window", () => {
+    expect(undoAnswerAction(accepted, answer("task_accepted", ago(UNDO_ANSWER_MS)), "ben", now)).toBe("unaccept");
+    expect(undoAnswerAction(accepted, answer("task_accepted", ago(UNDO_ANSWER_MS + 1)), "ben", now)).toBeNull();
+    expect(undoAnswerAction(accepted, answer("task_accepted", ago(-5000)), "ben", now)).toBeNull();
+  });
+
+  it("not after the sender sent the declined task again", () => {
+    expect(undoAnswerAction(declined, answer("task_declined"), "ben", now, true)).toBeNull();
+    expect(undoAnswerAction(accepted, answer("task_accepted"), "ben", now, true)).toBe("unaccept");
   });
 });

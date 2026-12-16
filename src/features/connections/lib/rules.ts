@@ -90,7 +90,7 @@ export function firstConnected<C extends { personId: string | null }>(personIds:
   return undefined;
 }
 
-export type HandoffAction = "accept" | "decline" | "withdraw" | "done" | "reopen";
+export type HandoffAction = "accept" | "decline" | "withdraw" | "done" | "reopen" | "unaccept" | "undecline";
 
 const TRANSITIONS: Record<HandoffAction, { by: "sender" | "receiver"; from: HandoffStatus[]; to: HandoffStatus }> = {
   accept: { by: "receiver", from: ["pending"], to: "accepted" },
@@ -99,12 +99,39 @@ const TRANSITIONS: Record<HandoffAction, { by: "sender" | "receiver"; from: Hand
   withdraw: { by: "sender", from: ["pending"], to: "withdrawn" },
   done: { by: "receiver", from: ["accepted"], to: "done" },
   reopen: { by: "receiver", from: ["done"], to: "accepted" },
+  // Taking an answer back (the toast's Undo): the request waits again. See `undoAnswerAction`.
+  unaccept: { by: "receiver", from: ["accepted"], to: "pending" },
+  undecline: { by: "receiver", from: ["declined"], to: "pending" },
 };
 
 /** The status after `action` by `by`, or null when it isn't allowed. */
 export function transition(status: HandoffStatus, action: HandoffAction, by: "sender" | "receiver"): HandoffStatus | null {
   const rule = TRANSITIONS[action];
   return rule.by === by && rule.from.includes(status) ? rule.to : null;
+}
+
+/** How long the receiver can take back an accept or decline (the toast's Undo). */
+export const UNDO_ANSWER_MS = 2 * 60_000;
+
+/**
+ * Can `userId` take back their answer to this request, and how? Only the receiver, only their own
+ * answer by hand that is still the request's latest event (so nothing happened since, on either
+ * side), only for a short while, and for a decline only while the sender hasn't sent the task
+ * again (`otherOpen`: another pending or accepted request for the same task). The log stays as it
+ * is: the undo is a new event.
+ */
+export function undoAnswerAction(
+  h: { toUser: string; status: HandoffStatus },
+  last: { type: string; actorId: string | null; via?: unknown; at: Date } | null,
+  userId: string,
+  now: Date,
+  otherOpen = false,
+): "unaccept" | "undecline" | null {
+  if (h.toUser !== userId || !last || last.actorId !== userId || last.via !== "manual") return null;
+  const age = now.getTime() - last.at.getTime();
+  if (age < 0 || age > UNDO_ANSWER_MS) return null;
+  const action = last.type === "task_accepted" ? "unaccept" : last.type === "task_declined" && !otherOpen ? "undecline" : null;
+  return action && transition(h.status, action, "receiver") ? action : null;
 }
 
 export type InviteCheck = "ok" | "expired" | "used" | "own";
@@ -131,6 +158,8 @@ export const EVENT_TYPES = [
   "task_done",
   "task_reopened",
   "replied",
+  "accept_undone",
+  "decline_undone",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

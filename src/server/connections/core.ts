@@ -9,7 +9,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { connectionEvents, connections, handoffs, people, users, type Connection, type Handoff } from "@/db/schema";
 import { addDaysISO } from "@/lib/dates";
-import { insertInboxTask, linkWaiting, setTaskStatusFor, unlinkWaiting, type Tx } from "@/server/tasks/system";
+import { deleteTaskFor, insertInboxTask, linkWaiting, setTaskStatusFor, unlinkWaiting, type Tx } from "@/server/tasks/system";
 import {
   isMember,
   otherUser,
@@ -125,7 +125,8 @@ export async function createHandoff(
 }
 
 /**
- * Changes a handoff (accept, decline, withdraw, done, reopen) if the rules allow it for this side,
+ * Changes a handoff (accept, decline, withdraw, done, reopen, or taking back an accept or decline)
+ * if the rules allow it for this side,
  * with what follows on both sides, and logs it. `actorId` null = done by the system (older logs: the
  * retired Inbox rule accepting on the receiver's behalf).
  */
@@ -145,6 +146,12 @@ export async function applyHandoff(
   if (action === "done") patch.doneAt = now;
   if (action === "reopen") patch.doneAt = null;
   if (opts.reply !== undefined && opts.reply !== null) patch.reply = opts.reply;
+  // Taking an answer back: it waits for an answer again, without the reply that came with it.
+  if (action === "unaccept" || action === "undecline") Object.assign(patch, { respondedAt: null, reply: null });
+  if (action === "unaccept") {
+    if (h.receiverTaskId) await deleteTaskFor(tx, h.toUser, h.receiverTaskId);
+    patch.receiverTaskId = null;
+  }
 
   if (action === "accept") {
     // Their own copy, in their Inbox, linked to their Person for the sender.
@@ -163,6 +170,10 @@ export async function applyHandoff(
   // Their finishing closes the sender's waiting-on task, and reopening opens it again.
   if (action === "done" && h.senderTaskId) await setTaskStatusFor(tx, h.fromUser, h.senderTaskId, "done");
   if (action === "reopen" && h.senderTaskId) await setTaskStatusFor(tx, h.fromUser, h.senderTaskId, "open");
+  // A decline taken back: the sender waits on them again, as when it was sent.
+  if (action === "undecline" && h.senderTaskId && senderPerson) {
+    await linkWaiting(tx, h.senderTaskId, senderPerson, h.dueDate ?? addDaysISO(h.createdAt.toISOString().slice(0, 10), DEFAULT_FOLLOW_UP_DAYS));
+  }
 
   const [updated] = await tx.update(handoffs).set(patch).where(eq(handoffs.id, h.id)).returning();
   const type: EventType = {
@@ -171,6 +182,8 @@ export async function applyHandoff(
     withdraw: "task_withdrawn",
     done: "task_done",
     reopen: "task_reopened",
+    unaccept: "accept_undone",
+    undecline: "decline_undone",
   }[action] as EventType;
   await logEvent(tx, {
     connectionId: c.id,

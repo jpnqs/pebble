@@ -110,6 +110,8 @@
     "replyPlaceholder": "Optional reply",
     "accepted": "Added to your Inbox",
     "declined": "Declined",
+    "undo": "Undo",
+    "undone": "It's waiting for your answer again",
     "due": "Due {day}",
     "fromAi": "suggested from a meeting",
     "toast": "{count, plural, one {A task was sent to you} other {# tasks are waiting for your answer}}",
@@ -130,6 +132,8 @@
     "task_done": "{who, select, you {You finished “{title}”} other {{name} finished “{title}”}}",
     "task_reopened": "{who, select, you {You reopened “{title}”} other {{name} reopened “{title}”}}",
     "replied": "{who, select, you {You replied about “{title}”} other {{name} replied about “{title}”}}",
+    "accept_undone": "{who, select, you {You took back accepting “{title}”} other {{name} took back accepting “{title}”}}",
+    "decline_undone": "{who, select, you {You took back declining “{title}”} other {{name} took back declining “{title}”}}",
     "viaAi": "suggested from a meeting, confirmed",
     "withNotes": "with notes"
   },

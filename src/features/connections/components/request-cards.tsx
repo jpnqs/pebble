@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDayLabel } from "@/features/tasks";
 import type { IncomingRequest } from "@/server/connections/queries";
-import { respondToHandoff } from "../actions";
+import { respondToHandoff, undoAnswer } from "../actions";
 import { REPLY_MAX } from "../lib/rules";
 import { useConnectionError, useHydrated } from "./shared";
 
@@ -33,7 +33,22 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
     setBusy(null);
     if (!res.ok) return showError(res.error);
     setGone((g) => new Set(g).add(r.id));
-    toast.success(choice === "accept" ? t("accepted") : t("declined"));
+    toast.success(choice === "accept" ? t("accepted") : t("declined"), {
+      action: { label: t("undo"), onClick: () => void undo(r) },
+    });
+    router.refresh();
+  }
+
+  /** Takes the answer back (allowed for a couple of minutes, while nothing happened since). */
+  async function undo(r: IncomingRequest) {
+    const res = await undoAnswer(r.id).catch(() => ({ ok: false as const, error: "failed" }));
+    if (!res.ok) return showError(res.error);
+    setGone((g) => {
+      const next = new Set(g);
+      next.delete(r.id);
+      return next;
+    });
+    toast(t("undone"));
     router.refresh();
   }
 

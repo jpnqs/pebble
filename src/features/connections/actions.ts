@@ -22,6 +22,7 @@ import {
   type ConnectionSummary,
   type TaskHandoff,
 } from "@/server/connections/queries";
+import { undoAnswerAs } from "@/server/connections/answers";
 import { sendTaskAs } from "@/server/connections/send";
 import { getUserContext } from "@/server/context";
 import { RULES, checkInvite, cleanReply, inviteExpiry, pairKey, personColumn, ruleColumn, ruleOf, sideOf } from "./lib/rules";
@@ -243,6 +244,20 @@ export async function respondToHandoff(handoffId: string, answer: "accept" | "de
       return applyHandoff(tx, c, h, action, { actorId: ctx.userId, via: "manual", reply: cleanReply(reply) });
     });
     return done({ taskId: updated.receiverTaskId });
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/**
+ * Takes back my accept or decline (the toast's Undo): allowed for a short while and only if nothing
+ * happened since (`undoAnswerAction`). The request waits in my Inbox again; an accepted copy goes.
+ */
+export async function undoAnswer(handoffId: string): Promise<ConnectionResult> {
+  try {
+    const ctx = await getUserContext();
+    await undoAnswerAs(ctx.userId, z.uuid().parse(handoffId));
+    return done(null);
   } catch (e) {
     return failed(e);
   }
