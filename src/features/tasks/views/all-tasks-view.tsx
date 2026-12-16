@@ -245,7 +245,7 @@ export function AllTasksView({
               setText("");
               inputRef.current?.focus();
             }}
-            className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+            className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted pointer-coarse:right-0.5 pointer-coarse:size-9"
           >
             <X className="size-4" />
           </button>

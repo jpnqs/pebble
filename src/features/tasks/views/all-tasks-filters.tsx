@@ -208,7 +208,7 @@ function FilterButton({
     <Popover>
       <span
         className={cn(
-          "inline-flex h-8 max-w-full shrink-0 items-center rounded-full transition-colors",
+          "inline-flex h-8 max-w-full shrink-0 items-center rounded-full transition-colors pointer-coarse:h-10",
           active ? "bg-accent text-accent-foreground" : "text-muted-foreground",
         )}
       >
@@ -230,7 +230,7 @@ function FilterButton({
             type="button"
             aria-label={t("removeFilter", { label: text })}
             onClick={onClear}
-            className="mr-1 grid size-6 shrink-0 place-items-center rounded-full outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="mr-1 grid size-6 shrink-0 place-items-center rounded-full outline-none pointer-coarse:size-8 hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <X className="size-3.5" />
           </button>
