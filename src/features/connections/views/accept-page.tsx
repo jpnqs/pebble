@@ -1,5 +1,5 @@
 /** Server entry for /connect/[token]: someone's invite link, to accept (or not). */
-import { Link2Off } from "lucide-react";
+import { Link2Off, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ViewSkeleton } from "@/features/tasks";
 import { listPeopleOptions } from "@/features/people/actions";
 import { PersonAvatar } from "@/features/people/components/person-avatar";
-import { inviteByToken } from "@/server/connections/queries";
+import { connectionBetween, inviteByToken } from "@/server/connections/queries";
 import { getUserContext } from "@/server/context";
 import { AcceptForm } from "../components/accept-form";
 import { checkInvite } from "../lib/rules";
@@ -31,6 +31,23 @@ async function AcceptData({ token }: { token: string }) {
   const t = await getTranslations("connections.accept");
   const ctx = await getUserContext();
   const found = token.length >= 10 && token.length <= 100 ? await inviteByToken(token) : null;
+  // Already connected (also when I'm the one who used this link): say so before anything else.
+  const already = found && found.invite.userId !== ctx.userId ? await connectionBetween(ctx.userId, found.invite.userId) : null;
+  if (already) {
+    return (
+      <div className="space-y-4">
+        <EmptyState icon={UserCheck}>{t("already", { name: already.name })}</EmptyState>
+        <div className="flex justify-center gap-2">
+          <Button asChild>
+            <Link href={already.personId ? `/people/${already.personId}` : "/settings#connections"}>{t("openPerson", { name: already.name })}</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href="/today">{t("back")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const state = found ? checkInvite(found.invite, ctx.userId, new Date()) : "notFound";
   if (!found || state !== "ok") {
     return (

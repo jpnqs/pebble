@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { and, count, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { connectionEvents, connectionInvites, connections, handoffs, users, type Connection } from "@/db/schema";
-import { otherUser, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
+import { otherUser, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
 import { namesFor } from "./core";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -44,6 +44,18 @@ export async function listConnectionsFor(userId: string): Promise<ConnectionSumm
     .orderBy(desc(connections.createdAt));
   const names = await namesFor(userId, list);
   return list.map((c) => summarize(userId, c, names.get(c.id)!)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The active connection between `userId` and another account, seen from `userId`'s side. */
+export async function connectionBetween(userId: string, otherUserId: string): Promise<ConnectionSummary | null> {
+  if (userId === otherUserId) return null;
+  const [c] = await db
+    .select()
+    .from(connections)
+    .where(and(eq(connections.pairKey, pairKey(userId, otherUserId)), eq(connections.status, "active")));
+  if (!c) return null;
+  const names = await namesFor(userId, [c]);
+  return summarize(userId, c, names.get(c.id)!);
 }
 
 export type EventView = {

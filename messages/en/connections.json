@@ -53,7 +53,9 @@
     "used": "This invite link was already used.",
     "own": "This is your own invite link. Send it to the person you want to connect with.",
     "notFound": "This invite link doesn't exist.",
-    "back": "Go to Today"
+    "back": "Go to Today",
+    "already": "You're already connected with {name}",
+    "openPerson": "Open {name}"
   },
   "panel": {
     "connected": "Connected on Pebble",
