@@ -78,7 +78,7 @@
   },
   "ai": {
     "title": "AI assistant",
-    "description": "Bring your own Anthropic API key and Pebble helps out in quick add, meetings, tasks and projects. The key is stored encrypted and only used for your own requests, which your Anthropic account pays for.",
+    "description": "Bring your own Anthropic API key and Pebble helps out in quick add, meetings, tasks, projects and chat. The key is stored encrypted and only used for your own requests, which your Anthropic account pays for.",
     "key": "Anthropic API key",
     "keyHint": "Create one in your Anthropic account.",
     "keyLink": "Open the Anthropic console",
@@ -146,6 +146,7 @@
     "routineTimes": "Change routine times",
     "changePassword": "Change password",
     "editProfile": "Edit profile",
-    "customizeNav": "Customize navigation"
+    "customizeNav": "Customize navigation",
+    "aiAssistant": "Set up the AI assistant"
   }
 }
