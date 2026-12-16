@@ -12,9 +12,9 @@ import { db } from "@/db";
 import { routineRuns, tasks, userSettings } from "@/db/schema";
 import { layoutTimeline } from "@/features/week/lib/timeline";
 import type { ISODate } from "@/lib/dates";
-import { getUserContext } from "@/server/context";
+import { getUserContext, type UserContext } from "@/server/context";
 import { listTasks } from "@/server/tasks/queries";
-import { MOMENT_KINDS, normalizeMindful, type MindfulSettings } from "./lib/schedule";
+import { MOMENT_KINDS, normalizeMindful, windowFromBlocks, type MindfulSettings } from "./lib/schedule";
 
 export type MindfulResult = { ok: true } | { ok: false; error: string };
 
@@ -26,19 +26,28 @@ export type MindfulState = {
   blocks: { start: number; end: number }[];
 };
 
+/** Today's timed tasks as minutes since midnight. Not exported: it takes a context. */
+async function todayBlocks(ctx: UserContext) {
+  const timed = await listTasks(ctx, and(eq(tasks.list, "active"), eq(tasks.scheduledDate, ctx.today), isNotNull(tasks.scheduledTime)));
+  return layoutTimeline(timed).map(({ start, end }) => ({ start, end }));
+}
+
 /** What the reminder host needs: settings, timezone and today's timed blocks. */
 export async function getMindfulState(): Promise<MindfulState> {
   const ctx = await getUserContext();
   const settings = normalizeMindful(ctx.settings.mindful);
-  const timed = MOMENT_KINDS.some((k) => settings.reminders[k].on)
-    ? await listTasks(ctx, and(eq(tasks.list, "active"), eq(tasks.scheduledDate, ctx.today), isNotNull(tasks.scheduledTime)))
-    : [];
   return {
     settings,
     timeZone: ctx.settings.timezone,
     today: ctx.today,
-    blocks: layoutTimeline(timed).map(({ start, end }) => ({ start, end })),
+    blocks: MOMENT_KINDS.some((k) => settings.reminders[k].on) ? await todayBlocks(ctx) : [],
   };
+}
+
+/** The span of today's timed tasks as a reminder window, or null when there are none (Settings). */
+export async function getTimedWindow(): Promise<{ windowStart: string; windowEnd: string } | null> {
+  const ctx = await getUserContext();
+  return windowFromBlocks(await todayBlocks(ctx));
 }
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

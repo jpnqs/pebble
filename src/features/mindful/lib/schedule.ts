@@ -118,6 +118,22 @@ export function inBlock(blocks: { start: number; end: number }[], minutes: numbe
   return blocks.some((b) => minutes >= b.start && minutes < b.end);
 }
 
+const toHHMM = (minutes: number) => {
+  const m = Math.max(0, Math.min(24 * 60 - 1, Math.round(minutes)));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+/**
+ * The reminder window that spans today's timed blocks, from the first start to the last end ("Use
+ * today's timed tasks" in Settings). Null when there are none, or nothing would span a minute.
+ */
+export function windowFromBlocks(blocks: readonly { start: number; end: number }[]): { windowStart: string; windowEnd: string } | null {
+  if (blocks.length === 0) return null;
+  const windowStart = toHHMM(Math.min(...blocks.map((b) => b.start)));
+  const windowEnd = toHHMM(Math.max(...blocks.map((b) => b.end)));
+  return windowStart < windowEnd ? { windowStart, windowEnd } : null;
+}
+
 /** Per device, in localStorage. Timestamps are epoch ms. */
 export type NudgeState = {
   /** When each moment last happened (taken, skipped, or counting restarted). */

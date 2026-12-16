@@ -56,6 +56,8 @@
     "window": "Between",
     "windowHint": "Reminders only count inside these hours.",
     "windowTo": "and",
+    "useTimed": "Use today's timed tasks ({from}–{to})",
+    "timedApplied": "Reminders now run {from}–{to}.",
     "days": "On",
     "notifications": "Browser notifications",
     "notificationsHint": "Also remind me when Pebble is in a background tab. Only on this device.",

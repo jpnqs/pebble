@@ -13,6 +13,7 @@ import {
   resume,
   snooze,
   tick,
+  windowFromBlocks,
   type Clock,
   type MindfulSettings,
 } from "./schedule";
@@ -156,5 +157,23 @@ describe("acknowledge / resume / parseState", () => {
   it("parses bad stored state safely", () => {
     expect(parseState("nope", 42)).toEqual({ since: { breathe: 42, stand: 42, walk: 42 }, snoozedUntil: 0, lastSeen: 0, pausedOn: null });
     expect(parseState({ since: { stand: 7 }, pausedOn: "2026-12-15" }, 42)).toMatchObject({ since: { stand: 7, walk: 42 }, pausedOn: "2026-12-15" });
+  });
+});
+
+describe("windowFromBlocks", () => {
+  it("spans from the first start to the last end", () => {
+    expect(windowFromBlocks([{ start: 600, end: 660 }, { start: 9 * 60 + 30, end: 10 * 60 }, { start: 14 * 60, end: 16 * 60 + 15 }])).toEqual({
+      windowStart: "09:30",
+      windowEnd: "16:15",
+    });
+  });
+
+  it("stays inside the day", () => {
+    expect(windowFromBlocks([{ start: 23 * 60, end: 24 * 60 }])).toEqual({ windowStart: "23:00", windowEnd: "23:59" });
+  });
+
+  it("has nothing to offer without timed tasks", () => {
+    expect(windowFromBlocks([])).toBeNull();
+    expect(windowFromBlocks([{ start: 24 * 60, end: 24 * 60 }])).toBeNull();
   });
 });
