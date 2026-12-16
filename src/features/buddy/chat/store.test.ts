@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { HISTORY_TURNS } from "./lib";
+import { historyOf, type ChatMessage } from "./store";
+
+const msg = (i: number, patch: Partial<ChatMessage> = {}): ChatMessage => ({
+  id: String(i),
+  role: i % 2 === 0 ? "user" : "assistant",
+  text: `message ${i}`,
+  ...patch,
+});
+
+describe("historyOf", () => {
+  it("sends only the last few turns, so long chats stay under the route's limit", () => {
+    const history = historyOf(Array.from({ length: 60 }, (_, i) => msg(i)));
+    expect(history).toHaveLength(HISTORY_TURNS);
+    expect(history.at(-1)!.text).toBe("message 59");
+  });
+
+  it("leaves out failed replies and clips very long ones", () => {
+    const history = historyOf([msg(0), msg(1, { failed: true }), msg(2), msg(3, { text: "x".repeat(9000) })]);
+    expect(history.map((t) => t.text.slice(0, 9))).toEqual(["message 0", "message 2", "xxxxxxxxx"]);
+    expect(history.at(-1)!.text.length).toBeLessThanOrEqual(5000);
+  });
+
+  it("notes what happened to suggested changes", () => {
+    const changes = [{ kind: "focus", taskId: "t", title: "A", on: true }] as unknown as ChatMessage["changes"];
+    const [turn] = historyOf([msg(1, { changes, changeState: "applied" })]);
+    expect(turn!.text).toBe("message 1\n(1 suggested change: applied)");
+  });
+});

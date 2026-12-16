@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { ChatUsage } from "@/server/ai/claude";
-import type { ChatChange, ChatRef } from "./lib";
+import { clipText, HISTORY_TURNS, type ChatChange, type ChatRef } from "./lib";
 
 /**
  * The buddy chat conversation, kept for the browser tab (sessionStorage), and whether the panel is
@@ -107,15 +107,20 @@ function changeNote(m: ChatMessage) {
   return `${total} suggested change${total === 1 ? "" : "s"}: ${state}${which}`;
 }
 
+/** Longest earlier turn sent along (the route rejects longer ones; it clips them much shorter anyway). */
+const HISTORY_CHARS = 4000;
+
 /**
  * What Claude gets back of earlier turns: plain text only, plus one short note on suggested changes
- * so "undo that" or "yes, do it" make sense. Failed replies are left out.
+ * so "undo that" or "yes, do it" make sense. Failed replies are left out. Only the last few turns go
+ * (the server keeps no more), so a long conversation never outgrows what the route accepts.
  */
 export function historyOf(messages: ChatMessage[]) {
   return messages
     .filter((m) => !m.failed)
+    .slice(-HISTORY_TURNS)
     .map((m) => ({
       role: m.role,
-      text: m.changes?.length ? `${m.text}\n(${changeNote(m)})` : m.text,
+      text: clipText(m.changes?.length ? `${m.text}\n(${changeNote(m)})` : m.text, HISTORY_CHARS),
     }));
 }
