@@ -3,10 +3,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
-import type { Placement } from "@/lib/tasks/placement";
+import { weekdayDate, type Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import type { CreateTaskInput } from "@/server/tasks/actions";
-import { followsGoKey, trackKeys } from "../lib/go-keys";
+import { followsGoKey, followsKey, trackKeys } from "../lib/go-keys";
 import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
@@ -249,6 +249,21 @@ export function TaskList({
 
   const place = (placement: Placement) => onSelected((task) => void actions.move(task, placement));
 
+  /**
+   * "D then 1–7": weekday n of this week (next week once it has passed). D has opened the date
+   * picker by then, which counts as a dialog for `active()`, so the picker being open for the
+   * selected task (or a D just before) is what lets the digit through.
+   */
+  const weekday = (n: number): Hotkey => ({
+    keys: String(n),
+    handler: (e) => {
+      if (!selected) return;
+      if (datePickerFor !== selected.id && !(followsKey(e, "d") && active())) return;
+      setDatePickerFor(null);
+      void actions.move(selected, { kind: "date", date: weekdayDate(n, ctx) });
+    },
+  });
+
   // useHotkeys prevents the default action of every matching key, so keys with a native meaning
   // (arrows, Enter, Backspace, …) are only bound while this list owns the selection.
   const always: Hotkey[] = [
@@ -273,6 +288,7 @@ export function TaskList({
     { keys: "backspace", handler: onSelected((task) => void actions.remove(task)) },
     { keys: "alt+arrowup", handler: () => reorder(-1) },
     { keys: "alt+arrowdown", handler: () => reorder(1) },
+    ...[1, 2, 3, 4, 5, 6, 7].map(weekday),
   ];
   // "G T", "G A", …: the second key goes to a place, it doesn't also act on the selected task.
   useEffect(trackKeys, []);

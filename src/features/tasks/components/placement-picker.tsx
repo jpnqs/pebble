@@ -38,12 +38,15 @@ export function PlacementPicker({
   ctx,
   onPick,
   showInbox = true,
+  keyHint = false,
   className,
 }: {
   task?: Pick<TaskView, "list" | "scheduledDate" | "scheduledWeek">;
   ctx: TaskListCtx;
   onPick: (placement: Placement) => void;
   showInbox?: boolean;
+  /** Mention the 1–7 weekday keys (the task list's date popover, keyboards only). */
+  keyHint?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tasks.place");
@@ -79,6 +82,9 @@ export function PlacementPicker({
         onSelect={(d) => d && onPick({ kind: "date", date: format(d, "yyyy-MM-dd") })}
         className="self-center"
       />
+      {keyHint && (
+        <p className="px-1 text-xs text-muted-foreground pointer-coarse:hidden">{t("weekdayKeys")}</p>
+      )}
     </div>
   );
 }

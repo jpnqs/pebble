@@ -43,7 +43,8 @@
     "tomorrow": "Tomorrow",
     "thisWeek": "This week",
     "someday": "Someday",
-    "pickDate": "Pick a date"
+    "pickDate": "Pick a date",
+    "weekdayKeys": "1–7 picks a day of this week"
   },
   "row": {
     "complete": "Mark as done",
@@ -173,6 +174,7 @@
     "someday": "Move to someday",
     "inbox": "Back to inbox",
     "date": "Pick a date",
+    "weekday": "Move to a weekday (1 = first day of your week)",
     "focus": "Toggle focus",
     "project": "Set project",
     "people": "Assign / waiting on",

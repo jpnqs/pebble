@@ -12,6 +12,8 @@ export const TASK_LIST_SHORTCUTS = [
   { id: "someday", keys: ["s"], hotkeys: ["s"] },
   { id: "inbox", keys: ["i"], hotkeys: ["i"] },
   { id: "date", keys: ["d"], hotkeys: ["d"] },
+  // D opens the date picker; a digit right after (or while it's open) picks that weekday.
+  { id: "weekday", keys: ["d 1–7"], hotkeys: ["1", "2", "3", "4", "5", "6", "7"] },
   { id: "focus", keys: ["f"], hotkeys: ["f"] },
   { id: "project", keys: ["p"], hotkeys: ["p"] },
   { id: "people", keys: ["a"], hotkeys: ["a"] },

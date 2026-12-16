@@ -295,6 +295,7 @@ export function TaskRow({
           <PlacementPicker
             task={task}
             ctx={ctx}
+            keyHint
             onPick={(p) => {
               onDatePickerOpenChange?.(false);
               onPlace(p);

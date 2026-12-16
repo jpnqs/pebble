@@ -9,9 +9,14 @@ export const GO_SEQUENCE_MS = 1000;
 
 export type KeyPress = { key: string; at: number };
 
+/** Whether a key pressed at `now` is the second half of a sequence that started with `key` (`prev`). */
+export function isSequence(prev: KeyPress | null, key: string, now: number): boolean {
+  return prev !== null && prev.key === key && now - prev.at >= 0 && now - prev.at < GO_SEQUENCE_MS;
+}
+
 /** Whether a key pressed at `now` is the second half of a "g …" sequence that started with `prev`. */
 export function isGoSequence(prev: KeyPress | null, now: number): boolean {
-  return prev !== null && prev.key === "g" && now - prev.at >= 0 && now - prev.at < GO_SEQUENCE_MS;
+  return isSequence(prev, "g", now);
 }
 
 let previous: KeyPress | null = null;
@@ -35,4 +40,9 @@ export function trackKeys() {
 /** True when `e` completes a "g …" go-to shortcut. */
 export function followsGoKey(e: KeyboardEvent): boolean {
   return isGoSequence(previous, e.timeStamp);
+}
+
+/** True when `e` was pressed right after a plain `key` (e.g. "d" then "5": move to a weekday). */
+export function followsKey(e: KeyboardEvent, key: string): boolean {
+  return isSequence(previous, key, e.timeStamp);
 }

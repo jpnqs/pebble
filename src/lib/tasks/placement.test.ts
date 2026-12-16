@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayBoundsIn } from "@/lib/dates";
-import { placementPatch, whereIs } from "./placement";
+import { placementPatch, weekdayDate, whereIs } from "./placement";
 
 const ctx = { today: "2026-12-10", weekStartsOn: 1 }; // a Thursday
 
@@ -48,5 +48,28 @@ describe("dayBoundsIn", () => {
     const [start, end] = dayBoundsIn("2026-12-10", "Europe/Berlin");
     expect(start.toISOString()).toBe("2026-12-09T23:00:00.000Z");
     expect(end.toISOString()).toBe("2026-12-10T23:00:00.000Z");
+  });
+});
+
+describe("weekdayDate", () => {
+  // Wednesday 16 Dec 2026.
+  const monday = { today: "2026-12-16", weekStartsOn: 1 };
+  const sunday = { today: "2026-12-16", weekStartsOn: 0 };
+
+  it("picks this week's day when it is today or later", () => {
+    expect(weekdayDate(3, monday)).toBe("2026-12-16");
+    expect(weekdayDate(5, monday)).toBe("2026-12-18");
+    expect(weekdayDate(7, monday)).toBe("2026-12-20");
+  });
+
+  it("goes to next week when the day has passed", () => {
+    expect(weekdayDate(1, monday)).toBe("2026-12-21");
+    expect(weekdayDate(2, monday)).toBe("2026-12-22");
+  });
+
+  it("counts from the user's week start", () => {
+    expect(weekdayDate(1, sunday)).toBe("2026-12-20");
+    expect(weekdayDate(4, sunday)).toBe("2026-12-16");
+    expect(weekdayDate(6, sunday)).toBe("2026-12-18");
   });
 });

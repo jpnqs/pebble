@@ -74,3 +74,12 @@ export function whereIs(task: Pick<Task, "list" | "scheduledDate" | "scheduledWe
 }
 
 export const MAX_FOCUS = 3;
+
+/**
+ * The day for "D then 1–7": weekday `n` of this week (1 = the user's first day of the week), or of
+ * next week when that day has already passed. Today itself counts as this week.
+ */
+export function weekdayDate(n: number, ctx: PlacementContext): ISODate {
+  const day = addDaysISO(weekStartOf(ctx.today, ctx.weekStartsOn), Math.min(Math.max(Math.trunc(n), 1), 7) - 1);
+  return day < ctx.today ? addDaysISO(day, 7) : day;
+}
