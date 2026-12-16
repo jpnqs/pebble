@@ -24,10 +24,15 @@ export type FocusSession = {
   pausedAt: number | null;
   /** Total ms spent in earlier pauses. */
   pausedMs: number;
+  /**
+   * The timer length (`plannedMin`) "Time's up" was already celebrated for, so a reload or a second
+   * tab doesn't cheer and notify again. "Keep going" changes `plannedMin`, which re-arms it.
+   */
+  cheeredMin?: number | null;
 };
 
 export function startSession(task: { id: string; title: string }, plannedMin: FocusLength, now: number): FocusSession {
-  return { taskId: task.id, title: task.title, startedAt: now, plannedMin, pausedAt: null, pausedMs: 0 };
+  return { taskId: task.id, title: task.title, startedAt: now, plannedMin, pausedAt: null, pausedMs: 0, cheeredMin: null };
 }
 
 /** Focused time so far (pauses not counted). */
@@ -43,6 +48,12 @@ export function remainingMs(s: FocusSession, now: number): number | null {
 }
 
 export const isOver = (s: FocusSession, now: number) => remainingMs(s, now) === 0;
+
+/** The timer ran out and nobody has cheered for it yet (on any reload or tab of this device). */
+export const needsCheer = (s: FocusSession, now: number) => isOver(s, now) && s.cheeredMin !== s.plannedMin;
+
+/** Remembers that this timer's "Time's up" was celebrated. */
+export const markCheered = (s: FocusSession): FocusSession => ({ ...s, cheeredMin: s.plannedMin });
 
 export function pause(s: FocusSession, now: number): FocusSession {
   return s.pausedAt === null ? { ...s, pausedAt: now } : s;
@@ -97,6 +108,7 @@ export function parseSession(raw: unknown): FocusSession | null {
     plannedMin: s.plannedMin as number | null,
     pausedAt: s.pausedAt as number | null,
     pausedMs: s.pausedMs as number,
+    cheeredMin: num(s.cheeredMin) ? (s.cheeredMin as number) : null,
   };
 }
 

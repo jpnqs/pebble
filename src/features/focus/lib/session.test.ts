@@ -4,7 +4,9 @@ import {
   extend,
   formatClock,
   isOver,
+  markCheered,
   minutesOf,
+  needsCheer,
   orderCandidates,
   parseSession,
   pause,
@@ -103,6 +105,30 @@ describe("formatClock", () => {
   });
 });
 
+describe("Time's up, once", () => {
+  it("cheers once per timer, also across a reload", () => {
+    const s = startSession(task, 25, 0);
+    expect(needsCheer(s, 10 * MIN)).toBe(false);
+    expect(needsCheer(s, 25 * MIN)).toBe(true);
+    const cheered = markCheered(settle(s, 30 * MIN));
+    expect(needsCheer(cheered, 40 * MIN)).toBe(false);
+    // What a reload reads back from the device.
+    const reloaded = parseSession(JSON.parse(JSON.stringify(cheered)))!;
+    expect(needsCheer(reloaded, 60 * MIN)).toBe(false);
+  });
+
+  it("cheers again when the extra minutes run out", () => {
+    const cheered = markCheered(settle(startSession(task, 25, 0), 25 * MIN));
+    const more = extend(cheered, 26 * MIN);
+    expect(needsCheer(more, 30 * MIN)).toBe(false);
+    expect(needsCheer(more, 36 * MIN)).toBe(true);
+  });
+
+  it("never cheers an open-ended session", () => {
+    expect(needsCheer(startSession(task, null, 0), 600 * MIN)).toBe(false);
+  });
+});
+
 describe("parseSession", () => {
   it("accepts a saved session and rejects junk", () => {
     const s = startSession(task, 50, 1000);
@@ -111,6 +137,10 @@ describe("parseSession", () => {
     expect(parseSession({ ...s, plannedMin: 0 })).toBeNull();
     expect(parseSession({ ...s, startedAt: "x" })).toBeNull();
     expect(parseSession({ ...s, pausedAt: "x" })).toBeNull();
+    // Saved before "cheered" was kept: reads as not cheered yet.
+    const old: Partial<typeof s> = { ...s };
+    delete old.cheeredMin;
+    expect(parseSession(old)?.cheeredMin).toBeNull();
   });
 });
 

@@ -28,7 +28,9 @@ import {
   extend,
   formatClock,
   isOver,
+  markCheered,
   minutesOf,
+  needsCheer,
   pause,
   remainingMs,
   resume,
@@ -119,13 +121,14 @@ export default function FocusScreen() {
     return () => ro.disconnect();
   }, []);
 
-  // The timer running out: Pebble cheers once, and a background tab gets a notification.
-  const cheered = useRef<number | null>(null);
+  // The timer running out: Pebble cheers once, and a background tab gets a notification. "Once" is
+  // kept with the session, so a reload past "Time's up" stays quiet.
+  const cheered = useRef<FocusSession | null>(null);
   useEffect(() => {
-    if (!session || !over || cheered.current === session.startedAt + (session.plannedMin ?? 0)) return;
-    cheered.current = session.startedAt + (session.plannedMin ?? 0);
+    if (!session || !over || cheered.current === session || !needsCheer(session, Date.now())) return;
+    cheered.current = session;
     // Stop the clock where the timer ended, so time away after "Time's up" isn't counted.
-    writeSession(settle(session, Date.now()));
+    writeSession(markCheered(settle(session, Date.now())));
     setCelebration((c) => ({ n: c.n + 1, big: false }));
     navigator.vibrate?.([30, 50, 30]);
     if (document.visibilityState === "hidden" && notifyReady()) {
