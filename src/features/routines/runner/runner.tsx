@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Pause } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -221,41 +221,44 @@ export function RoutineRunner({ data, returnTo }: { data: RunnerData; returnTo: 
 
   return (
     <RunnerContext.Provider value={api}>
-      <div className="flex min-h-dvh flex-col overflow-x-clip">
-        <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-background/80 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur md:px-8 md:pt-6">
-          <div className="flex min-w-0 items-center gap-2">
-            {!isDone && (
-              <Button variant="ghost" size="sm" onClick={() => void pause()} className="h-10 gap-2 text-muted-foreground md:h-8">
-                <Pause className="size-3.5" />
-                <span className="hidden sm:inline">{t("runner.pause")}</span>
-                <KeyCap>Esc</KeyCap>
-              </Button>
-            )}
-            <span className="hidden truncate text-sm text-muted-foreground lg:inline">{name}</span>
-          </div>
-          <ProgressDots count={dots.length} index={Math.min(index, dots.length)} done={isDone} label={t("runner.progress", { step: Math.min(index + 1, dots.length), total: dots.length })} />
-          <div />
-        </header>
+      {/* With reduced motion on, every step's springs, swipes and pops fade instead of moving. */}
+      <MotionConfig reducedMotion="user">
+        <div className="flex min-h-dvh flex-col overflow-x-clip">
+          <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-background/80 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur md:px-8 md:pt-6">
+            <div className="flex min-w-0 items-center gap-2">
+              {!isDone && (
+                <Button variant="ghost" size="sm" onClick={() => void pause()} className="h-10 gap-2 text-muted-foreground md:h-8">
+                  <Pause className="size-3.5" />
+                  <span className="hidden sm:inline">{t("runner.pause")}</span>
+                  <KeyCap>Esc</KeyCap>
+                </Button>
+              )}
+              <span className="hidden truncate text-sm text-muted-foreground lg:inline">{name}</span>
+            </div>
+            <ProgressDots count={dots.length} index={Math.min(index, dots.length)} done={isDone} label={t("runner.progress", { step: Math.min(index + 1, dots.length), total: dots.length })} />
+            <div />
+          </header>
 
-        <main className="flex flex-1 flex-col items-center px-5 pt-6 pb-36 md:justify-center md:pt-4 md:pb-24">
-          <div className="w-full max-w-xl">
-            <AnimatePresence mode="wait" initial={false} custom={direction}>
-              <motion.div
-                key={step}
-                custom={direction}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: direction * 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: direction * -12 }}
-                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <StepView step={step} returnTo={returnTo} />
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </main>
+          <main className="flex flex-1 flex-col items-center px-5 pt-6 pb-36 md:justify-center md:pt-4 md:pb-24">
+            <div className="w-full max-w-xl">
+              <AnimatePresence mode="wait" initial={false} custom={direction}>
+                <motion.div
+                  key={step}
+                  custom={direction}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: direction * 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: direction * -12 }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <StepView step={step} returnTo={returnTo} />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </main>
 
-        {!isDone && <ActionBar step={step} index={index} onBack={back} onSkip={skip} onNext={next} />}
-      </div>
+          {!isDone && <ActionBar step={step} index={index} onBack={back} onSkip={skip} onNext={next} />}
+        </div>
+      </MotionConfig>
     </RunnerContext.Provider>
   );
 }
