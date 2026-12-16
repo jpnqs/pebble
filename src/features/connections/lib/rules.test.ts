@@ -15,6 +15,9 @@ import {
   sideOf,
   transition,
   undoAnswerAction,
+  canAddNote,
+  isStaleRequest,
+  STALE_REQUEST_DAYS,
   UNDO_ANSWER_MS,
   type StoredRule,
 } from "./rules";
@@ -181,5 +184,24 @@ describe("undoAnswerAction", () => {
   it("not after the sender sent the declined task again", () => {
     expect(undoAnswerAction(declined, answer("task_declined"), "ben", now, true)).toBeNull();
     expect(undoAnswerAction(accepted, answer("task_accepted"), "ben", now, true)).toBe("unaccept");
+  });
+});
+
+describe("stale requests", () => {
+  const now = new Date("2026-12-16T12:00:00Z");
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+
+  it("mentions a request after a few days, not before", () => {
+    expect(STALE_REQUEST_DAYS).toBe(3);
+    expect(isStaleRequest(daysAgo(2.9), now)).toBe(false);
+    expect(isStaleRequest(daysAgo(3), now)).toBe(true);
+    expect(isStaleRequest(daysAgo(10), now)).toBe(true);
+  });
+
+  it("allows one note, only while it waits", () => {
+    expect(canAddNote({ status: "pending" }, 0)).toBe(true);
+    expect(canAddNote({ status: "pending" }, 1)).toBe(false);
+    expect(canAddNote({ status: "accepted" }, 0)).toBe(false);
+    expect(canAddNote({ status: "withdrawn" }, 0)).toBe(false);
   });
 });

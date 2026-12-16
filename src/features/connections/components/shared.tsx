@@ -93,7 +93,8 @@ export function useEventLine() {
         default:
           text = t(`events.${e.type}`, { who, name, title });
       }
-      return { text, extras, reply: typeof e.data.reply === "string" ? e.data.reply : null };
+      const quote = e.data.reply ?? e.data.note;
+      return { text, extras, reply: typeof quote === "string" ? quote : null };
     },
     [t],
   );

@@ -22,7 +22,7 @@ import {
   type ConnectionSummary,
   type TaskHandoff,
 } from "@/server/connections/queries";
-import { undoAnswerAs } from "@/server/connections/answers";
+import { addNoteAs, undoAnswerAs } from "@/server/connections/answers";
 import { sendTaskAs } from "@/server/connections/send";
 import { getUserContext } from "@/server/context";
 import { RULES, checkInvite, cleanReply, inviteExpiry, pairKey, personColumn, ruleColumn, ruleOf, sideOf } from "./lib/rules";
@@ -292,6 +292,19 @@ export async function replyToHandoff(handoffId: string, text: string): Promise<C
       await logEvent(tx, { connectionId: c.id, actorId: ctx.userId, type: "replied", handoffId: h.id, data: { title: h.title, reply, receiver: h.toUser } });
     });
     return done({ reply });
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/** One line added to a request of mine that's still waiting (once; shown on their request). */
+export async function addRequestNote(handoffId: string, text: string): Promise<ConnectionResult<{ note: string }>> {
+  try {
+    const ctx = await getUserContext();
+    const note = cleanReply(z.string().max(2000).parse(text));
+    if (!note) throw new ConnectionError("invalid");
+    await addNoteAs(ctx.userId, z.uuid().parse(handoffId), note);
+    return done({ note });
   } catch (e) {
     return failed(e);
   }

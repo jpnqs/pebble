@@ -102,6 +102,16 @@
     "replied": "Reply sent",
     "theirReply": "“{reply}”"
   },
+  "stale": {
+    "title": "Requests still waiting",
+    "heading": "Still waiting on <person>{name}</person>",
+    "sent": "sent {when}",
+    "note": "Add a note",
+    "notePlaceholder": "One line, e.g. \"No rush, just checking\"",
+    "noteSend": "Send",
+    "noteSent": "Note added for {name}",
+    "dismiss": "Hide this"
+  },
   "incoming": {
     "title": "Sent to you",
     "from": "From {name}",
@@ -114,6 +124,7 @@
     "undone": "It's waiting for your answer again",
     "due": "Due {day}",
     "fromAi": "suggested from a meeting",
+    "note": "{name} added: “{note}”",
     "toast": "{count, plural, one {A task was sent to you} other {# tasks are waiting for your answer}}",
     "view": "View"
   },
@@ -134,6 +145,7 @@
     "replied": "{who, select, you {You replied about “{title}”} other {{name} replied about “{title}”}}",
     "accept_undone": "{who, select, you {You took back accepting “{title}”} other {{name} took back accepting “{title}”}}",
     "decline_undone": "{who, select, you {You took back declining “{title}”} other {{name} took back declining “{title}”}}",
+    "note_added": "{who, select, you {You added a note to “{title}”} other {{name} added a note to “{title}”}}",
     "viaAi": "suggested from a meeting, confirmed",
     "withNotes": "with notes"
   },

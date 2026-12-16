@@ -24,6 +24,8 @@ export const INVITE_DAYS = 7;
 /** Sends per sender and connection in 24 hours; more looks like a runaway script, not a person. */
 export const SEND_LIMIT_PER_DAY = 20;
 export const REPLY_MAX = 280;
+/** A request still unanswered after this many days shows as "Still waiting on…" on Waiting on. */
+export const STALE_REQUEST_DAYS = 3;
 
 type Members = { userA: string; userB: string };
 type WithRules = Members & { status: "active" | "ended"; ruleA: StoredRule; ruleB: StoredRule };
@@ -134,6 +136,12 @@ export function undoAnswerAction(
   return action && transition(h.status, action, "receiver") ? action : null;
 }
 
+/** Is a request sent at `sentAt` still waiting long enough to mention? (Only pending ones are asked.) */
+export const isStaleRequest = (sentAt: Date, now: Date) => now.getTime() - sentAt.getTime() >= STALE_REQUEST_DAYS * 86_400_000;
+
+/** The sender may add one short note to a request that's still waiting; more would be nagging. */
+export const canAddNote = (h: { status: HandoffStatus }, notesSoFar: number) => h.status === "pending" && notesSoFar === 0;
+
 export type InviteCheck = "ok" | "expired" | "used" | "own";
 
 export function checkInvite(invite: { userId: string; expiresAt: Date; usedAt: Date | null }, userId: string, now: Date): InviteCheck {
@@ -160,6 +168,7 @@ export const EVENT_TYPES = [
   "replied",
   "accept_undone",
   "decline_undone",
+  "note_added",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

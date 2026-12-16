@@ -4,10 +4,10 @@ import "server-only";
  * user's labels, events say "you" or "them". NOT server actions (they take a userId).
  */
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import { connectionEvents, connectionInvites, connections, handoffs, users, type Connection } from "@/db/schema";
-import { otherUser, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
+import { STALE_REQUEST_DAYS, otherUser, pairKey, personOf, ruleOf, type EventType, type HandoffStatus, type Rule } from "@/features/connections/lib/rules";
 import { namesFor } from "./core";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -144,9 +144,59 @@ export async function connectedPeople(userId: string): Promise<ConnectedPerson[]
   }));
 }
 
+/** The latest note the sender added to each of these requests. */
+async function notesOf(handoffIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (handoffIds.length === 0) return out;
+  const rows = await db
+    .select({ handoffId: connectionEvents.handoffId, data: connectionEvents.data })
+    .from(connectionEvents)
+    .where(and(inArray(connectionEvents.handoffId, handoffIds), eq(connectionEvents.type, "note_added")))
+    .orderBy(connectionEvents.at);
+  for (const r of rows) if (r.handoffId && typeof r.data.note === "string") out.set(r.handoffId, r.data.note);
+  return out;
+}
+
+export type StaleRequest = { id: string; name: string; personId: string | null; title: string; createdAt: string; note: string | null };
+
+/** Requests `userId` sent that are still unanswered after a few days, oldest first. */
+export async function staleRequests(userId: string, now = new Date()): Promise<StaleRequest[]> {
+  const rows = await db
+    .select({ h: handoffs, c: connections })
+    .from(handoffs)
+    .innerJoin(connections, eq(connections.id, handoffs.connectionId))
+    .where(
+      and(
+        eq(handoffs.fromUser, userId),
+        eq(handoffs.status, "pending"),
+        eq(connections.status, "active"),
+        lte(handoffs.createdAt, new Date(now.getTime() - STALE_REQUEST_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(handoffs.createdAt);
+  if (rows.length === 0) return [];
+  const [names, notes] = await Promise.all([
+    namesFor(
+      userId,
+      rows.map((r) => r.c),
+    ),
+    notesOf(rows.map((r) => r.h.id)),
+  ]);
+  return rows.map(({ h, c }) => ({
+    id: h.id,
+    name: names.get(c.id)!,
+    personId: personOf(c, userId),
+    title: h.title,
+    createdAt: h.createdAt.toISOString(),
+    note: notes.get(h.id) ?? null,
+  }));
+}
+
 export type IncomingRequest = {
   id: string;
   from: string;
+  /** A line the sender added while it waited. */
+  note: string | null;
   title: string;
   notes: string;
   dueDate: string | null;
@@ -162,13 +212,17 @@ export async function incomingRequests(userId: string): Promise<IncomingRequest[
     .innerJoin(connections, eq(connections.id, handoffs.connectionId))
     .where(and(eq(handoffs.toUser, userId), eq(handoffs.status, "pending"), eq(connections.status, "active")))
     .orderBy(handoffs.createdAt);
-  const names = await namesFor(
-    userId,
-    rows.map((r) => r.c),
-  );
+  const [names, notes] = await Promise.all([
+    namesFor(
+      userId,
+      rows.map((r) => r.c),
+    ),
+    notesOf(rows.map((r) => r.h.id)),
+  ]);
   return rows.map(({ h, c }) => ({
     id: h.id,
     from: names.get(c.id)!,
+    note: notes.get(h.id) ?? null,
     title: h.title,
     notes: h.notes,
     dueDate: h.dueDate,

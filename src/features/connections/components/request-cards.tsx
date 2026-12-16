@@ -83,6 +83,7 @@ export function RequestCards({ requests, today, className }: { requests: Incomin
               </p>
               <p className="mt-0.5 font-medium break-words">{r.title}</p>
               {r.notes && <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-muted-foreground">{r.notes}</p>}
+              {r.note && <p className="mt-1 text-sm text-muted-foreground italic">{t("note", { name: r.from, note: r.note })}</p>}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
                   value={replies[r.id] ?? ""}
