@@ -28,6 +28,7 @@ import { useQuickAddLabels } from "./labels";
 import { parseQuickAdd } from "./parse";
 import { PreviewChips } from "./preview-chips";
 import { pickRecipient } from "./recipient";
+import { loadRecents, recallStep, saveRecent } from "./recents";
 import { closeQuickAdd, effectiveDefaults, openQuickAdd, useQuickAddState, type QuickAddDefaults } from "./store";
 import { AddedToast, placeHref } from "./added-toast";
 import { spokenToQuickAdd } from "./voice";
@@ -152,6 +153,9 @@ function QuickAddForm({
   const [cheatOpen, setCheatOpen] = useState(false);
   const [added, setAdded] = useState(0);
   const [interim, setInterim] = useState("");
+  // ↑/↓ in an empty field walk through this device's last entries (-1 = your own text).
+  const [recents, setRecents] = useState(loadRecents);
+  const [recall, setRecall] = useState(-1);
   // Opened by voice: add the task as soon as you stop talking (undo is in the toast).
   const autoSubmitRef = useRef(voice);
   const submitRef = useRef<(stayOpen: boolean) => Promise<void>>(async () => {});
@@ -224,6 +228,11 @@ function QuickAddForm({
     requestAnimationFrame(() => inputRef.current?.setSelectionRange(next.caret, next.caret));
   }
 
+  function remember(entry: string) {
+    setRecents(saveRecent(entry));
+    setRecall(-1);
+  }
+
   async function submit(stayOpen: boolean) {
     if (!parsed.title) return;
     // Keep the text to shorten instead of failing on the server.
@@ -231,6 +240,7 @@ function QuickAddForm({
     const source = text;
     const task = built;
     const to = recipient;
+    remember(source);
 
     if (stayOpen) {
       setText("");
@@ -331,6 +341,7 @@ function QuickAddForm({
     if (aiView.status !== "review" || aiView.drafts.length === 0) return;
     const { drafts, text: source } = aiView;
     setAi({ status: "idle" });
+    remember(source);
     if (stayOpen) {
       setText("");
       setCaret(0);
@@ -397,6 +408,17 @@ function QuickAddForm({
     }
   }
 
+  function recallEntry(dir: 1 | -1) {
+    const next = recallStep(text, recall, recents, dir);
+    if (next === null) return false;
+    const value = next < 0 ? "" : recents[next]!;
+    setRecall(next);
+    setText(value);
+    setCaret(value.length);
+    requestAnimationFrame(() => inputRef.current?.setSelectionRange(value.length, value.length));
+    return true;
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
     if (showSuggestions) {
@@ -419,6 +441,14 @@ function QuickAddForm({
         e.preventDefault();
         e.stopPropagation();
         setDismissedAt(caret);
+        return;
+      }
+    }
+    // Recents: only from an empty (or just recalled, unedited) field, and never while reviewing.
+    const plainArrow = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
+    if (plainArrow && aiView.status === "idle" && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      if (recallEntry(e.key === "ArrowUp" ? 1 : -1)) {
+        e.preventDefault();
         return;
       }
     }
@@ -469,6 +499,7 @@ function QuickAddForm({
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setActive(0);
             setDismissedAt(null);
+            setRecall(-1);
           }}
           onSelect={updateCaret}
           onKeyDown={onKeyDown}
