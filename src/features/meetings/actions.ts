@@ -27,11 +27,13 @@ import {
   type ActionItemSuggestion,
 } from "./lib/ai";
 import { matchPerson } from "./lib/group";
+import type { TaskMeeting } from "./lib/task-meetings";
 import { parseActionLine, parseDecisionLine } from "./lib/lines";
 import {
   getPeopleOptions,
   getProjectOptions,
   getRecentMeetings,
+  getTaskMeetings,
   type MeetingAttendee,
   type PersonOption,
   type ProjectOption,
@@ -501,4 +503,24 @@ export async function suggestActionItems(meetingId: string, notesNow?: string): 
       dueDate: i.dueDate && ISO_DAY.test(i.dueDate) && !Number.isNaN(Date.parse(i.dueDate)) ? i.dueDate : null,
     }));
   return { ok: true, data: items };
+}
+
+/** Meetings of a task (origin + attached) for the task detail field. */
+export async function loadTaskMeetings(taskId: string): Promise<ActionResult<{ today: string; meetings: TaskMeeting[] }>> {
+  try {
+    const ctx = await getUserContext();
+    return ok({ today: ctx.today, meetings: await getTaskMeetings(ctx, z.uuid().parse(taskId)) }, false);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Newest meetings for the "Attach to meeting" picker (the picker searches these by title). */
+export async function loadMeetingChoices(): Promise<ActionResult<{ id: string; title: string; date: string }[]>> {
+  try {
+    const ctx = await getUserContext();
+    return ok(await getRecentMeetings(ctx, 300), false);
+  } catch (e) {
+    return fail(e);
+  }
 }

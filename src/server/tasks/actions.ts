@@ -5,12 +5,12 @@
  * All actions are scoped to the signed-in user and revalidate the app layout,
  * so server components re-render with fresh data after the client's optimistic update.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { projectColumns, taskPeople, tasks, type Task } from "@/db/schema";
+import { meetings, projectColumns, taskMeetings, taskPeople, tasks, type Task } from "@/db/schema";
 import {
   findExistingOccurrence,
   isUntouchedOccurrence,
@@ -119,6 +119,17 @@ async function ownedTask(userId: string, id: string) {
   return task;
 }
 
+/** Throws unless every meeting id belongs to the user. */
+async function ownedMeetings(userId: string, ids: string[]) {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  const rows = await db
+    .select({ id: meetings.id })
+    .from(meetings)
+    .where(and(eq(meetings.userId, userId), inArray(meetings.id, unique)));
+  if (rows.length !== unique.length) throw new TaskActionError("not_found", "Meeting not found");
+}
+
 /** A board column of the user, optionally required to belong to `projectId`. */
 async function ownedColumn(userId: string, id: string, projectId?: string | null) {
   const column = await db.query.projectColumns.findFirst({
@@ -220,6 +231,7 @@ export async function updateTask(id: string, patch: UpdateTaskInput): Promise<Ac
     const ctx = await getUserContext();
     await ownedTask(ctx.userId, id);
     const data = updateSchema.parse(patch);
+    if (data.meetingId) await ownedMeetings(ctx.userId, [data.meetingId]);
     const [task] = await db.update(tasks).set(data).where(eq(tasks.id, id)).returning();
     return done(task!);
   } catch (e) {
@@ -500,6 +512,29 @@ export async function setTaskPeople(id: string, links: z.input<typeof personLink
     }
     const added = linked.filter((p) => !before.some((b) => b.personId === p));
     return done(await syncLinkedPeople(ctx.userId, ctx.today, id, { added, removed }));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Sets the meetings a task is attached to (several; separate from `tasks.meetingId`, the meeting it was
+ * made from). The origin meeting is never stored here too. Meetings that stay keep their `createdAt`.
+ * Never goes through connections: a task someone sends keeps no meetings.
+ */
+export async function setTaskMeetings(id: string, meetingIds: string[]): Promise<ActionResult<string[]>> {
+  try {
+    const ctx = await getUserContext();
+    const task = await ownedTask(ctx.userId, id);
+    const wanted = [...new Set(z.array(z.uuid()).max(200).parse(meetingIds))].filter((m) => m !== task.meetingId);
+    await ownedMeetings(ctx.userId, wanted);
+    if (wanted.length) {
+      await db.insert(taskMeetings).values(wanted.map((meetingId) => ({ taskId: id, meetingId }))).onConflictDoNothing();
+      await db.delete(taskMeetings).where(and(eq(taskMeetings.taskId, id), notInArray(taskMeetings.meetingId, wanted)));
+    } else {
+      await db.delete(taskMeetings).where(eq(taskMeetings.taskId, id));
+    }
+    return done(wanted);
   } catch (e) {
     return fail(e);
   }

@@ -3,12 +3,13 @@ import "server-only";
  * Meeting reads, always scoped by user. Server-only (they take a context with userId),
  * so never import them from a "use server" module's exports.
  */
-import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { meetingPeople, meetings, people, projects, taskPeople, tasks } from "@/db/schema";
+import { meetingPeople, meetings, people, projects, taskMeetings, taskPeople, tasks } from "@/db/schema";
 import type { ISODate } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { listTasks } from "@/server/tasks/queries";
+import { mergeTaskMeetings, type TaskMeeting } from "./lib/task-meetings";
 
 type Ctx = Pick<UserContext, "userId">;
 
@@ -158,4 +159,33 @@ export function getAttendeeTasks(ctx: Ctx, personIds: string[]) {
   if (personIds.length === 0) return Promise.resolve([]);
   const linked = db.select({ id: taskPeople.taskId }).from(taskPeople).where(inArray(taskPeople.personId, personIds));
   return listTasks(ctx, inArray(tasks.id, linked), { includeSubtasks: true });
+}
+
+/** Meetings of one task: the one it came from plus the ones it is attached to, newest first. */
+export async function getTaskMeetings(ctx: Ctx, taskId: string): Promise<TaskMeeting[]> {
+  const [task] = await db
+    .select({ meetingId: tasks.meetingId })
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), eq(tasks.userId, ctx.userId)));
+  if (!task) return [];
+  const attached = db.select({ id: taskMeetings.meetingId }).from(taskMeetings).where(eq(taskMeetings.taskId, taskId));
+  const rows = await db
+    .select({ id: meetings.id, title: meetings.title, date: meetings.date })
+    .from(meetings)
+    .where(
+      and(
+        eq(meetings.userId, ctx.userId),
+        task.meetingId ? or(eq(meetings.id, task.meetingId), inArray(meetings.id, attached)) : inArray(meetings.id, attached),
+      ),
+    );
+  return mergeTaskMeetings(task.meetingId, rows);
+}
+
+/** Tasks attached to a meeting (not the ones made from its notes, which the action items show). */
+export function getAttachedTasks(ctx: Ctx, meetingId: string) {
+  const attached = db.select({ id: taskMeetings.taskId }).from(taskMeetings).where(eq(taskMeetings.meetingId, meetingId));
+  return listTasks(ctx, and(inArray(tasks.id, attached), or(isNull(tasks.meetingId), ne(tasks.meetingId, meetingId))), {
+    includeDone: true,
+    includeSubtasks: true,
+  });
 }
