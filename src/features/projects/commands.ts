@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, FolderOpen, FolderPlus, List, Plus, Repeat } from "lucide-react";
+import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, Plus, Repeat } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -8,6 +8,7 @@ import type { PaletteCommand } from "@/components/shell/commands";
 import { useShell } from "@/components/shell/shell-context";
 import { useRoutineOffer } from "./components/turn-into-routine";
 import { useBoardOffer } from "./lib/board-view";
+import { timelineOffer, useTimelineOffer } from "./lib/timeline-view";
 import { requestNewProject } from "./lib/new-project";
 import { projectOptions, useProjectOptions } from "./lib/options-store";
 
@@ -20,6 +21,7 @@ export function useProjectsCommands(): PaletteCommand[] {
   const { options } = useProjectOptions(false);
   const routineOffer = useRoutineOffer();
   const board = useBoardOffer();
+  const timeline = useTimelineOffer();
 
   // Load (or refresh a stale) project list when the palette opens.
   useEffect(() => {
@@ -62,6 +64,39 @@ export function useProjectsCommands(): PaletteCommand[] {
                 } satisfies PaletteCommand,
               ]
             : []),
+        ]
+      : []),
+    // Only while a project page is on screen.
+    ...(timeline
+      ? [
+          ...(timeline.open
+            ? []
+            : [
+                {
+                  id: "projects-timeline-show",
+                  group: "actions",
+                  label: t("showTimeline"),
+                  icon: CalendarRange,
+                  keywords: ["timeline", "gantt", "phases", "plan", "schedule"],
+                  run: timeline.show,
+                } satisfies PaletteCommand,
+              ]),
+          {
+            id: "projects-timeline-add-phase",
+            group: "actions",
+            label: t("addPhase"),
+            icon: Plus,
+            keywords: ["timeline", "gantt", "phase", "plan", "add"],
+            run: () => timelineOffer.ask("phase"),
+          } satisfies PaletteCommand,
+          {
+            id: "projects-timeline-add-milestone",
+            group: "actions",
+            label: t("addMilestone"),
+            icon: Diamond,
+            keywords: ["timeline", "gantt", "milestone", "plan", "add"],
+            run: () => timelineOffer.ask("milestone"),
+          } satisfies PaletteCommand,
         ]
       : []),
     ...(routineOffer

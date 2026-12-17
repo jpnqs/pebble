@@ -25,6 +25,10 @@
     "routinePause": "Routines: pause",
     "boardToggle": "Project: switch between list and board",
     "boardMove": "Board: move card to the next column",
-    "boardSelect": "Board: move between cards and columns"
+    "boardSelect": "Board: move between cards and columns",
+    "timelineSelect": "Timeline: select a phase or milestone",
+    "timelineMove": "Timeline: move it by a day (Shift: a week)",
+    "timelineResize": "Timeline: change the end of a phase (Alt)",
+    "timelineEdit": "Timeline: edit the selected phase or milestone"
   }
 }
