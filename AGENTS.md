@@ -160,6 +160,10 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `@name` of a connected Pebble user sends the task (as a request) after it's created; `!@name` only links the
   person. Who gets it is decided by the pure `pickRecipient()` (`quick-add/recipient.ts`, tested): the first
   connected, non-private `@` person; waiting phrases and view defaults never send.
+  `#project-phase` puts the task into a phase: hyphens in `#…` already mean spaces, so `resolveProjectToken()`
+  (`quick-add/build-input.ts`, tested) takes the longest leading run that is a project name, then the phase inside it
+  (a whole-name project match wins); suggestions come from `phaseSuggestions()`. The phase is set with `setTaskPhase`
+  after the task is created.
 - **Navigation layout:** places are defined in `components/shell/nav.ts`; each user's order, hidden places, divider and
   phone tabs (up to 4) live in `user_settings.nav`, read through `normalizeNavLayout()` (`nav-layout.ts`, pure, tested)
   and shared via `useNavLayout()`. Edited in Settings → Navigation (`features/settings/nav-settings.tsx`; drag by the grip, arrows or Alt+↑/↓). A new place
