@@ -17,7 +17,7 @@ import { listTasks } from "@/server/tasks/queries";
 import { MeetingView } from "./components/meeting-view";
 import { MeetingsList } from "./components/meetings-list";
 import { groupOneOnOnes } from "./lib/one-on-one";
-import { getAttendeeTasks, getMeeting, listMeetings } from "./queries";
+import { getAttachedTasks, getAttendeeTasks, getMeeting, listMeetings } from "./queries";
 
 /** Attendees the 1:1 panel looks at (a big meeting is not a 1:1). */
 const MAX_ONE_ON_ONES = 8;
@@ -69,8 +69,9 @@ async function MeetingData({ params, searchParams }: Parameters<typeof MeetingPa
       </div>
     );
   }
-  const [tasks, attendeeTasks] = await Promise.all([
+  const [tasks, attached, attendeeTasks] = await Promise.all([
     listTasks(ctx, eq(tasksTable.meetingId, meeting.id), { includeDone: true }),
+    getAttachedTasks(ctx, meeting.id),
     getAttendeeTasks(ctx, meeting.attendees.slice(0, MAX_ONE_ON_ONES).map((a) => a.id)),
   ]);
   return (
@@ -78,6 +79,7 @@ async function MeetingData({ params, searchParams }: Parameters<typeof MeetingPa
       key={meeting.id}
       meeting={meeting}
       tasks={tasks.filter((t) => t.status !== "cancelled")}
+      attached={attached.filter((t) => t.status !== "cancelled")}
       oneOnOnes={groupOneOnOnes(meeting.attendees.slice(0, MAX_ONE_ON_ONES), attendeeTasks, meeting.id)}
       ctx={{ today: ctx.today, weekStartsOn: ctx.weekStartsOn }}
       isNew={search.new === "1"}

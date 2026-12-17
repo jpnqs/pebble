@@ -6,6 +6,7 @@ import type { TaskListCtx, TaskView } from "@/features/tasks";
 import type { OneOnOne } from "../lib/one-on-one";
 import type { MeetingDetail } from "../queries";
 import { ActionItems } from "./action-items";
+import { AttachedTasks } from "./attached-tasks";
 import { MeetingAi } from "./meeting-ai";
 import { MeetingHeader } from "./meeting-header";
 import { NotesEditor } from "./notes-editor";
@@ -14,12 +15,15 @@ import { OneOnOnePanel } from "./one-on-one-panel";
 export function MeetingView({
   meeting,
   tasks,
+  attached,
   oneOnOnes,
   ctx,
   isNew,
 }: {
   meeting: MeetingDetail;
   tasks: TaskView[];
+  /** Tasks attached to this meeting (not made from its notes). */
+  attached: TaskView[];
   /** Per attendee: waiting-ons and 1:1 agenda (only attendees with something to show). */
   oneOnOnes: OneOnOne<TaskView>[];
   ctx: TaskListCtx;
@@ -57,6 +61,7 @@ export function MeetingView({
         ctx={ctx}
       />
       <ActionItems meetingId={meeting.id} meetingTitle={meeting.title} projectId={meeting.project?.id ?? null} tasks={tasks} ctx={ctx} />
+      <AttachedTasks meetingId={meeting.id} tasks={attached} ctx={ctx} />
     </article>
   );
 }
