@@ -72,6 +72,7 @@ export function TaskMeta({
   showDate = true,
   showProject = true,
   hidePeople,
+  hidePriority,
   className,
 }: {
   task: TaskView;
@@ -80,6 +81,8 @@ export function TaskMeta({
   showProject?: boolean;
   /** People not to list (e.g. the person whose group the row is in). */
   hidePeople?: readonly string[];
+  /** The priority is shown elsewhere (board cards put it before the title). */
+  hidePriority?: boolean;
   className?: string;
 }) {
   const t = useTranslations("tasks");
@@ -165,7 +168,8 @@ export function TaskMeta({
         {t("meta.subtasks", { done: task.subtaskDoneCount, total: task.subtaskCount })}
       </Chip>
     ),
-    task.priority > 0 && (
+    !hidePriority &&
+      task.priority > 0 && (
       <Chip key="priority" className={PRIORITY_COLOR[task.priority as 1 | 2 | 3]}>
         <Flag className="size-3 fill-current" />
         <span className="sr-only">{t(`priority.${task.priority as 1 | 2 | 3}`)}</span>
