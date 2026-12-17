@@ -329,6 +329,7 @@ export function TimelineChart({
                 onSelect={onSelect}
                 onEdit={onEdit}
                 fmt={fmt}
+                thisYear={today.slice(0, 4)}
                 t={t}
               />
             </div>
@@ -515,6 +516,10 @@ function rowKey(row: Row) {
 }
 
 type Fmt = (day: ISODate, opts: Intl.DateTimeFormatOptions) => string;
+
+/** "Dec 5" in the current year, "Sep 1, 2027" otherwise. */
+const shortDay = (day: ISODate, thisYear: string): Intl.DateTimeFormatOptions =>
+  day.startsWith(thisYear) ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" };
 type T = ReturnType<typeof useTranslations<"projects.timeline">>;
 
 function RowLabel({
@@ -526,6 +531,7 @@ function RowLabel({
   onSelect,
   onEdit,
   fmt,
+  thisYear,
   t,
 }: {
   row: Row;
@@ -536,6 +542,8 @@ function RowLabel({
   onSelect: (sel: Selection) => void;
   onEdit: (sel: NonNullable<Selection>) => void;
   fmt: Fmt;
+  /** The user's current year: other years are spelled out so a phase next September isn't read as last one. */
+  thisYear: string;
   t: T;
 }) {
   if (row.kind === "phase") {
@@ -566,7 +574,7 @@ function RowLabel({
         >
           <span className="line-clamp-1 text-sm leading-5 font-medium break-words sm:line-clamp-1">{p.name}</span>
           <span className="truncate text-[11px] leading-4 text-muted-foreground tabular-nums">
-            {fmt(p.startDate, { day: "numeric", month: "short" })} – {fmt(p.endDate, { day: "numeric", month: "short" })}
+            {fmt(p.startDate, shortDay(p.startDate, thisYear))} – {fmt(p.endDate, shortDay(p.endDate, thisYear))}
             <span className="hidden sm:inline"> · {t("days", { count: days })}</span>
           </span>
         </button>

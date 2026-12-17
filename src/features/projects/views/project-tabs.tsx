@@ -55,8 +55,8 @@ export function ProjectTabs({
           ))}
         </TabsList>
         {taskActions && (
-          // Always laid out (hidden off the Tasks tab) so the tab row keeps its height when switching tabs.
-          <div className={cn("self-end sm:self-auto", tab !== "tasks" && "invisible")} inert={tab !== "tasks"}>
+          // Laid out on every tab (hidden off Tasks) so the tab row keeps its height; on phones it sits on its own line, so it collapses there instead of leaving a gap.
+          <div className={cn("self-end sm:self-auto", tab !== "tasks" && "invisible max-sm:hidden")} inert={tab !== "tasks"}>
             {taskActions}
           </div>
         )}
