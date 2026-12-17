@@ -43,6 +43,9 @@ import { buddy } from "../store";
 import { streamBuddyMessage } from "./stream";
 import { getSinceLastTime } from "./actions";
 import { applyChanges } from "./apply";
+import { isSlash, matchCommands, parseSlash, SLASH_COMMANDS } from "./commands";
+import { showWidgetInChat } from "./local";
+import type { WidgetSpec } from "./widgets/types";
 import type { ChatChange, ChatRef } from "./lib";
 import { liveText, MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, latestOpenChanges, newMessageId, useBuddyChat, type ChatMessage } from "./store";
@@ -59,6 +62,13 @@ function suggestionsFor(hour: number) {
   if (hour >= 17 || hour < 5) return ["doneToday", "tomorrow", "waiting", "overdue"] as const;
   return ["leftToday", "waiting", "overdue", "tomorrow"] as const;
 }
+
+/** Widgets the empty chat offers directly (keys under `buddy.chat.widgetChips`). */
+const WIDGET_CHIPS: { key: "week" | "done" | "waiting"; spec: WidgetSpec }[] = [
+  { key: "week", spec: { kind: "week_load", week: "this" } },
+  { key: "done", spec: { kind: "done", days: 7 } },
+  { key: "waiting", spec: { kind: "waiting" } },
+];
 
 /** Tools with a status line under `buddy.chat.using`. */
 const TOOL_STATUS = new Set(["tasks", "find", "details", "propose", "show"]);
@@ -98,6 +108,9 @@ export function BuddyChat() {
   /** The reply being written: shown as it streams, saved to the chat when it's finished. */
   const [live, setLive] = useState<{ text: string; tool: string | null } | null>(null);
   const stopper = useRef<AbortController | null>(null);
+  /** The /command list: highlighted row, and closed with Esc until the text changes. */
+  const [slashPick, setSlashPick] = useState(0);
+  const [slashClosed, setSlashClosed] = useState(false);
   /** Ctrl+Enter applies this card, Esc skips it. */
   const openCard = latestOpenChanges(messages);
   const cards = useChangeActions();
@@ -187,8 +200,37 @@ export function BuddyChat() {
     const question = list[at - 1];
     if (at < 1 || question?.role !== "user") return;
     buddyChat.remove([question.id, failedId]);
-    void send(question.text);
+    void submit(question.text);
   }
+
+  /** A /command opens its widget on the spot (no AI); anything else goes to Pebble. */
+  async function submit(raw: string) {
+    const text = raw.trim();
+    if (!text || buddyChat.get().pending) return;
+    if (!isSlash(text)) {
+      if (ai === false) return aiError("no_key");
+      return send(text);
+    }
+    const spec = parseSlash(text);
+    buddyChat.setDraft("");
+    if (!spec) {
+      toast(t("slash.unknown", { list: SLASH_COMMANDS.map((c) => `/${c.name}`).join(" ") }));
+      return;
+    }
+    stick.current = true;
+    await showWidgetInChat(text, spec, t("widgetFailed"));
+  }
+
+  /** A chip: the same as typing its command. */
+  function openChip(label: string, spec: WidgetSpec) {
+    if (buddyChat.get().pending) return;
+    stick.current = true;
+    void showWidgetInChat(label, spec, t("widgetFailed"));
+  }
+
+  const matches = matchCommands(draft);
+  const slashOpen = matches.length > 0 && !slashClosed;
+  const slashAt = Math.min(slashPick, Math.max(0, matches.length - 1));
 
   async function send(raw: string) {
     const text = raw.trim().slice(0, MESSAGE_CHARS);
@@ -250,6 +292,11 @@ export function BuddyChat() {
         onCloseAutoFocus={(e) => e.preventDefault()}
         // Esc skips an open suggestion first; the next Esc closes the chat.
         onEscapeKeyDown={(e) => {
+          if (slashOpen) {
+            e.preventDefault();
+            setSlashClosed(true);
+            return;
+          }
           if (!openCard || pending) return;
           e.preventDefault();
           cards.skip(openCard);
@@ -333,6 +380,18 @@ export function BuddyChat() {
                   {tAi("openSettings")}
                 </Button>
               )}
+              <div className="flex flex-wrap gap-2">
+                {WIDGET_CHIPS.map(({ key, spec }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => openChip(t(`widgetChips.${key}`), spec)}
+                    className="lift rounded-full border border-dashed bg-background px-3 py-1.5 text-sm hover:bg-accent pointer-coarse:py-2"
+                  >
+                    {t(`widgetChips.${key}`)}
+                  </button>
+                ))}
+              </div>
               {ai !== false && (
                 <div className="flex flex-wrap gap-2">
                   {starterText && (
@@ -407,31 +466,76 @@ export function BuddyChat() {
             </Button>
           </div>
         )}
+        {slashOpen && (
+          <ul role="listbox" aria-label={t("slash.label")} className="max-h-44 overflow-y-auto border-t px-2 py-1.5">
+            {matches.map((c, i) => (
+              <li key={c.name} role="option" aria-selected={i === slashAt}>
+                <button
+                  type="button"
+                  // Keep focus in the field.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void submit(`/${c.name}`)}
+                  className={cn(
+                    "flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-sm pointer-coarse:py-2.5",
+                    i === slashAt ? "bg-accent" : "hover:bg-accent/60",
+                  )}
+                >
+                  <span className="font-medium">
+                    /{c.name}
+                    {c.arg && <span className="font-normal text-muted-foreground"> {c.arg}</span>}
+                  </span>
+                  <span className="min-w-0 truncate text-xs text-muted-foreground">{t(`slash.${c.name}` as "slash.today")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <form
           className={cn("flex items-end gap-1.5 p-3", !(starterText && messages.length > 0 && !pending) && "border-t")}
           onSubmit={(e) => {
             e.preventDefault();
-            void send(draft);
+            void submit(draft);
           }}
         >
           <textarea
             ref={input}
             value={draft}
-            onChange={(e) => buddyChat.setDraft(e.target.value)}
+            onChange={(e) => {
+              buddyChat.setDraft(e.target.value);
+              setSlashPick(0);
+              setSlashClosed(false);
+            }}
             onKeyDown={(e) => {
+              if (slashOpen && !e.nativeEvent.isComposing) {
+                const pick = matches[slashAt]!;
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSlashPick((slashAt + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                  return;
+                }
+                if (e.key === "Tab" && !e.shiftKey) {
+                  e.preventDefault();
+                  buddyChat.setDraft(`/${pick.name}${pick.arg ? " " : ""}`);
+                  return;
+                }
+                if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                  void submit(`/${pick.name}`);
+                  return;
+                }
+              }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 // Ctrl+Enter with a suggestion open applies it (handled by the sheet).
                 if ((e.ctrlKey || e.metaKey) && openCard) return;
                 e.preventDefault();
-                void send(draft);
+                void submit(draft);
               }
             }}
             rows={1}
             enterKeyHint="send"
             maxLength={MESSAGE_CHARS}
-            placeholder={t("placeholder")}
+            placeholder={ai === false ? t("placeholderNoKey") : t("placeholder")}
             aria-label={t("placeholder")}
-            disabled={ai === false}
             className="field-sizing-content max-h-32 min-h-9 flex-1 pointer-coarse:min-h-11 pointer-coarse:py-2.5 resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           {ai !== false && (
@@ -455,7 +559,7 @@ export function BuddyChat() {
               <span className="sr-only">{t("stop")}</span>
             </Button>
           ) : (
-            <Button type="submit" size="icon" className="size-9 rounded-xl pointer-coarse:size-11" disabled={!draft.trim() || ai === false}>
+            <Button type="submit" size="icon" className="size-9 rounded-xl pointer-coarse:size-11" disabled={!draft.trim()}>
               <ArrowUp />
               <span className="sr-only">{t("send")}</span>
             </Button>

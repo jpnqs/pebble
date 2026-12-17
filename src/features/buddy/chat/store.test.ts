@@ -22,6 +22,11 @@ describe("historyOf", () => {
     expect(history.at(-1)!.text.length).toBeLessThanOrEqual(5000);
   });
 
+  it("leaves out /command messages and their widgets", () => {
+    const history = historyOf([msg(0), msg(1), msg(2, { local: true, text: "/week" }), msg(3, { local: true, text: "" }), msg(4)]);
+    expect(history.map((t) => t.text)).toEqual(["message 0", "message 1", "message 4"]);
+  });
+
   it("notes what happened to suggested changes", () => {
     const changes = [{ kind: "focus", taskId: "t", title: "A", on: true }] as unknown as ChatMessage["changes"];
     const [turn] = historyOf([msg(1, { changes, changeState: "applied" })]);

@@ -14,7 +14,10 @@
     "left": "Move Pebble to the left side",
     "right": "Move Pebble to the right side",
     "home": "Put Pebble back in its corner",
-    "chat": "Chat with Pebble"
+    "chat": "Chat with Pebble",
+    "showWeek": "Pebble: show my week",
+    "showDone": "Pebble: show what I got done",
+    "showWaiting": "Pebble: show who I'm waiting on"
   },
   "hidden": "Pebble is hidden. Bring it back from the command palette.",
   "shown": "Hi again!",
@@ -104,6 +107,27 @@
       "overdue": "What's overdue?"
     },
     "placeholder": "Ask or tell me something…",
+    "placeholderNoKey": "Type / to open a chart or list",
+    "widgetFailed": "I couldn't open that. Try again.",
+    "widgetChips": {
+      "week": "My week",
+      "done": "Done this week",
+      "waiting": "Waiting on"
+    },
+    "slash": {
+      "label": "Commands",
+      "unknown": "Unknown command. Try: {list}",
+      "today": "Tasks for today",
+      "overdue": "Overdue tasks",
+      "week": "How busy this week is",
+      "nextweek": "How busy next week is",
+      "done": "Done over time (7 days, or 30)",
+      "focus": "Focus time (7 days, or 30)",
+      "projects": "Projects, or one by name",
+      "waiting": "Who you're waiting on",
+      "slipping": "Tasks that keep slipping",
+      "mood": "Your mood over time (7 days, or 30)"
+    },
     "send": "Send",
     "clear": "Start over",
     "thinking": "Thinking…",

@@ -26,6 +26,8 @@ export type ChatMessage = {
   today?: string;
   /** A reply that failed: shown, but never sent back to Claude. */
   failed?: boolean;
+  /** Made by a /command or chip: no AI was asked, so it never goes into the history. */
+  local?: boolean;
 };
 
 type ChatState = { open: boolean; pending: boolean; messages: ChatMessage[]; draft: string };
@@ -133,7 +135,7 @@ const HISTORY_CHARS = 4000;
  */
 export function historyOf(messages: ChatMessage[]) {
   return messages
-    .filter((m) => !m.failed)
+    .filter((m) => !m.failed && !m.local)
     .slice(-HISTORY_TURNS)
     .map((m) => ({
       role: m.role,
