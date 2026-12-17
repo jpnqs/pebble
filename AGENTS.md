@@ -102,6 +102,7 @@ src/
   lib/tasks/links.ts        when a task ↔ person link started (linkStartedAt, "waiting since")
   lib/tasks/saved-views.ts  All tasks saved views (normalizeSavedViews; stored in user_settings.savedViews)
   lib/page-title.ts         page <title>s from messages/en/titles.json (`export const metadata = pageTitle("today")`)
+  features/projects/lib/board.ts  kanban rules (default columns, which column a task shows in, reorder, delete fallback; pure, tested)
   features/review/lib/      recap maths, starting with "how it felt" (felt.ts, pure, tested)
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
@@ -202,6 +203,17 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   few plain-text turns), `propose` ends the turn without another request, the system prompt only changes daily
   (the time goes on the message) so caching works. Claude writes `[[id]]` for things it mentions; the reply
   resolves them to links. A new tool needs a terse schema, compact output and a test.
+- **Project board** (`features/projects/views/board/`, `L` on a project page): a List / Board toggle (kept per project on
+  the device, `lib/board-view.ts`). Columns live in `project_columns` (created lazily with "To do", "Doing", "Done" by
+  `ensureBoardColumns()` in `board-actions.ts`, which owns all column CRUD; exactly one `isDone` column, at least one open
+  one). A task's column is `tasks.boardColumnId`; which column it shows in is decided by `columnFor()` in
+  `lib/board.ts` (no/foreign column -> first open column, done tasks -> the done column). Moving a card is
+  `setBoardColumn()` in `server/tasks/actions.ts` (the done column completes the task through `setTaskStatus`, dragging out
+  reopens it; undo passes the previous column and status). Deleting a column moves its tasks to the first open column
+  (undo: `restoreBoardColumn`). The board reuses `useResolvedTasks` / `optimistic.patch`, so the detail panel and other
+  lists stay in step, and takes part in the list selection store (`select(boardId, …)`). Keys: `J/K`, arrows,
+  `Shift+←/→` moves a card, `X` done, `Enter`/`E` opens, `Alt+←/→` on a column header reorders. Palette: "Show project as
+  board/list", "Add board column" (page-bound via `useBoardOffer()`).
 - **Pebble Mode** (`features/pebble/`, `Shift+P`): fullscreen play with a big Pebble. Rules are pure and tested in
   `pebble/lib/` (levels, rewards, streak, items, tricks, gestures, achievements, ball physics); the server
   (`server/pebble/progress.ts`) pays out finished tasks once (`pebble_rewards`) and applies every change in one locked
