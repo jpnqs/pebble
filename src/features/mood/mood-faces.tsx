@@ -112,7 +112,9 @@ export function MoodFaces({
             <motion.span
               initial={false}
               animate={{ scale: selected ? 1.12 : 1, opacity: value === null || selected ? 1 : 0.55 }}
-              whileTap={reduced ? undefined : { scale: 0.92 }}
+              // Always set (same markup on server and client); the button is the tab stop, not the face.
+              whileTap={{ scale: reduced ? 1 : 0.92 }}
+              tabIndex={-1}
               transition={reduced ? { duration: 0 } : undefined}
               className={cn("block", size === "sm" ? "size-9" : "size-11 sm:size-12", TONE[level])}
             >
