@@ -61,7 +61,7 @@ function suggestionsFor(hour: number) {
 }
 
 /** Tools with a status line under `buddy.chat.using`. */
-const TOOL_STATUS = new Set(["tasks", "find", "details", "propose"]);
+const TOOL_STATUS = new Set(["tasks", "find", "details", "propose", "show"]);
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 /** Pulled this far down (px), or flicked, the phone sheet closes. */

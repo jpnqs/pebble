@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import type { ISODate } from "@/lib/dates";
-import { TASK_VIEWS } from "../lib";
+import { TASK_VIEWS } from "../views";
 
 export const WIDGET_KINDS = ["tasks", "week_load", "done", "focus", "projects", "waiting", "slipping", "mood"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];

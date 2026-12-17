@@ -13,6 +13,7 @@ import { chatWithTools } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
 import type { UserContext } from "@/server/context";
 import { CHAT_TOOLS, chatSystem, extractRefs, MESSAGE_CHARS, trimHistory, withTime, type BuddyReply, type ChatChange } from "./lib";
+import type { Widget } from "./widgets/types";
 import { resolveRefs, runChatTool } from "./server";
 
 const turns = z
@@ -21,7 +22,7 @@ const turns = z
 
 export async function runBuddyTurn(
   ctx: UserContext,
-  input: { history: unknown; message: unknown },
+  input: { history: unknown; message: unknown; shareMood?: boolean },
   live: { onText: (delta: string) => void; onTool: (name: string) => void; signal: AbortSignal },
 ): Promise<AiResult<BuddyReply>> {
   const parsedHistory = turns.safeParse(input.history);
@@ -32,6 +33,9 @@ export async function runBuddyTurn(
   if (!ai.apiKey) return { ok: false, error: "no_key" };
 
   let changes: ChatChange[] = [];
+  const widgets: Widget[] = [];
+  // Mood only travels to Claude when the user ticked it for this message.
+  const shareMood = input.shareMood === true;
   const result = await chatWithTools({
     apiKey: ai.apiKey,
     model: ai.chatModel,
@@ -44,8 +48,13 @@ export async function runBuddyTurn(
     tools: CHAT_TOOLS,
     ...live,
     runTool: (name, input) =>
-      runChatTool(ctx, name, input, (proposed) => {
-        changes = proposed;
+      runChatTool(ctx, name, input, {
+        onChanges: (proposed) => {
+          changes = proposed;
+        },
+        onWidget: (w) => widgets.push(w),
+        shown: () => widgets.length,
+        shareMood,
       }),
   });
   if (!result.ok) return result;
@@ -53,6 +62,6 @@ export async function runBuddyTurn(
   const refs = await resolveRefs(ctx, extractRefs(result.data.text));
   return {
     ok: true,
-    data: { text: result.data.text, refs: Object.fromEntries(refs), changes, widgets: [], usage: result.data.usage, today: ctx.today },
+    data: { text: result.data.text, refs: Object.fromEntries(refs), changes, widgets, usage: result.data.usage, today: ctx.today },
   };
 }

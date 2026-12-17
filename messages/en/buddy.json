@@ -228,7 +228,8 @@
       "tasks": "Looking at your tasks…",
       "find": "Searching…",
       "details": "Reading the details…",
-      "propose": "Putting suggestions together…"
+      "propose": "Putting suggestions together…",
+      "show": "Drawing a chart…"
     }
   }
 }

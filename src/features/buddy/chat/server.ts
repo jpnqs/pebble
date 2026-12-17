@@ -13,6 +13,10 @@ import { addDaysISO, dayBoundsIn } from "@/lib/dates";
 import type { ToolOutcome } from "@/server/ai/claude";
 import type { UserContext } from "@/server/context";
 import { getTask, listTasks } from "@/server/tasks/queries";
+import { summarize } from "./widgets/build";
+import { loadWidget } from "./widgets/server";
+import { canShowAnother, parseShowInput } from "./widgets/tool";
+import type { Widget } from "./widgets/types";
 import {
   clipText,
   DEFAULT_ROWS,
@@ -323,12 +327,40 @@ async function proposeTool(ctx: Ctx, raw: unknown, onChanges: (changes: ChatChan
   return { content: input.data.message, stop: true };
 }
 
+// ── show ─────────────────────────────────────────────────────────────────────
+
+async function showTool(
+  ctx: Ctx,
+  raw: unknown,
+  shown: number,
+  onWidget: (widget: Widget) => void,
+  shareMood: boolean,
+): Promise<ToolOutcome> {
+  if (!canShowAnother(shown)) return error("max 2 widgets");
+  const input = parseShowInput(raw);
+  if (!input.ok) return error(input.error);
+  const widget = await loadWidget(ctx, input.spec);
+  onWidget(widget);
+  // Claude gets one line back; the full snapshot goes to the user's screen only.
+  return { content: summarize(widget, { shareMood }) };
+}
+
+/** What a tool call may do beyond reading: hand back suggestions and widgets, and what the user shares. */
+export type ToolSinks = {
+  onChanges: (changes: ChatChange[]) => void;
+  onWidget: (widget: Widget) => void;
+  /** Widgets shown so far this turn. */
+  shown: () => number;
+  /** The user ticked "share mood" for this message. */
+  shareMood: boolean;
+};
+
 /** Runs one tool call. Bad input becomes a short error Claude can correct, never a crash. */
 export async function runChatTool(
   ctx: Ctx,
   name: string,
   input: unknown,
-  onChanges: (changes: ChatChange[]) => void,
+  sinks: ToolSinks,
 ): Promise<ToolOutcome> {
   try {
     switch (name) {
@@ -339,7 +371,9 @@ export async function runChatTool(
       case "details":
         return await detailsTool(ctx, input);
       case "propose":
-        return await proposeTool(ctx, input, onChanges);
+        return await proposeTool(ctx, input, sinks.onChanges);
+      case "show":
+        return await showTool(ctx, input, sinks.shown(), sinks.onWidget, sinks.shareMood);
       default:
         return error(`Unknown tool ${name}.`);
     }

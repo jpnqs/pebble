@@ -14,7 +14,8 @@ import type { Placement } from "@/lib/tasks/placement";
 import type { AiErrorCode } from "@/lib/ai/models";
 import type { ChatTool, ChatTurn, ChatUsage } from "@/server/ai/claude";
 import type { CreateTaskInput, UpdateTaskInput } from "@/server/tasks/actions";
-import type { Widget } from "./widgets/types";
+import { TASK_VIEWS } from "./views";
+import { WIDGET_KINDS, type Widget } from "./widgets/types";
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 
@@ -53,7 +54,8 @@ short list. Plain text, no headings or tables. Reply in the user's language.
 Look things up with tools; never guess data. When you mention a task, project, person or meeting, write its id
 as [[id]]: the app shows it as a link with its name, so don't repeat the name.
 To add, complete, reopen, move, focus or edit tasks, call propose. The user confirms in the app, so never say
-it is done. If a request is unclear, ask one short question.
+it is done. To show a chart or list (week load, done over time, waiting, ...) call show, then add one short sentence.
+If a request is unclear, ask one short question.
 Today is ${ctx.weekday}, ${ctx.today}. Weeks start on ${ctx.weekStartsOn === 0 ? "Sunday" : "Monday"}.`;
 }
 
@@ -78,18 +80,7 @@ export { clip as clipText };
 
 // ── Tools ────────────────────────────────────────────────────────────────────
 
-export const TASK_VIEWS = [
-  "open",
-  "today",
-  "overdue",
-  "tomorrow",
-  "this_week",
-  "inbox",
-  "someday",
-  "waiting",
-  "done_today",
-  "done_week",
-] as const;
+export { TASK_VIEWS };
 
 const WHEN = ["inbox", "today", "tomorrow", "date", "this_week", "next_week", "anytime", "someday"] as const;
 const PRIORITY = ["none", "low", "medium", "high"] as const;
@@ -123,6 +114,23 @@ export const CHAT_TOOLS: ChatTool[] = [
     name: "details",
     description: "Details for an id: notes, subtasks, open tasks, people, meetings.",
     input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
+    name: "show",
+    description:
+      "Show the user a chart or list card. You get a one-line summary back. Prefer it over listing many tasks in text. At most 2 per reply. mood only if the user asks about mood.",
+    input_schema: {
+      type: "object",
+      properties: {
+        widget: { type: "string", enum: [...WIDGET_KINDS] },
+        view: { type: "string", enum: [...TASK_VIEWS], description: "tasks: default today." },
+        project: { type: "string", description: "tasks/projects: project name." },
+        person: { type: "string", description: "tasks: person or team name." },
+        week: { type: "string", enum: ["this", "next"], description: "week_load" },
+        days: { type: "integer", enum: [7, 30], description: "done/focus/mood: default 7." },
+      },
+      required: ["widget"],
+    },
   },
   {
     name: "propose",

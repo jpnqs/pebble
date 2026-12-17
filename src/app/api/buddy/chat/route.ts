@@ -10,7 +10,7 @@ import { getUserContext } from "@/server/context";
 export async function POST(request: Request) {
   if (!(await getSession())) return new Response(null, { status: 401 });
   const ctx = await getUserContext();
-  const body = (await request.json().catch(() => null)) as { history?: unknown; message?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { history?: unknown; message?: unknown; shareMood?: unknown } | null;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       };
       const result = await runBuddyTurn(
         ctx,
-        { history: body?.history, message: body?.message },
+        { history: body?.history, message: body?.message, shareMood: body?.shareMood === true },
         { onText: (d) => send({ t: "text", d }), onTool: (name) => send({ t: "tool", name }), signal: request.signal },
       );
       send(result.ok ? { t: "done", reply: result.data } : { t: "error", error: result.error });
