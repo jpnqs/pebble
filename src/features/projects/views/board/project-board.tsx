@@ -454,7 +454,7 @@ export function ProjectBoard({
   const overlayColumn = dragging ? columns.find((c) => c.id === columnFor(dragging, columns)) : null;
 
   return (
-    <div ref={rootRef} data-task-list={boardId} data-task-count={flat.length}>
+    <div ref={rootRef} data-wide-page data-task-list={boardId} data-task-count={flat.length}>
       <DndContext
         id={dndId}
         sensors={sensors}
@@ -465,7 +465,7 @@ export function ProjectBoard({
         onDragCancel={() => setDragging(null)}
       >
         <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
-          <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-3 md:snap-none">
+          <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-3 md:-mx-8 md:snap-none md:gap-4 md:px-8">
             {columns.map((column) => (
               <BoardColumnView
                 key={column.id}
@@ -479,7 +479,7 @@ export function ProjectBoard({
                 showAdd={!column.isDone}
               />
             ))}
-            <div className="w-[82vw] max-w-72 shrink-0 snap-start md:w-72">
+            <div className="w-[82vw] max-w-72 shrink-0 snap-start md:w-56">
               {addingColumn ? (
                 <div className="flex rounded-2xl bg-muted/50 p-2">
                   <RenameInput label={t("columnName")} placeholder={t("columnPlaceholder")} onDone={(n) => void addColumn(n)} />
@@ -501,7 +501,7 @@ export function ProjectBoard({
           createPortal(
             <DragOverlay dropAnimation={null}>
               {dragging && overlayColumn ? (
-                <div className="w-72 max-w-[82vw] rotate-1 cursor-grabbing">
+                <div className="w-full rotate-1 cursor-grabbing">
                   <CardFace
                     task={dragging}
                     ctx={ctx}

@@ -30,7 +30,7 @@ export function AppShell({ user, nav, children }: { user: ShellUser; nav: NavLay
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <MobileTopBar />
-            <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 transition-[padding] md:px-8 md:pt-10 md:pb-10 focus-mode:max-w-2xl focus-mode:pt-12 focus-mode:pb-32 md:focus-mode:pt-20">
+            <main className="mx-auto w-full max-w-3xl flex-1 px-4 has-[[data-wide-page]]:max-w-7xl pt-6 pb-28 transition-[padding] md:px-8 md:pt-10 md:pb-10 focus-mode:max-w-2xl focus-mode:pt-12 focus-mode:pb-32 md:focus-mode:pt-20">
               {children}
             </main>
           </div>

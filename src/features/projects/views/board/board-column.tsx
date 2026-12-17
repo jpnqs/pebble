@@ -65,7 +65,7 @@ export function BoardColumnView({
       data-board-column={column.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex max-h-full w-[82vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl bg-muted/50 p-2 md:w-72",
+        "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 md:min-h-[min(60vh,32rem)] md:w-auto md:max-w-96 md:min-w-64 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
         isOver && "bg-accent/60",
         isDragging && "z-10 opacity-60",
       )}
