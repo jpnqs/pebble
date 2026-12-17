@@ -236,6 +236,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   lists stay in step, and takes part in the list selection store (`select(boardId, …)`). Keys: `J/K`, arrows,
   `Shift+←/→` moves a card, `X` done, `Enter`/`E` opens, `Alt+←/→` on a column header reorders. Palette: "Show project as
   board/list", "Add board column" (page-bound via `useBoardOffer()`).
+  Decisions: only top-level open tasks are cards (subtasks show as a count; cancelled ones are hidden); changing the done
+  column never changes task statuses (finished tasks follow the done column, open ones sit in their own or the first open
+  column); undo remembers only columns of this board (`restorableColumn()`), and `setBoardColumn` takes the old
+  `completedAt` back; moves of one card are queued so the last one wins. A plain arrow key also matches with Shift held in
+  `useHotkeys`, so list Shift variants before the plain ones.
 - **Pebble Mode** (`features/pebble/`, `Shift+P`): fullscreen play with a big Pebble. Rules are pure and tested in
   `pebble/lib/` (levels, rewards, streak, items, tricks, gestures, achievements, ball physics); the server
   (`server/pebble/progress.ts`) pays out finished tasks once (`pebble_rewards`) and applies every change in one locked

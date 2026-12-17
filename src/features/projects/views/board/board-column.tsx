@@ -4,7 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Check, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +28,8 @@ export type ColumnHandlers = {
   move: (task: TaskView, column: BoardColumn) => void;
 };
 
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export function BoardColumnView({
   column,
   columns,
@@ -37,6 +39,7 @@ export function BoardColumnView({
   handlers,
   canDelete,
   showAdd,
+  total,
 }: {
   column: BoardColumn;
   columns: BoardColumn[];
@@ -47,6 +50,8 @@ export function BoardColumnView({
   canDelete: boolean;
   /** Done columns have no "Add task". */
   showAdd: boolean;
+  /** Count to show when more tasks exist than were loaded (the done column). */
+  total?: number;
 }) {
   const t = useTranslations("projects.board");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } = useSortable({
@@ -54,6 +59,14 @@ export function BoardColumnView({
     data: { type: "column" },
   });
   const [renaming, setRenaming] = useState(false);
+  const nameRef = useRef<HTMLButtonElement>(null);
+  const refocusName = useRef(false);
+  useEffect(() => {
+    if (!renaming && refocusName.current) {
+      refocusName.current = false;
+      nameRef.current?.focus();
+    }
+  }, [renaming]);
   const [limit, setLimit] = useState(DONE_VISIBLE);
   const index = columns.findIndex((c) => c.id === column.id);
   const shown = column.isDone ? tasks.slice(0, limit) : tasks;
@@ -63,7 +76,7 @@ export function BoardColumnView({
       ref={setNodeRef}
       aria-label={column.name}
       data-board-column={column.id}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition: reducedMotion() ? undefined : transition }}
       className={cn(
         "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 transition-colors dark:bg-muted/40 md:max-h-[calc(100dvh-14rem)] md:min-h-64 md:w-auto md:max-w-96 md:min-w-60 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
         isOver && "bg-accent/60 dark:bg-accent/60",
@@ -85,6 +98,7 @@ export function BoardColumnView({
           type="button"
           {...attributes}
           {...listeners}
+          aria-roledescription={t("drag.columnRole")}
           aria-label={t("dragColumn", { name: column.name })}
           className="grid size-6 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 active:cursor-grabbing"
         >
@@ -94,13 +108,15 @@ export function BoardColumnView({
           <RenameInput
             initial={column.name}
             label={t("columnName")}
-            onDone={(name) => {
+            onDone={(name, byKey) => {
+              refocusName.current = byKey;
               setRenaming(false);
               if (name && name !== column.name) handlers.rename(column, name);
             }}
           />
         ) : (
           <button
+            ref={nameRef}
             type="button"
             onClick={() => setRenaming(true)}
             title={column.name}
@@ -111,7 +127,7 @@ export function BoardColumnView({
         )}
         {column.isDone && <Check className="size-3.5 shrink-0 text-primary" aria-label={t("doneColumn")} />}
         <span className="min-w-5 rounded-full bg-background/80 px-1.5 text-center text-[11px] leading-5 text-muted-foreground tabular-nums dark:bg-background/40">
-          {tasks.length}
+          {total ?? tasks.length}
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -129,7 +145,7 @@ export function BoardColumnView({
               {t("moveRight")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" disabled={!canDelete} onSelect={() => handlers.remove(column)}>
+            <DropdownMenuItem variant="destructive" className={cn(!canDelete && "opacity-50")} onSelect={() => handlers.remove(column)}>
               {t("delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -176,15 +192,15 @@ export function RenameInput({
   initial?: string;
   label: string;
   placeholder?: string;
-  /** The cleaned-up name to save, or null when cancelled. */
-  onDone: (name: string | null) => void;
+  /** The cleaned-up name to save, or null when cancelled; `byKey` is false when the field just lost focus. */
+  onDone: (name: string | null, byKey: boolean) => void;
 }) {
   const [value, setValue] = useState(initial);
   const finished = useRef(false);
-  const finish = (save: boolean) => {
+  const finish = (save: boolean, byKey = true) => {
     if (finished.current) return;
     finished.current = true;
-    onDone(save ? value.trim() || null : null);
+    onDone(save ? value.replace(/\s+/g, " ").trim() || null : null, byKey);
   };
   return (
     <input
@@ -195,7 +211,7 @@ export function RenameInput({
       aria-label={label}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setValue(e.target.value)}
-      onBlur={() => finish(true)}
+      onBlur={() => finish(true, false)}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Enter") {
@@ -217,6 +233,28 @@ function AddCard({ label, placeholder, onAdd }: { label: string; placeholder: st
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refocusTrigger = useRef(false);
+  useEffect(() => {
+    if (!open && refocusTrigger.current) {
+      refocusTrigger.current = false;
+      trigger.current?.focus();
+    }
+  }, [open]);
+
+  // On a phone the keyboard covers the bottom of the screen: keep the field visible once it has opened.
+  useEffect(() => {
+    if (!open) return;
+    const show = () => field.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    show();
+    const timer = window.setTimeout(show, 350);
+    window.visualViewport?.addEventListener("resize", show);
+    return () => {
+      window.clearTimeout(timer);
+      window.visualViewport?.removeEventListener("resize", show);
+    };
+  }, [open]);
 
   const submit = () => {
     const value = title.trim();
@@ -228,6 +266,7 @@ function AddCard({ label, placeholder, onAdd }: { label: string; placeholder: st
   if (!open) {
     return (
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(true)}
         className="mt-2 flex min-h-10 w-full items-center gap-1.5 rounded-xl px-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
@@ -239,6 +278,7 @@ function AddCard({ label, placeholder, onAdd }: { label: string; placeholder: st
   }
   return (
     <input
+      ref={field}
       autoFocus
       value={title}
       maxLength={TITLE_MAX}
@@ -259,6 +299,7 @@ function AddCard({ label, placeholder, onAdd }: { label: string; placeholder: st
           e.preventDefault();
           e.stopPropagation();
           cancelled.current = true;
+          refocusTrigger.current = true;
           setTitle("");
           setOpen(false);
         }

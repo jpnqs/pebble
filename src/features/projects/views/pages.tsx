@@ -111,6 +111,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
             list={open.filter((t) => !t.people.some((p) => p.role === "waiting_on"))}
             all={open}
             done={done.slice(0, DONE_LIMIT)}
+            doneTotal={done.length}
             columns={columns}
             ctx={listCtx}
           >

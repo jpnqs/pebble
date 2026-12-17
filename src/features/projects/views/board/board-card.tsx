@@ -109,6 +109,7 @@ export function CardFace({
 
 /** A card that can be dragged to another column (mouse, or a long press on touch screens). */
 export function BoardCard(props: CardProps) {
+  const t = useTranslations("projects.board");
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: props.task.id,
     data: { type: "card", task: props.task },
@@ -118,6 +119,8 @@ export function BoardCard(props: CardProps) {
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      aria-roledescription={t("drag.cardRole")}
+      aria-label={props.task.title}
       // Selection and Enter come from the board's own keys; the inner button is the tab stop.
       tabIndex={-1}
       role="group"

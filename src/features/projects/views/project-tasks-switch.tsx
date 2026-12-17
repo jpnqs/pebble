@@ -18,6 +18,7 @@ export function ProjectTasksSwitch({
   list,
   all,
   done,
+  doneTotal,
   columns,
   ctx,
   children,
@@ -29,6 +30,8 @@ export function ProjectTasksSwitch({
   /** Every open task, for the board. */
   all: TaskView[];
   done: TaskView[];
+  /** How many finished tasks the project has (`done` may hold only the latest ones). */
+  doneTotal: number;
   columns: BoardColumn[];
   ctx: TaskListCtx;
   /** Sections shown under both views (waiting on, meetings). */
@@ -42,7 +45,7 @@ export function ProjectTasksSwitch({
   return (
     <>
       {view === "board" ? (
-        <ProjectBoard projectId={projectId} open={all} done={done} columns={columns} ctx={ctx} />
+        <ProjectBoard projectId={projectId} open={all} done={done} doneTotal={doneTotal} columns={columns} ctx={ctx} />
       ) : (
         <ProjectTasks projectId={projectId} projectName={projectName} open={list} done={done} ctx={ctx} />
       )}

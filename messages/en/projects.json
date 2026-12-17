@@ -195,15 +195,19 @@
     },
     "errors": {
       "lastColumn": "Keep at least one open column.",
-      "doneColumn": "Make another column the done one first.",
-      "tooMany": "That's plenty of columns.",
+      "doneColumn": "This is the done column. Use another column as the done one first.",
+      "tooMany": "A board can have up to 12 columns.",
+      "gone": "That card or column isn't there anymore. The board was refreshed.",
       "generic": "That didn't work. Please try again."
     },
     "drag": {
       "picked": "Picked up {title}.",
       "over": "Over {target}.",
       "dropped": "Dropped on {target}.",
-      "cancelled": "Cancelled."
+      "cancelled": "Cancelled.",
+      "instructions": "Drag with the mouse or a long press. From the keyboard, move the selected card with Shift and the arrow keys, a column with Alt and the arrow keys, or use the menus.",
+      "cardRole": "draggable card",
+      "columnRole": "draggable column"
     }
   },
   "timeline": {

@@ -17,6 +17,7 @@ import {
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
 import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -51,8 +52,10 @@ import {
   DONE_VISIBLE,
   deleteVerdict,
   groupByColumn,
+  MAX_COLUMNS,
   neighbour,
   reorderColumns,
+  restorableColumn,
   setDoneColumn,
   sortColumns,
   statusAfterMove,
@@ -61,6 +64,33 @@ import {
 import { useRegisterAddColumn } from "../../lib/board-view";
 import { CardFace } from "./board-card";
 import { BoardColumnView, RenameInput, type ColumnHandlers } from "./board-column";
+
+/** `behavior` for scrolling that respects the user's reduced-motion setting. */
+const scrollBehavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+/**
+ * Moves of one card run one after the other, so quick successive moves (or an undo right after a move)
+ * reach the server in the order they were made and the last one wins, like on screen.
+ */
+const moveChains = new Map<string, Promise<unknown>>();
+function enqueue<T>(taskId: string, run: () => Promise<T>): Promise<T> {
+  const result = (moveChains.get(taskId) ?? Promise.resolve()).then(run, run);
+  moveChains.set(taskId, result.catch(() => {}));
+  return result;
+}
+
+/** A moved card re-mounts in its new column: bring keyboard focus along instead of dropping it on <body>. */
+function followFocus(boardId: string, taskId: string) {
+  const root = document.querySelector(`[data-task-list="${CSS.escape(boardId)}"]`);
+  // Focus is on the card, or in its "Move to…" menu (which renders outside the board).
+  const here = document.activeElement;
+  if (!root?.contains(here) && !here?.closest('[role="menu"]')) return;
+  window.setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    root?.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(taskId)}"] [data-card-open]`)?.focus({ preventScroll: true });
+  }, 80);
+}
 
 const noopSubscribe = () => () => {};
 function useMounted() {
@@ -83,6 +113,7 @@ export function ProjectBoard({
   projectId,
   open,
   done,
+  doneTotal,
   columns: initialColumns,
   ctx,
 }: {
@@ -90,6 +121,8 @@ export function ProjectBoard({
   /** Every open top-level task of the project (including ones waiting on someone). */
   open: TaskView[];
   done: TaskView[];
+  /** Finished tasks the project has in all; `done` may hold only the latest. */
+  doneTotal: number;
   columns: BoardColumn[];
   ctx: TaskListCtx;
 }) {
@@ -97,6 +130,7 @@ export function ProjectBoard({
   const taskError = useTaskErrorMessage();
   const actions = useTaskActions(ctx);
   const mounted = useMounted();
+  const router = useRouter();
   const dndId = useId();
   const boardId = `board:${projectId}`;
   const openListId = `board-open:${projectId}`;
@@ -109,6 +143,14 @@ export function ProjectBoard({
     setColumns(sortColumns(initialColumns));
   }
   const [addingColumn, setAddingColumn] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const refocusAdd = useRef(false);
+  useEffect(() => {
+    if (!addingColumn && refocusAdd.current) {
+      refocusAdd.current = false;
+      addButton.current?.focus();
+    }
+  }, [addingColumn]);
 
   // A project's first board gets its default columns now.
   const ensuring = useRef(false);
@@ -122,13 +164,18 @@ export function ProjectBoard({
     });
   }, [columns.length, projectId, t]);
 
-  const openAddColumn = useCallback(() => setAddingColumn(true), []);
+  const openAddColumn = useCallback(() => {
+    if (columns.length >= MAX_COLUMNS) return void toast.error(t("errors.tooMany"));
+    setAddingColumn(true);
+  }, [columns.length, t]);
   useRegisterAddColumn(openAddColumn);
 
   const columnError = (res: Extract<BoardResult<unknown>, { ok: false }>) => {
     const key =
       res.error === "last_column" ? "lastColumn" : res.error === "done_column" ? "doneColumn" : res.error === "too_many" ? "tooMany" : null;
     toast.error(key ? t(`errors.${key}`) : taskError({ error: res.error }));
+    // Something else changed the board (a column or project was deleted elsewhere): show what is really there.
+    if (res.error === "not_found" || res.error === "invalid" || res.error === "conflict") router.refresh();
   };
 
   // ── Tasks ──
@@ -175,7 +222,7 @@ export function ProjectBoard({
     if (!selectedId) return;
     rootRef.current
       ?.querySelector(`[data-task-row="${CSS.escape(selectedId)}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
   }, [selectedId]);
 
   // ── Moving a card ──
@@ -184,18 +231,24 @@ export function ProjectBoard({
       const from = columnFor(task, columns);
       if (from === column.id) return;
       const status = statusAfterMove(task, column);
-      const prev = { boardColumnId: task.boardColumnId, status: task.status, completedAt: task.completedAt };
+      // Undo goes back to a column of this board; a foreign or deleted one means "no column".
+      const prev = { boardColumnId: restorableColumn(task, columns), status: task.status, completedAt: task.completedAt };
       const patch: Partial<TaskView> = {
         boardColumnId: column.id,
         ...(status ? { status, completedAt: status === "done" ? new Date() : null } : {}),
       };
+      followFocus(boardId, task.id);
       const settle = optimistic.patch(task.id, patch);
       if (status === "done") buddy.celebrate();
       const id = await optimistic.resolveId(task.id);
-      const res = id ? await setBoardColumn(id, column.id) : null;
+      const res = id ? await enqueue(id, () => setBoardColumn(id, column.id)) : null;
       if (!res || !res.ok) {
-        toast.error(taskError(res ?? "not_found"));
-        return settle(prev);
+        const failure = res ?? "not_found";
+        const gone = !res || res.error === "not_found";
+        toast.error(gone ? t("errors.gone") : taskError(failure));
+        settle({ ...prev, boardColumnId: task.boardColumnId });
+        if (!res || res.error === "not_found" || res.error === "invalid") router.refresh();
+        return;
       }
       settle();
       if (res.data.occurrence?.removedId) optimistic.remove(res.data.occurrence.removedId)();
@@ -210,16 +263,23 @@ export function ProjectBoard({
           label: t("toast.undo"),
           onClick: async () => {
             const back = optimistic.patch(task.id, prev);
-            const undone = await setBoardColumn(id!, prev.boardColumnId, {
-              status: prev.status === "done" ? "done" : "open",
-            });
-            if (!undone.ok) toast.error(taskError(undone));
+            const undone = await enqueue(id!, () =>
+              setBoardColumn(id!, prev.boardColumnId, {
+                status: prev.status === "done" ? "done" : "open",
+                ...(prev.status === "done" && prev.completedAt ? { completedAt: new Date(prev.completedAt).toISOString() } : {}),
+              }),
+            );
+            if (!undone.ok) {
+              toast.error(taskError(undone));
+              return back(patch);
+            }
             back();
+            if (undone.data.occurrence?.removedId) optimistic.remove(undone.data.occurrence.removedId)();
           },
         },
       });
     },
-    [columns, t, taskError],
+    [boardId, columns, router, t, taskError],
   );
 
   // ── Column changes ──
@@ -285,6 +345,13 @@ export function ProjectBoard({
         return columnError(res);
       }
       setColumns(res.data.columns);
+      // The column's own menu is gone: hand focus to the column that took its cards.
+      window.setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        rootRef.current
+          ?.querySelector<HTMLElement>(`[data-board-column="${CSS.escape(res.data.fallbackId)}"] header button[aria-haspopup]`)
+          ?.focus();
+      }, 80);
       const { column: removed, movedTaskIds } = res.data;
       toast(t("toast.columnDeleted"), {
         action: {
@@ -307,7 +374,8 @@ export function ProjectBoard({
     move: (task, column) => void moveTo(task, column),
   };
 
-  async function addColumn(name: string | null) {
+  async function addColumn(name: string | null, byKey: boolean) {
+    refocusAdd.current = byKey;
     setAddingColumn(false);
     if (!name) return;
     const res = await addBoardColumn(projectId, name);
@@ -405,10 +473,11 @@ export function ProjectBoard({
         ? [
             { keys: "arrowdown", handler: () => stepVertical(1) },
             { keys: "arrowup", handler: () => stepVertical(-1) },
-            { keys: "arrowright", handler: () => stepHorizontal(1) },
-            { keys: "arrowleft", handler: () => stepHorizontal(-1) },
+            // The Shift variants come first: a plain arrow also matches with Shift held.
             { keys: "shift+arrowright", handler: () => shiftCard(1) },
             { keys: "shift+arrowleft", handler: () => shiftCard(-1) },
+            { keys: "arrowright", handler: () => stepHorizontal(1) },
+            { keys: "arrowleft", handler: () => stepHorizontal(-1) },
             {
               keys: "x",
               handler: () => {
@@ -459,7 +528,7 @@ export function ProjectBoard({
         id={dndId}
         sensors={sensors}
         collisionDetection={collisionDetection}
-        accessibility={{ announcements }}
+        accessibility={{ announcements, screenReaderInstructions: { draggable: t("drag.instructions") } }}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
         onDragCancel={() => setDragging(null)}
@@ -475,6 +544,7 @@ export function ProjectBoard({
                 ctx={ctx}
                 selectedId={selectedId}
                 handlers={handlers}
+                total={column.isDone ? (groups.get(column.id) ?? []).length + Math.max(0, doneTotal - done.length) : undefined}
                 canDelete={deleteVerdict(columns, column.id).ok}
                 showAdd={!column.isDone}
               />
@@ -482,12 +552,14 @@ export function ProjectBoard({
             <div className="w-[82vw] max-w-72 shrink-0 snap-start md:w-44">
               {addingColumn ? (
                 <div className="flex rounded-2xl bg-muted/50 p-2">
-                  <RenameInput label={t("columnName")} placeholder={t("columnPlaceholder")} onDone={(n) => void addColumn(n)} />
+                  <RenameInput label={t("columnName")} placeholder={t("columnPlaceholder")} onDone={(n, byKey) => void addColumn(n, byKey)} />
                 </div>
               ) : (
                 <button
+                  ref={addButton}
                   type="button"
                   onClick={openAddColumn}
+                  aria-disabled={columns.length >= MAX_COLUMNS}
                   className="flex min-h-11 w-full items-center gap-1.5 rounded-2xl border border-dashed px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
                 >
                   <Plus className="size-4" />
