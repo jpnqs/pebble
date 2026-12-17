@@ -269,6 +269,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).
 - **Page-bound palette offers:** a command that acts on a card or list (carry last week, turn into a routine, batch
   nudge) registers only while it is on screen (`useCarryOffer()`, `useRoutineOffer()`, `requestBatchNudge()`).
+- **Scrollbars:** styled once in `globals.css` (thin theme-coloured pill, no arrows); don't restyle them per component.
+  Hide one with `[scrollbar-width:none]`; inset a track with `[&::-webkit-scrollbar-track]:mx-…`.
 - **Motion:** shared hover/press micro-animations live in `src/app/motion.css` (per-icon via lucide class names);
   add `lift` to clickable cards. Everything respects `prefers-reduced-motion`.
 - **UI tone:** soft and minimal. Use theme tokens (`bg-accent`, `text-muted-foreground`, `text-primary`) rather than raw colours; prefer undo toasts over confirm dialogs.
