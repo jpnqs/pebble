@@ -248,6 +248,8 @@ Tables:
    - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
    - ✅ Buddy chat (`B`): ask about the plan in plain words; Claude looks things up through tools and suggests
      changes that the user applies (bring your own key)
+   - ✅ Chat × projects: Pebble reads timelines, decisions and notes (`details`, `read`) and proposes phases, milestones,
+     task phases and decisions on the change card (notes stay read-only)
    - ✅ Chat widgets: task lists, week load, done over time, focus, projects, waiting and slipping as cards in the chat;
      Pebble shows them with a `show` tool, or the user opens them free with `/commands` and chips (mood only per message)
 8. **Pebble Mode** (`Shift+P`): a fullscreen playground with a big Pebble. ✅

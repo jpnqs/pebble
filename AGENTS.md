@@ -198,9 +198,15 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one streamed POST to `/api/buddy/chat`
   (`app/api/buddy/chat/route.ts` → `runBuddyTurn()` in `chat/turn.ts`, newline-delimited JSON events read by
   `chat/stream.ts`; aborting stops the request at Anthropic), where
-  `chatWithTools()` (`server/ai/claude.ts`) lets Claude call five tools: `tasks`, `find`, `details` (read, in
+  `chatWithTools()` (`server/ai/claude.ts`) lets Claude call six tools: `tasks`, `find`, `details`, `read` (read, in
   `chat/server.ts`, scoped by `userId`), `show` (a widget) and `propose` (suggested changes, applied on the client via
-  `chat/apply.ts` with undo; nothing changes unconfirmed). Keep it cheap: tools answer in short lines with
+  `chat/apply.ts` with undo; nothing changes unconfirmed). Timelines, decisions and notes (`chat/project.ts`, pure,
+  tested): `details` on a project adds `phases:` (8-char id · name · dates · n/m done · after ids; phases are named,
+  never `[[linked]]`), `milestones:`, the latest 5 `decisions:` and the first 600 chars of `notes:`; `read {id, part:
+  notes|decisions, offset}` pages the rest (4000 chars / 40 rows); `find` takes `kind: decision`. `propose` also has
+  `add_phase`, `move_phase` (the real `setPhaseDates`, so dependents are pushed; undo is `restoreTimeline`),
+  `add_milestone`, `set_task_phase` (same project only) and `add_decision` (a project, or a meeting's project via
+  `lineToDecision`). **Notes are read-only for the AI**: there is no op that writes them. Keep it cheap: tools answer in short lines with
   8-character ids (`taskLine()` in `chat/lib.ts`), tool results never leave their turn (history is the last
   few plain-text turns), `propose` ends the turn without another request, the system prompt only changes daily
   (the time goes on the message) so caching works. Claude writes `[[id]]` for things it mentions; the reply
