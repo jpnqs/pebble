@@ -195,13 +195,23 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Buddy chat** (`features/buddy/chat/`, key `B`): one message = one streamed POST to `/api/buddy/chat`
   (`app/api/buddy/chat/route.ts` → `runBuddyTurn()` in `chat/turn.ts`, newline-delimited JSON events read by
   `chat/stream.ts`; aborting stops the request at Anthropic), where
-  `chatWithTools()` (`server/ai/claude.ts`) lets Claude call four tools: `tasks`, `find`, `details` (read, in
-  `chat/server.ts`, scoped by `userId`) and `propose` (suggested changes, applied on the client via
+  `chatWithTools()` (`server/ai/claude.ts`) lets Claude call five tools: `tasks`, `find`, `details` (read, in
+  `chat/server.ts`, scoped by `userId`), `show` (a widget) and `propose` (suggested changes, applied on the client via
   `chat/apply.ts` with undo; nothing changes unconfirmed). Keep it cheap: tools answer in short lines with
   8-character ids (`taskLine()` in `chat/lib.ts`), tool results never leave their turn (history is the last
   few plain-text turns), `propose` ends the turn without another request, the system prompt only changes daily
   (the time goes on the message) so caching works. Claude writes `[[id]]` for things it mentions; the reply
   resolves them to links. A new tool needs a terse schema, compact output and a test.
+  - **Chat widgets** (`chat/widgets/`): charts and lists inside a message (Recharts). Claude calls `show` (max 2 per
+    reply, `widgets/tool.ts`), `loadWidget()` (`widgets/server.ts`) builds a frozen snapshot (`Widget`), the client
+    renders it (`widgets/view.tsx`) and Claude only gets a one-line `summarize()` back. Snapshots are never
+    refreshed and never sent back in history. The user opens the same widgets without AI: `/commands`
+    (`chat/commands.ts`, `parseSlash()`), empty-state chips and palette commands go through `showWidgetInChat()`
+    (`chat/local.ts`, `openWidget()` action); those messages are `local` and never reach Claude, and work without
+    a key. Mood is health data: `shareMood` is a per-message toggle (off, resets after each send) sent in the POST
+    body; without it `summarize()` gives Claude no mood values. A new widget needs a kind in `widgets/types.ts`,
+    a builder + test in `widgets/build.ts`, a branch in `loadWidget`, a renderer in `view.tsx`, a summary line
+    and (optionally) a slash command.
 - **Pebble Mode** (`features/pebble/`, `Shift+P`): fullscreen play with a big Pebble. Rules are pure and tested in
   `pebble/lib/` (levels, rewards, streak, items, tricks, gestures, achievements, ball physics); the server
   (`server/pebble/progress.ts`) pays out finished tasks once (`pebble_rewards`) and applies every change in one locked

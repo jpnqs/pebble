@@ -248,6 +248,8 @@ Tables:
    - ✅ Extras: focus mode (`Z`), voice input (`V`, quick add, meeting notes, brain dump), playful micro-animations
    - ✅ Buddy chat (`B`): ask about the plan in plain words; Claude looks things up through tools and suggests
      changes that the user applies (bring your own key)
+   - ✅ Chat widgets: task lists, week load, done over time, focus, projects, waiting and slipping as cards in the chat;
+     Pebble shows them with a `show` tool, or the user opens them free with `/commands` and chips (mood only per message)
 8. **Pebble Mode** (`Shift+P`): a fullscreen playground with a big Pebble. ✅
    - Play ball (catch streaks), treats (drag to Pebble), dress up (hat, face, neck; worn across the app),
      tricks taught by gestures (circle → spin, swipe up → jump, wiggle → wave, swipe down → bow; three levels each).
