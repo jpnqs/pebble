@@ -11,6 +11,7 @@ import {
   Circle,
   CircleDot,
   FolderOpen,
+  Heart,
   NotebookPen,
   Pencil,
   Plus,
@@ -111,6 +112,8 @@ export function BuddyChat() {
   /** The /command list: highlighted row, and closed with Esc until the text changes. */
   const [slashPick, setSlashPick] = useState(0);
   const [slashClosed, setSlashClosed] = useState(false);
+  /** Mood goes to Pebble only for the next message, and only if ticked here. */
+  const [shareMood, setShareMood] = useState(false);
   /** Ctrl+Enter applies this card, Esc skips it. */
   const openCard = latestOpenChanges(messages);
   const cards = useChangeActions();
@@ -236,6 +239,8 @@ export function BuddyChat() {
     const text = raw.trim().slice(0, MESSAGE_CHARS);
     if (!text || buddyChat.get().pending) return;
     const history = historyOf(buddyChat.get().messages);
+    const withMood = shareMood;
+    setShareMood(false);
     stick.current = true;
     buddyChat.add({ id: newMessageId(), role: "user", text });
     buddyChat.setDraft("");
@@ -245,7 +250,7 @@ export function BuddyChat() {
     let written = "";
     setLive({ text: "", tool: null });
     const result = await buddy.think(
-      streamBuddyMessage(history, text, {
+      streamBuddyMessage(history, text, withMood, {
         signal: controller.signal,
         onText: (delta) => {
           written += delta;
@@ -538,6 +543,20 @@ export function BuddyChat() {
             aria-label={t("placeholder")}
             className="field-sizing-content max-h-32 min-h-9 flex-1 pointer-coarse:min-h-11 pointer-coarse:py-2.5 resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           />
+          {ai !== false && (
+            <Button
+              type="button"
+              size="icon"
+              variant={shareMood ? "secondary" : "ghost"}
+              className={cn("size-9 shrink-0 pointer-coarse:size-11", shareMood ? "text-primary" : "text-muted-foreground")}
+              aria-pressed={shareMood}
+              aria-label={t("shareMood.label")}
+              title={shareMood ? t("shareMood.on") : t("shareMood.off")}
+              onClick={() => setShareMood(!shareMood)}
+            >
+              <Heart className={cn(shareMood && "fill-current")} />
+            </Button>
+          )}
           {ai !== false && (
             <MicButton
               showLanguage={false}

@@ -8,13 +8,15 @@ import { takeEvents, type BuddyReply } from "./lib";
 export async function streamBuddyMessage(
   history: { role: "user" | "assistant"; text: string }[],
   message: string,
+  /** Mood is health data: only true when the user ticked it for this message. */
+  shareMood: boolean,
   live: { onText: (delta: string) => void; onTool: (name: string) => void; signal: AbortSignal },
 ): Promise<AiResult<BuddyReply>> {
   try {
     const response = await fetch("/api/buddy/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ history, message }),
+      body: JSON.stringify({ history, message, shareMood }),
       signal: live.signal,
     });
     if (!response.ok || !response.body) return { ok: false, error: "failed" };

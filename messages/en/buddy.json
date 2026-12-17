@@ -107,6 +107,11 @@
       "overdue": "What's overdue?"
     },
     "placeholder": "Ask or tell me something…",
+    "shareMood": {
+      "label": "Share mood for this message",
+      "off": "Share mood for this message (off: Pebble never sees it)",
+      "on": "Sharing your mood with Pebble for this message only"
+    },
     "placeholderNoKey": "Type / to open a chart or list",
     "widgetFailed": "I couldn't open that. Try again.",
     "widgetChips": {
