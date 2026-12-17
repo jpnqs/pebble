@@ -77,6 +77,24 @@ export const projects = pgTable(
   (t) => [index().on(t.userId, t.status)],
 );
 
+/** Kanban board columns of a project (created lazily with defaults when the board is first opened). */
+export const projectColumns = pgTable(
+  "project_columns",
+  {
+    id: id(),
+    userId: ownerId(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    position: integer().notNull().default(0),
+    /** Tasks in this column are finished (one per project). */
+    isDone: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId, t.projectId)],
+);
+
 // ── People ───────────────────────────────────────────────────────────────────
 
 export const people = pgTable(
@@ -150,6 +168,8 @@ export const tasks = pgTable(
     priority: smallint().notNull().default(0),
     estimateMin: integer(),
     projectId: uuid().references(() => projects.id, { onDelete: "set null" }),
+    /** Column on the project's kanban board; null = first open column. */
+    boardColumnId: uuid().references((): AnyPgColumn => projectColumns.id, { onDelete: "set null" }),
     parentId: uuid().references((): AnyPgColumn => tasks.id, { onDelete: "cascade" }),
     meetingId: uuid().references(() => meetings.id, { onDelete: "set null" }),
     /** RRULE string (RFC 5545) for recurring tasks. */
