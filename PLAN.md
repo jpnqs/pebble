@@ -270,7 +270,12 @@ Tables:
 14. **Project board:** ✅ kanban view on every project (List / Board toggle, remembered per device, `L`), ✅ columns per
    project (add, rename, reorder, choose the done column, delete with undo), ✅ drag and drop + `Shift+←/→` + "Move to…",
    ✅ done column completes a task, ⏳ reordering cards within a column, ⏳ WIP limits / swimlanes
-15. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+15. **Project timeline** (Gantt, "Timeline" tab on every project): ✅ phases (name, days, project colour) as bars with
+   done/all task progress, ✅ milestones as diamonds, ✅ finish-to-start dependencies as arrows (no loops; moving a phase
+   later pushes the phases after it, one undo), ✅ today line, ✅ weeks/months zoom (per device), ✅ drag to move/resize,
+   `J`/`K` + `←/→` (`Shift` a week, `Alt` the end) + `Enter`, ✅ palette "Add phase / Add milestone / Show project
+   timeline", ✅ "Phase" field in the task detail, ⏳ baselines, ⏳ phase templates
+16. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks
    (Someday's "Let go" already cancels)

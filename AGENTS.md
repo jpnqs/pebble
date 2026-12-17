@@ -103,6 +103,7 @@ src/
   lib/tasks/saved-views.ts  All tasks saved views (normalizeSavedViews; stored in user_settings.savedViews)
   lib/page-title.ts         page <title>s from messages/en/titles.json (`export const metadata = pageTitle("today")`)
   features/projects/lib/board.ts  kanban rules (default columns, which column a task shows in, reorder, delete fallback; pure, tested)
+  features/projects/lib/timeline.ts  Gantt rules (day maths, date <-> x for weeks/months, fit range, push-along of dependents, cycles, progress; pure, tested)
   features/review/lib/      recap maths, starting with "how it felt" (felt.ts, pure, tested)
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
@@ -122,7 +123,7 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
 - **Integration slots:** components one feature renders and another owns are pre-created with fixed props, e.g.
   `features/routines/today-card.tsx` (rendered on Today), `features/week/today-timeline.tsx`,
   `features/projects/project-field.tsx` and `features/people/task-people-field.tsx` (task detail panel),
-  `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`,
+  `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`, `features/projects/task-phase-field.tsx` (task detail panel, next to the Project field),
   `features/focus/task-focus-field.tsx`, `features/meetings/task-meetings-field.tsx` (takes only `taskId`, loads its own data)
   and `features/connections/task-handoff-field.tsx` (task detail panel),
   `features/connections/person-connection.tsx` (person page), `features/connections/incoming-requests.tsx` (Inbox).
@@ -266,6 +267,18 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   a condition in `browse.ts`, a menu in `all-tasks-filters.tsx` and strings under `tasks.all`. Search hits are marked
   with the pure helpers in `features/tasks/lib/highlight.ts` (rows take `highlight` words and a `detail` line).
   Filters can be saved as named views (`features/tasks/saved-views-actions.ts`, palette "Open view: …").
+- **Project timeline** (`features/projects/views/timeline/`, the project page's "Timeline" tab): phases
+  (`project_phases`: inclusive ISO days, project colour), milestones, finish-to-start `phase_dependencies` and
+  `tasks.phaseId` (cleared by `updateTask` when the project changes; set only via `setTaskPhase`). All rules are pure and
+  tested in `projects/lib/timeline.ts`: moving or stretching a phase later pushes its dependents along (transitively, the
+  minimum needed, their milestones follow; earlier never pulls). `timeline-actions.ts` plans the same change in one
+  advisory-locked transaction and returns `{ change, undo }`, so one undo (`restoreTimeline`) reverts a move and every
+  push; deleting a phase returns a snapshot for `restorePhase` + `restoreTaskPhases`. The chart is plain divs + one SVG
+  for arrows (no chart dependency); drags use pointer events and plan against the committed model (live push preview).
+  Keys (only while the tab is open): `J`/`K` or `↑`/`↓` select, `←/→` a day, `Shift` a week, `Alt` the end, `Enter`/`E`
+  edit, `Delete` remove. Palette "Add phase / Add milestone / Show project timeline" use `timelineOffer`
+  (`lib/timeline-view.ts`, registered by the tabs). A project with phases widens the page on every tab (`ProjectPageWidth`)
+  so switching tabs never moves the header.
 - **Meeting notes:** `Ctrl Enter` turns a line into a task, or records a decision when it starts with `!decision`
   (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).
   A task and its meetings: `tasks.meetingId` is the meeting it was *made from* (the origin; the meeting page lists these as
