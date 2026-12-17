@@ -19,9 +19,13 @@ export const ITEMS = [
   { id: "flower", slot: "hat", level: 9 },
   { id: "wizardHat", slot: "hat", level: 10 },
   { id: "beach", slot: "backdrop", level: 10 },
+  { id: "leafCrown", slot: "hat", level: 11 },
   { id: "monocle", slot: "face", level: 12 },
+  { id: "headphones", slot: "hat", level: 13 },
   { id: "bell", slot: "neck", level: 14 },
   { id: "night", slot: "backdrop", level: 16 },
+  { id: "snowflakePendant", slot: "neck", level: 17 },
+  { id: "heroMask", slot: "face", level: 18 },
   { id: "crown", slot: "hat", level: 20 },
   { id: "starBall", slot: "ball", achievement: "catch25" },
 ] as const satisfies readonly Item[];

@@ -127,6 +127,8 @@ describe("settle", () => {
 describe("items", () => {
   it("unlocks by level and achievement, and cleans outfits", () => {
     expect(unlockedItems(1, {})).toEqual(["tennis", "soft"]);
+    expect(unlockedItems(10, {})).not.toContain("leafCrown");
+    expect(unlockedItems(18, {})).toEqual(expect.arrayContaining(["leafCrown", "headphones", "snowflakePendant", "heroMask"]));
     expect(cleanOutfit({ hat: "crown", face: "nope", neck: "bowTie" }, 4, {})).toEqual({ neck: "bowTie" });
     expect(toView(NEW_PEBBLE, "2026-12-12").outfit).toEqual({ ball: "tennis", backdrop: "soft" });
   });
