@@ -8,6 +8,7 @@ import { z } from "zod";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { meetingPeople, meetings, people, projects, taskPeople, tasks } from "@/db/schema";
+import { getTaskMeetings } from "@/features/meetings/queries";
 import { escapeLike, searchPatterns } from "@/features/search/lib/query";
 import { addDaysISO, dayBoundsIn } from "@/lib/dates";
 import type { ToolOutcome } from "@/server/ai/claude";
@@ -200,11 +201,13 @@ async function detailsTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
   if (ref.kind === "task") {
     const task = await getTask(ctx, ref.id);
     if (!task) return error("Not found.");
+    const taskMeetings = (await getTaskMeetings(ctx, task.id)).slice(0, 5);
     const subtasks = task.subtasks.slice(0, 10).map((s) => `- ${taskLine(s, today)}`);
     return {
       content: [
         `Task: ${taskLine(task, today)}`,
         task.notes.trim() && `Notes: ${clipText(task.notes.trim(), 500)}`,
+        taskMeetings.length > 0 && `meetings: ${taskMeetings.map((m) => `[[${shortId(m.id)}]] ${clipText(m.title, 60)}`).join("; ")}`,
         subtasks.length > 0 && `Subtasks:\n${subtasks.join("\n")}`,
       ]
         .filter(Boolean)
