@@ -123,7 +123,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   `features/routines/today-card.tsx` (rendered on Today), `features/week/today-timeline.tsx`,
   `features/projects/project-field.tsx` and `features/people/task-people-field.tsx` (task detail panel),
   `features/meetings/person-meetings.tsx` / `project-meetings.tsx`, `features/people/project-waiting.tsx`,
-  `features/focus/task-focus-field.tsx` and `features/connections/task-handoff-field.tsx` (task detail panel),
+  `features/focus/task-focus-field.tsx`, `features/meetings/task-meetings-field.tsx` (takes only `taskId`, loads its own data)
+  and `features/connections/task-handoff-field.tsx` (task detail panel),
   `features/connections/person-connection.tsx` (person page), `features/connections/incoming-requests.tsx` (Inbox).
   Keep their export names and props stable.
 - **Shared files** (schema, `server/tasks/*`, `lib/*`, shell, `messages/en/index.ts`, `package.json`): change only when
@@ -267,7 +268,11 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   Filters can be saved as named views (`features/tasks/saved-views-actions.ts`, palette "Open view: …").
 - **Meeting notes:** `Ctrl Enter` turns a line into a task, or records a decision when it starts with `!decision`
   (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).
-- **Page-bound palette offers:** a command that acts on a card or list (carry last week, turn into a routine, batch
+  A task and its meetings: `tasks.meetingId` is the meeting it was *made from* (the origin; the meeting page lists these as
+  action items); `task_meetings` holds any number of *attached* meetings (task detail field, palette "Attach to meeting…",
+  `setTaskMeetings()` in `server/tasks/actions.ts`; the meeting page lists them under "Attached tasks"). Read both through
+  `getTaskMeetings()` (`meetings/queries.ts`, origin wins when a task is both). The All tasks `meeting` filter matches either.
+  Meetings never travel through connections (a received task copy has none).- **Page-bound palette offers:** a command that acts on a card or list (carry last week, turn into a routine, batch
   nudge) registers only while it is on screen (`useCarryOffer()`, `useRoutineOffer()`, `requestBatchNudge()`).
 - **Scrollbars:** styled once in `globals.css` (thin theme-coloured pill, no arrows); don't restyle them per component.
   Hide one with `[scrollbar-width:none]`; inset a track with `[&::-webkit-scrollbar-track]:mx-…`.

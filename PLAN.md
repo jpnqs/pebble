@@ -220,7 +220,7 @@ Tables:
 - `people`: name, team, notes, isTeam
 - `task_people`: taskId, personId, role (`related` | `waiting_on`), followUpDate
 - `decisions`: projectId, title, context, decision, status (proposed/accepted/superseded), decidedAt
-- `meetings`: title, date, projectId, notes (md) · `meeting_people`
+- `meetings`: title, date, projectId, notes (md) · `meeting_people` · `task_meetings` (taskId, meetingId: tasks attached to several meetings; `tasks.meetingId` stays the origin)
 - `tags` + `task_tags`
 - `daily_logs`: date, intention, energy, wentWell, gotInWay, morningDoneAt, eveningDoneAt, mood (1–5), moodTags, moodNote, moodAt
 - `week_logs`: weekStart, intention, wins
@@ -286,7 +286,8 @@ Everything gathered in the polish pass was built; each item reuses data Pebble a
   All tasks views, quick add recents (`↑`/`↓`) and a hint when only tokens were typed, editable subtask titles.
 - **People, projects, meetings:** 1:1 panel of attendees' waiting-ons and agendas, `!decision` lines, batch nudge,
   "last touched" on projects (from 7 days), "Turn into a routine" from action items or open project tasks, undo for
-  line → task, exact "waiting since" (`task_people.created_at`).
+  line → task, exact "waiting since" (`task_people.created_at`), ✅ attach a task to several meetings (task detail field,
+  palette, "Attached tasks" on the meeting page, All tasks `meeting` filter).
 - **Connections:** "already connected" on the invite page, an invite can carry a first task, "Still waiting on
   {name}" after 3 days (withdraw or one note), "This week with {name}", undo for accept/decline within 2 minutes
   (logged as `accept_undone` / `decline_undone`).
