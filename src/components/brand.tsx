@@ -32,8 +32,10 @@ export function BrandMark({ className }: { className?: string }) {
  */
 export function Brand({ className }: { className?: string }) {
   const [run, setRun] = useState(0);
+  // The start state is the same on the server and the client (the server can't know the user's motion
+  // setting, so switching `initial` on it would break hydration); reduced motion only makes it instant.
   const reduce = useReducedMotion();
-  const animate = !reduce;
+  const instant = { duration: 0 };
 
   return (
     <button
@@ -51,9 +53,9 @@ export function Brand({ className }: { className?: string }) {
           className="fill-primary"
           // Squash from the bottom, where it lands.
           style={{ transformOrigin: "16px 27px", transformBox: "view-box" }}
-          initial={animate ? { y: -12, scaleX: 0.92, scaleY: 1.08, opacity: 0 } : false}
+          initial={{ y: -12, scaleX: 0.92, scaleY: 1.08, opacity: 0 }}
           animate={{ y: [null, 0, 0, 0], scaleX: [null, 1.12, 0.97, 1], scaleY: [null, 0.86, 1.03, 1], opacity: 1 }}
-          transition={{ duration: 0.55, times: [0, 0.42, 0.72, 1], ease: "easeOut", opacity: { duration: 0.12 } }}
+          transition={reduce ? instant : { duration: 0.55, times: [0, 0.42, 0.72, 1], ease: "easeOut", opacity: { duration: 0.12 } }}
         />
         <motion.path
           d={CHECK_PATH}
@@ -62,9 +64,11 @@ export function Brand({ className }: { className?: string }) {
           strokeLinecap="round"
           strokeLinejoin="round"
           className="stroke-primary-foreground"
-          initial={animate ? { pathLength: 0, opacity: 0 } : false}
+          initial={{ pathLength: 0, opacity: 0 }}
           animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ pathLength: { delay: 0.3, duration: 0.38, ease: [0.65, 0, 0.35, 1] }, opacity: { delay: 0.3, duration: 0.05 } }}
+          transition={
+            reduce ? instant : { pathLength: { delay: 0.3, duration: 0.38, ease: [0.65, 0, 0.35, 1] }, opacity: { delay: 0.3, duration: 0.05 } }
+          }
         />
       </svg>
       <span key={`name-${run}`} aria-hidden className="inline-flex overflow-hidden">
@@ -72,9 +76,9 @@ export function Brand({ className }: { className?: string }) {
           <motion.span
             key={i}
             className="inline-block"
-            initial={animate ? { x: -10, y: 4, opacity: 0 } : false}
+            initial={{ x: -10, y: 4, opacity: 0 }}
             animate={{ x: 0, y: 0, opacity: 1 }}
-            transition={{ ...spring, delay: 0.3 + i * 0.035 }}
+            transition={reduce ? instant : { ...spring, delay: 0.3 + i * 0.035 }}
           >
             {char}
           </motion.span>
