@@ -34,44 +34,49 @@ export function ProjectTasksSwitch({
   /** Sections shown under both views (waiting on, meetings). */
   children?: React.ReactNode;
 }) {
-  const t = useTranslations("projects.board.view");
   const [view, setView] = useProjectView(projectId);
   useRegisterViewOffer(view, setView);
   const toggle = useCallback(() => setView(view === "board" ? "list" : "board"), [view, setView]);
   useHotkeys([{ keys: "l", handler: toggle }]);
 
+  return (
+    <>
+      {view === "board" ? (
+        <ProjectBoard projectId={projectId} open={all} done={done} columns={columns} ctx={ctx} />
+      ) : (
+        <ProjectTasks projectId={projectId} projectName={projectName} open={list} done={done} ctx={ctx} />
+      )}
+      {children && <div className="space-y-10 pt-10">{children}</div>}
+    </>
+  );
+}
+
+/** List / Board switch for a project's tasks; sits in the tab row and shares its state with `ProjectTasksSwitch`. */
+export function ProjectViewToggle({ projectId }: { projectId: string }) {
+  const t = useTranslations("projects.board.view");
+  const [view, setView] = useProjectView(projectId);
   const options: { value: ProjectView; label: string; icon: typeof List }[] = [
     { value: "list", label: t("list"), icon: List },
     { value: "board", label: t("board"), icon: Columns3 },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
-        <div role="group" aria-label={t("label")} className="inline-flex rounded-lg bg-muted p-0.5">
-          {options.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => setView(value)}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30",
-                view === value && "bg-background text-foreground shadow-xs",
-              )}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {view === "board" ? (
-        <ProjectBoard projectId={projectId} open={all} done={done} columns={columns} ctx={ctx} />
-      ) : (
-        <ProjectTasks projectId={projectId} projectName={projectName} open={list} done={done} ctx={ctx} />
-      )}
-      {children && <div className="space-y-10 pt-4">{children}</div>}
+    <div role="group" aria-label={t("label")} className="inline-flex shrink-0 rounded-lg bg-muted p-0.5">
+      {options.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          onClick={() => setView(value)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30",
+            view === value && "bg-background text-foreground shadow-xs",
+          )}
+        >
+          <Icon className="size-4" />
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

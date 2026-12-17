@@ -465,7 +465,7 @@ export function ProjectBoard({
         onDragCancel={() => setDragging(null)}
       >
         <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
-          <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-3 md:-mx-8 md:snap-none md:gap-4 md:px-8">
+          <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scroll-px-4 px-4 pb-3 md:-mx-8 md:snap-none md:gap-4 md:px-8">
             {columns.map((column) => (
               <BoardColumnView
                 key={column.id}

@@ -65,8 +65,8 @@ export function BoardColumnView({
       data-board-column={column.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 md:min-h-[min(60vh,32rem)] md:w-auto md:max-w-96 md:min-w-64 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
-        isOver && "bg-accent/60",
+        "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 transition-colors dark:bg-muted/40 md:min-h-64 md:w-auto md:max-w-96 md:min-w-64 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
+        isOver && "bg-accent/60 dark:bg-accent/60",
         isDragging && "z-10 opacity-60",
       )}
     >
@@ -109,7 +109,9 @@ export function BoardColumnView({
           </button>
         )}
         {column.isDone && <Check className="size-3.5 shrink-0 text-primary" aria-label={t("doneColumn")} />}
-        <span className="text-xs text-muted-foreground tabular-nums">{tasks.length}</span>
+        <span className="min-w-5 rounded-full bg-background/80 px-1.5 text-center text-[11px] leading-5 text-muted-foreground tabular-nums dark:bg-background/40">
+          {tasks.length}
+        </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("columnMenu", { name: column.name })} className="size-7 text-muted-foreground">
@@ -133,7 +135,7 @@ export function BoardColumnView({
         </DropdownMenu>
       </header>
 
-      <div className="flex min-h-12 flex-1 flex-col gap-2 overflow-y-auto px-0.5 pb-0.5">
+      <div className="flex min-h-12 flex-col gap-2 overflow-y-auto px-0.5 pb-0.5">
         {shown.map((task) => (
           <BoardCard
             key={task.id}
@@ -146,7 +148,11 @@ export function BoardColumnView({
             onMove={(target) => handlers.move(task, target)}
           />
         ))}
-        {tasks.length === 0 && <p className="px-2 py-3 text-center text-xs text-muted-foreground">{t("empty")}</p>}
+        {tasks.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border px-2 py-6 text-center text-xs text-muted-foreground">
+            {t("empty")}
+          </p>
+        )}
         {column.isDone && tasks.length > limit && (
           <Button variant="ghost" size="sm" className="font-normal text-muted-foreground" onClick={() => setLimit((n) => n + DONE_VISIBLE)}>
             {t("showMore", { count: Math.min(DONE_VISIBLE, tasks.length - limit) })}

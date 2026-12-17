@@ -24,7 +24,7 @@ import { ProjectsOverview } from "./overview";
 import { ProjectHeader } from "./project-header";
 import { ProjectNotes } from "./project-notes";
 import { ProjectTabs } from "./project-tabs";
-import { ProjectTasksSwitch } from "./project-tasks-switch";
+import { ProjectTasksSwitch, ProjectViewToggle } from "./project-tasks-switch";
 
 /** How many finished tasks the collapsed Done section shows. */
 const DONE_LIMIT = 50;
@@ -100,6 +100,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
       <ProjectHeader project={option} />
       <ProjectTabs
         decisionCount={decisions.length}
+        taskActions={<ProjectViewToggle projectId={project.id} />}
         tasks={
           <ProjectTasksSwitch
             projectId={project.id}

@@ -44,7 +44,7 @@ export function CardFace({
     <div
       data-task-row={task.id}
       className={cn(
-        "lift group relative rounded-xl border bg-card px-3 py-2.5 text-sm shadow-xs outline-none",
+        "lift group relative rounded-xl border bg-card px-3 py-2.5 text-sm shadow-xs outline-none dark:bg-muted",
         selected && "ring-2 ring-primary/40",
         done && "opacity-70",
       )}
