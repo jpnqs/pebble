@@ -209,6 +209,24 @@ export const taskPeople = pgTable(
   (t) => [primaryKey({ columns: [t.taskId, t.personId] }), index().on(t.personId)],
 );
 
+/**
+ * Meetings a task is attached to (several). Separate from `tasks.meetingId`, which means
+ * "this task was made from that meeting's notes".
+ */
+export const taskMeetings = pgTable(
+  "task_meetings",
+  {
+    taskId: uuid()
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    meetingId: uuid()
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.meetingId] }), index().on(t.meetingId)],
+);
+
 export const tags = pgTable(
   "tags",
   {
@@ -367,6 +385,11 @@ export const meetingPeopleRelations = relations(meetingPeople, ({ one }) => ({
 export const taskPeopleRelations = relations(taskPeople, ({ one }) => ({
   task: one(tasks, { fields: [taskPeople.taskId], references: [tasks.id] }),
   person: one(people, { fields: [taskPeople.personId], references: [people.id] }),
+}));
+
+export const taskMeetingsRelations = relations(taskMeetings, ({ one }) => ({
+  task: one(tasks, { fields: [taskMeetings.taskId], references: [tasks.id] }),
+  meeting: one(meetings, { fields: [taskMeetings.meetingId], references: [meetings.id] }),
 }));
 
 export const taskTagsRelations = relations(taskTags, ({ one }) => ({
