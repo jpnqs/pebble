@@ -18,13 +18,14 @@ import { TaskListSkeleton } from "@/features/tasks";
 import { getUserContext } from "@/server/context";
 import { listTasks } from "@/server/tasks/queries";
 import { ProjectOptionsSeed } from "../lib/options-store";
-import { getDecisions, getProject, getProjectSummaries, listBoardColumns } from "../queries";
+import { getDecisions, getProject, getProjectSummaries, getTimeline, listBoardColumns } from "../queries";
 import { DecisionsLog } from "./decisions-log";
 import { ProjectsOverview } from "./overview";
 import { ProjectHeader } from "./project-header";
 import { ProjectNotes } from "./project-notes";
 import { ProjectTabs } from "./project-tabs";
 import { ProjectPageWidth, ProjectTasksSwitch, ProjectViewToggle } from "./project-tasks-switch";
+import { ProjectTimeline } from "./timeline/project-timeline";
 
 /** How many finished tasks the collapsed Done section shows. */
 const DONE_LIMIT = 50;
@@ -80,7 +81,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
   const project = await getProject(ctx, id);
   if (!project) return <ProjectNotFound />;
 
-  const [open, done, decisions, columns] = await Promise.all([
+  const [open, done, decisions, columns, timeline] = await Promise.all([
     listTasks(ctx, eq(tasks.projectId, project.id)),
     listTasks(ctx, and(eq(tasks.projectId, project.id), eq(tasks.status, "done")), {
       includeDone: true,
@@ -88,6 +89,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
     }),
     getDecisions(ctx, project.id),
     listBoardColumns(ctx, project.id),
+    getTimeline(ctx, project.id),
   ]);
   const listCtx = { today: ctx.today, weekStartsOn: ctx.weekStartsOn };
   const option = { id: project.id, name: project.name, color: project.color, status: project.status };
@@ -97,7 +99,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
       <QuickAddViewDefaults
         defaults={{ placement: { kind: "anytime" }, projectId: project.id, projectName: project.name }}
       />
-      <ProjectPageWidth projectId={project.id} />
+      <ProjectPageWidth projectId={project.id} timeline={timeline.phases.length > 0 || timeline.milestones.length > 0} />
       <ProjectHeader project={option} />
       <ProjectTabs
         decisionCount={decisions.length}
@@ -130,6 +132,9 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
           />
         }
         decisions={<DecisionsLog projectId={project.id} decisions={decisions} today={ctx.today} />}
+        timeline={
+          <ProjectTimeline projectId={project.id} data={timeline} today={ctx.today} weekStartsOn={ctx.weekStartsOn} />
+        }
       />
     </>
   );

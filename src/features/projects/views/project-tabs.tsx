@@ -1,31 +1,45 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { timelineOffer } from "../lib/timeline-view";
 
-const TABS = ["tasks", "notes", "decisions"] as const;
+const TABS = ["tasks", "notes", "decisions", "timeline"] as const;
 type Tab = (typeof TABS)[number];
 
-/** Calm tabbed layout of a project page: Tasks (with waiting-on + meetings), Notes, Decisions. */
+/** Calm tabbed layout of a project page: Tasks (with waiting-on + meetings), Notes, Decisions, Timeline. */
 export function ProjectTabs({
   tasks,
   notes,
   decisions,
+  timeline,
   decisionCount,
   taskActions,
 }: {
   tasks: React.ReactNode;
   notes: React.ReactNode;
   decisions: React.ReactNode;
+  timeline: React.ReactNode;
   decisionCount: number;
   /** Shown at the end of the tab row while Tasks is open (the List / Board switch). */
   taskActions?: React.ReactNode;
 }) {
   const t = useTranslations("projects.page");
   const [tab, setTab] = useState<Tab>("tasks");
-  const label: Record<Tab, string> = { tasks: t("tabTasks"), notes: t("tabNotes"), decisions: t("tabDecisions") };
+  const label: Record<Tab, string> = {
+    tasks: t("tabTasks"),
+    notes: t("tabNotes"),
+    decisions: t("tabDecisions"),
+    timeline: t("tabTimeline"),
+  };
+
+  // The palette can switch to the timeline ("Show timeline", "Add phase").
+  useEffect(() => {
+    timelineOffer.register(() => setTab("timeline"), tab === "timeline");
+  }, [tab]);
+  useEffect(() => () => timelineOffer.set(null), []);
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-6">
@@ -55,6 +69,7 @@ export function ProjectTabs({
       <TabsContent value="decisions" className="max-w-3xl">
         {decisions}
       </TabsContent>
+      <TabsContent value="timeline">{timeline}</TabsContent>
     </Tabs>
   );
 }

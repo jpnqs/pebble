@@ -276,7 +276,7 @@ export function planDependency(model: TimelineModel, phaseId: string, dependsOnI
 }
 
 /** Applies a change to a model (optimistic UI). */
-export function applyChange(model: TimelineModel, change: TimelineChange): TimelineModel {
+export function applyChange<M extends TimelineModel>(model: M, change: TimelineChange): M {
   const phases = new Map(change.phases.map((p) => [p.id, p]));
   const milestones = new Map(change.milestones.map((m) => [m.id, m]));
   return {
@@ -429,10 +429,13 @@ export function headerCells(
 
 export const DEFAULT_PHASE_DAYS = 14;
 
-/** A new phase starts after the last one (or today) and lasts two weeks. */
+/**
+ * A new phase starts after the last one (or today, when the plan is over or the last phase is more
+ * than two months away) and lasts two weeks.
+ */
 export function defaultPhaseRange(phases: readonly Pick<TimelinePhase, "endDate">[], today: ISODate): DayRange {
   const last = phases.reduce<ISODate | null>((m, p) => (m === null || p.endDate > m ? p.endDate : m), null);
-  const start = last && last >= today ? addDays(last, 1) : today;
+  const start = last && last >= today && diffDays(today, last) <= 60 ? addDays(last, 1) : today;
   return normalizeRange({ startDate: start, endDate: addDays(start, DEFAULT_PHASE_DAYS - 1) });
 }
 

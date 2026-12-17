@@ -55,7 +55,8 @@
     "addTask": "Add a task",
     "tasksEmpty": "No open tasks.",
     "notFound": "This project doesn't exist anymore.",
-    "backToProjects": "Back to projects"
+    "backToProjects": "Back to projects",
+    "tabTimeline": "Timeline"
   },
   "notes": {
     "edit": "Edit",
@@ -121,7 +122,10 @@
     "turnIntoRoutine": "Turn these tasks into a routine",
     "showBoard": "Show project as board",
     "showList": "Show project as list",
-    "addColumn": "Add board column"
+    "addColumn": "Add board column",
+    "showTimeline": "Show project timeline",
+    "addPhase": "Add phase",
+    "addMilestone": "Add milestone"
   },
   "ai": {
     "label": "AI for this project",
@@ -201,5 +205,74 @@
       "dropped": "Dropped on {target}.",
       "cancelled": "Cancelled."
     }
+  },
+  "timeline": {
+    "columnPhases": "Phases",
+    "today": "Today",
+    "todayOutside": "Today is outside the visible plan.",
+    "addPhase": "Add phase",
+    "addMilestone": "Add milestone",
+    "defaultPhase": "Phase {n}",
+    "defaultMilestone": "Milestone",
+    "milestonesRow": "Milestones",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "barLabel": "{name}, {start} to {end}",
+    "progress": "{done} of {total} tasks done",
+    "showTasks": "Show tasks of {name}",
+    "hideTasks": "Hide tasks of {name}",
+    "undatedTasks": "{count, plural, one {# task without a date} other {# tasks without dates}}",
+    "moreTasks": "{count} more not shown",
+    "hint": "Drag a bar to move it and its edges to resize. Select with J / K, then ← → move by a day (Shift: a week, Alt: end). Enter edits.",
+    "zoom": {
+      "label": "Zoom",
+      "weeks": "Weeks",
+      "months": "Months"
+    },
+    "empty": {
+      "title": "Plan the phases of this project",
+      "body": "Add phases, link them so one starts after another, and drag them on a timeline."
+    },
+    "editor": {
+      "name": "Phase name",
+      "start": "Start",
+      "end": "End",
+      "length": "{count, plural, one {# day} other {# days}}",
+      "progress": "{done} of {total} tasks done",
+      "startsAfter": "Starts after",
+      "addDependency": "Starts after…",
+      "removeDependency": "Remove link to {name}",
+      "addMilestone": "Add milestone",
+      "delete": "Delete phase",
+      "milestoneName": "Milestone name",
+      "date": "Date",
+      "belongsTo": "Belongs to",
+      "noPhase": "No phase",
+      "deleteMilestone": "Delete milestone"
+    },
+    "errors": {
+      "cycle": "That would make a loop: the other phase already starts after this one.",
+      "self": "A phase can't start after itself.",
+      "duplicate": "Those phases are already linked.",
+      "tooMany": "That's the most this timeline holds.",
+      "endBeforeStart": "The end can't be before the start."
+    },
+    "toast": {
+      "undo": "Undo",
+      "moved": "Moved “{name}”",
+      "movedPushed": "Moved “{name}” · {count, plural, one {# later phase} other {# later phases}} moved along",
+      "milestoneMoved": "Moved “{name}”",
+      "renamed": "Renamed to “{name}”",
+      "phaseAdded": "Added “{name}”",
+      "milestoneAdded": "Added a milestone",
+      "phaseDeleted": "Deleted “{name}”",
+      "milestoneDeleted": "Deleted “{name}”",
+      "linked": "“{name}” now starts after “{after}”",
+      "unlinked": "Link removed"
+    }
+  },
+  "phaseField": {
+    "label": "Phase",
+    "none": "No phase",
+    "change": "Change phase"
   }
 }

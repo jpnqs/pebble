@@ -312,6 +312,7 @@ describe("defaults and selection", () => {
     expect(defaultPhaseRange([], "2026-02-01")).toEqual({ startDate: "2026-02-01", endDate: "2026-02-14" });
     expect(defaultPhaseRange([{ endDate: "2026-02-10" }], "2026-02-01").startDate).toBe("2026-02-11");
     expect(defaultPhaseRange([{ endDate: "2025-12-01" }], "2026-02-01").startDate).toBe("2026-02-01");
+    expect(defaultPhaseRange([{ endDate: "2026-09-01" }], "2026-02-01").startDate).toBe("2026-02-01");
   });
   it("steps through ids and stops at the ends", () => {
     expect(stepId(["a", "b", "c"], null, 1)).toBe("a");
