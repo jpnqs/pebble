@@ -425,23 +425,31 @@ export const reopenTask = async (id: string) => setTaskStatus(id, "open");
  * Moves a task to a column of its project's kanban board (`null` clears it: back to the first open
  * column). The done column completes the task, dragging a finished task out reopens it (through
  * `setTaskStatus`, so recurrence, handoffs and celebrations behave as everywhere). Undo passes the
- * previous column and `options.status` (the previous status) back.
+ * previous column, `options.status` (the previous status) and `options.completedAt` back.
  */
 export async function setBoardColumn(
   id: string,
   columnId: string | null,
-  options?: { status?: "open" | "done" },
+  options?: { status?: "open" | "done"; completedAt?: string },
 ): Promise<ActionResult<TaskStatusResult>> {
   try {
     const ctx = await getUserContext();
     const current = await ownedTask(ctx.userId, id);
     const input = z
-      .object({ columnId: z.uuid().nullable(), status: z.enum(["open", "done"]).optional() })
-      .parse({ columnId, status: options?.status });
+      .object({ columnId: z.uuid().nullable(), status: z.enum(["open", "done"]).optional(), completedAt: z.iso.datetime().optional() })
+      .parse({ columnId, status: options?.status, completedAt: options?.completedAt });
     const column = input.columnId ? await ownedColumn(ctx.userId, input.columnId, current.projectId) : null;
     const status = input.status ?? statusAfterMove(current, column);
     const [task] = await db.update(tasks).set({ boardColumnId: column?.id ?? null }).where(eq(tasks.id, id)).returning();
-    if (status && status !== current.status) return await setTaskStatus(id, status);
+    if (status && status !== current.status) {
+      const res = await setTaskStatus(id, status);
+      // Undo of "reopened": the task was finished at that time, not now.
+      if (res.ok && status === "done" && input.completedAt) {
+        await db.update(tasks).set({ completedAt: new Date(input.completedAt) }).where(eq(tasks.id, id));
+        return { ...res, data: { ...res.data, completedAt: new Date(input.completedAt) } };
+      }
+      return res;
+    }
     return done(task!);
   } catch (e) {
     return fail(e);

@@ -8,6 +8,7 @@ import {
   isValidBoard,
   neighbour,
   reorderColumns,
+  restorableColumn,
   setDoneColumn,
   statusAfterMove,
   stepColumn,
@@ -112,5 +113,47 @@ describe("statusAfterMove", () => {
     expect(statusAfterMove({ status: "done" }, cols[0]!)).toBe("open");
     expect(statusAfterMove({ status: "open" }, cols[1]!)).toBeNull();
     expect(statusAfterMove({ status: "done" }, null)).toBeNull();
+  });
+});
+
+describe("edge cases", () => {
+  it("restorableColumn only remembers this board's columns", () => {
+    expect(restorableColumn({ boardColumnId: "b" }, cols)).toBe("b");
+    expect(restorableColumn({ boardColumnId: "c" }, cols)).toBe("c");
+    expect(restorableColumn({ boardColumnId: "other-project" }, cols)).toBeNull();
+    expect(restorableColumn({ boardColumnId: null }, cols)).toBeNull();
+  });
+
+  it("a task of a deleted or foreign column shows in the first open column and can still be grouped", () => {
+    const groups = groupByColumn(
+      [
+        { id: "1", status: "open" as const, boardColumnId: "gone" },
+        { id: "2", status: "open" as const, boardColumnId: null },
+      ],
+      cols,
+    );
+    expect(groups.get("a")?.map((t) => t.id)).toEqual(["1", "2"]);
+  });
+
+  it("changing the done column never changes statuses, it only re-sorts the display", () => {
+    const tasks = [
+      { id: "open-in-b", status: "open" as const, boardColumnId: "b" },
+      { id: "done-old", status: "done" as const, boardColumnId: "c" },
+      { id: "open-in-old-done", status: "open" as const, boardColumnId: "c" },
+    ];
+    const next = setDoneColumn(cols, "b");
+    const groups = groupByColumn(tasks, next);
+    // Finished tasks follow the new done column, open ones never sit in a done column.
+    expect(groups.get("b")?.map((t) => t.id)).toEqual(["done-old"]);
+    expect(groups.get("a")?.map((t) => t.id)).toEqual(["open-in-b"]);
+    expect(groups.get("c")?.map((t) => t.id)).toEqual(["open-in-old-done"]);
+    expect(isValidBoard(next)).toBe(true);
+  });
+
+  it("a card dropped on the column it already shows in is not a move", () => {
+    const task = { status: "open" as const, boardColumnId: null };
+    expect(columnFor(task, cols)).toBe("a");
+    expect(neighbour(cols, "a", -1)).toBeNull();
+    expect(neighbour(cols, "c", 1)).toBeNull();
   });
 });

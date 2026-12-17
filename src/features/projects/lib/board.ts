@@ -52,6 +52,14 @@ export function columnFor(task: BoardTask, columns: readonly BoardColumn[]): str
   return firstOpenColumn(columns)?.id ?? null;
 }
 
+/**
+ * The column to remember for undo: the task's own column when it is one of `columns`, otherwise null
+ * (a column of another project or a deleted one can't be restored, "no column" shows in the first open one anyway).
+ */
+export function restorableColumn(task: Pick<BoardTask, "boardColumnId">, columns: readonly BoardColumn[]): string | null {
+  return task.boardColumnId && columns.some((c) => c.id === task.boardColumnId) ? task.boardColumnId : null;
+}
+
 /** Groups tasks by column (keeping the input order); every column gets a (maybe empty) list. */
 export function groupByColumn<T extends BoardTask>(tasks: readonly T[], columns: readonly BoardColumn[]) {
   const groups = new Map<string, T[]>(sortColumns(columns).map((c) => [c.id, []]));
