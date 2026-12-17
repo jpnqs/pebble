@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, Flag, MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TaskMeta, type TaskListCtx, type TaskView } from "@/features/tasks";
+import { PRIORITY_COLOR, TaskMeta, type TaskListCtx, type TaskView } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import type { BoardColumn } from "../../lib/board";
 
@@ -39,26 +39,43 @@ export function CardFace({
   menu = true,
 }: CardProps & { menu?: boolean }) {
   const t = useTranslations("projects.board");
+  const tTasks = useTranslations("tasks");
   const done = task.status === "done";
   return (
     <div
       data-task-row={task.id}
       className={cn(
         "lift group relative rounded-xl border bg-card px-3 py-2.5 text-sm shadow-xs outline-none dark:bg-muted",
+        "has-[[data-card-open]:focus-visible]:ring-3 has-[[data-card-open]:focus-visible]:ring-ring/30",
         selected && "ring-2 ring-primary/40",
-        done && "opacity-70",
+        done && "py-1.5 opacity-70 shadow-none",
       )}
     >
       <button
         type="button"
         onClick={onOpen}
         // Dragging starts on the card; this button only handles taps and Enter.
-        className="block w-full rounded-md pr-6 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+        data-card-open
+        className="block w-full rounded-md pr-6 text-left outline-none"
       >
-        <span className={cn("block text-[15px] leading-snug break-words md:text-sm", done && "line-through")}>
+        <span
+          title={done ? task.title : undefined}
+          className={cn(
+            "block text-[15px] leading-snug wrap-anywhere md:text-sm",
+            // A single very long word (a pasted URL or file name) breaks anywhere so it stays next to the flag.
+            /\S{28,}/.test(task.title) && "break-all",
+            done && "truncate text-muted-foreground line-through",
+          )}
+        >
+          {!done && task.priority > 0 && (
+            <Flag
+              aria-label={tTasks(`priority.${task.priority as 1 | 2 | 3}`)}
+              className={cn("mr-1.5 inline size-3 -translate-y-px fill-current", PRIORITY_COLOR[task.priority as 1 | 2 | 3])}
+            />
+          )}
           {task.title}
         </span>
-        <TaskMeta task={task} ctx={ctx} showProject={false} className="mt-1" />
+        {!done && <TaskMeta task={task} ctx={ctx} showProject={false} hidePriority className="mt-1" />}
       </button>
       {menu && (
         <DropdownMenu>

@@ -479,7 +479,7 @@ export function ProjectBoard({
                 showAdd={!column.isDone}
               />
             ))}
-            <div className="w-[82vw] max-w-72 shrink-0 snap-start md:w-56">
+            <div className="w-[82vw] max-w-72 shrink-0 snap-start md:w-44">
               {addingColumn ? (
                 <div className="flex rounded-2xl bg-muted/50 p-2">
                   <RenameInput label={t("columnName")} placeholder={t("columnPlaceholder")} onDone={(n) => void addColumn(n)} />

@@ -65,7 +65,7 @@ export function BoardColumnView({
       data-board-column={column.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 transition-colors dark:bg-muted/40 md:min-h-64 md:w-auto md:max-w-96 md:min-w-64 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
+        "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col self-start rounded-2xl bg-muted/50 p-2 transition-colors dark:bg-muted/40 md:max-h-[calc(100dvh-14rem)] md:min-h-64 md:w-auto md:max-w-96 md:min-w-60 md:flex-1 md:basis-0 md:self-stretch md:p-2.5",
         isOver && "bg-accent/60 dark:bg-accent/60",
         isDragging && "z-10 opacity-60",
       )}
@@ -103,6 +103,7 @@ export function BoardColumnView({
           <button
             type="button"
             onClick={() => setRenaming(true)}
+            title={column.name}
             className="min-w-0 flex-1 truncate rounded-md px-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
           >
             {column.name}
@@ -135,7 +136,7 @@ export function BoardColumnView({
         </DropdownMenu>
       </header>
 
-      <div className="flex min-h-12 flex-col gap-2 overflow-y-auto px-0.5 pb-0.5">
+      <div className="flex min-h-12 flex-col gap-2 overflow-y-auto overscroll-contain px-0.5 pb-0.5">
         {shown.map((task) => (
           <BoardCard
             key={task.id}

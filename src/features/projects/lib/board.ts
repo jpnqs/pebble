@@ -11,7 +11,7 @@ export type BoardTask = { status: "open" | "done" | "cancelled"; boardColumnId: 
 export const COLUMN_NAME_MAX = 40;
 export const MAX_COLUMNS = 12;
 /** How many finished tasks the done column shows before "Show more". */
-export const DONE_VISIBLE = 20;
+export const DONE_VISIBLE = 10;
 
 /** Default columns for a project that has none yet (names come from the caller's translations). */
 export function defaultColumns(names: { todo: string; doing: string; done: string }) {
