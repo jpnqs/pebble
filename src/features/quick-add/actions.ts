@@ -2,7 +2,7 @@
 
 import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { people, projects } from "@/db/schema";
+import { people, projectPhases, projects } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
 import { askClaude } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
@@ -19,6 +19,7 @@ import {
 } from "./ai-draft";
 
 export type QuickAddOption = { id: string; name: string };
+export type QuickAddPhase = QuickAddOption & { projectId: string };
 /** A person; `connection` is set when they're a connected Pebble user (then `@name` sends the task). */
 export type QuickAddPerson = QuickAddOption & { connection?: { id: string; canSend: boolean } };
 
@@ -27,6 +28,8 @@ export type QuickAddOptionsData = {
   today: string;
   weekStartsOn: number;
   projects: QuickAddOption[];
+  /** Phases of those projects, for `#project-phase`. */
+  phases: QuickAddPhase[];
   people: QuickAddPerson[];
   /** AI interpretation is available (the user saved a key and kept it switched on). */
   ai: boolean;
@@ -35,12 +38,18 @@ export type QuickAddOptionsData = {
 /** Read-only: autocomplete data for quick add (open projects + people of the signed-in user, and who's connected). */
 export async function listQuickAddOptions(): Promise<QuickAddOptionsData> {
   const ctx = await getUserContext();
-  const [projectRows, peopleRows, ai, connected] = await Promise.all([
+  const [projectRows, phaseRows, peopleRows, ai, connected] = await Promise.all([
     db
       .select({ id: projects.id, name: projects.name })
       .from(projects)
       .where(and(eq(projects.userId, ctx.userId), ne(projects.status, "done")))
       .orderBy(asc(projects.rank)),
+    db
+      .select({ id: projectPhases.id, projectId: projectPhases.projectId, name: projectPhases.name })
+      .from(projectPhases)
+      .innerJoin(projects, eq(projects.id, projectPhases.projectId))
+      .where(and(eq(projectPhases.userId, ctx.userId), ne(projects.status, "done")))
+      .orderBy(asc(projectPhases.startDate), asc(projectPhases.position)),
     db
       .select({ id: people.id, name: people.name })
       .from(people)
@@ -56,6 +65,7 @@ export async function listQuickAddOptions(): Promise<QuickAddOptionsData> {
     today: ctx.today,
     weekStartsOn: ctx.weekStartsOn,
     projects: projectRows,
+    phases: phaseRows,
     people: peopleRows.map((p) => {
       const connection = connectionOf.get(p.id);
       return connection ? { ...p, connection } : p;

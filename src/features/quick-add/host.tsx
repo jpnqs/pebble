@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, CornerDownLeft, Folder, Send, Sparkles, User } from "lucide-react";
+import { Check, ChevronDown, CornerDownLeft, Folder, GanttChart, Send, Sparkles, User } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -16,12 +16,12 @@ import type { Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import { sendTask } from "@/features/connections/actions";
 import { useConnectionError } from "@/features/connections/components/shared";
-import { createTask, deleteTask, setFocus } from "@/server/tasks/actions";
+import { createTask, deleteTask, setFocus, setTaskPhase } from "@/server/tasks/actions";
 import { interpretQuickAdd, listQuickAddOptions, type QuickAddOptionsData, type QuickAddPerson } from "./actions";
 import type { AiDraft } from "./ai-draft";
 import { AiReview, AiThinking, withViewDefaults } from "./ai-review";
-import { applySuggestion, filterOptions, findTrigger, type Trigger } from "./autocomplete";
-import { buildCreateInput } from "./build-input";
+import { applySuggestion, filterOptions, findTrigger, formatPhaseToken, type Trigger } from "./autocomplete";
+import { buildCreateInput, phaseSuggestions } from "./build-input";
 import { CheatSheet } from "./cheat-sheet";
 import { HighlightInput } from "./highlight-input";
 import { useQuickAddLabels } from "./labels";
@@ -126,7 +126,12 @@ function oneLine(value: string) {
   return value.replace(/\s*\n\s*/g, " ");
 }
 
-type Suggestion = QuickAddPerson & { kind: "project" | "person" };
+type Suggestion = QuickAddPerson & {
+  kind: "project" | "person" | "phase";
+  /** For a phase: its project's name, shown as "Project › Phase", and the `#project-phase` token to insert. */
+  projectName?: string;
+  token?: string;
+};
 
 function QuickAddForm({
   prefill,
@@ -185,7 +190,10 @@ function QuickAddForm({
   // A result belongs to the text it was made from; editing the text drops it.
   const aiView: AiState = ai.status !== "idle" && ai.text !== text ? { status: "idle" } : ai;
   const aiRun = useRef(0);
-  const built = useMemo(() => buildCreateInput(parsed, defaults, options?.projects), [parsed, defaults, options]);
+  const built = useMemo(
+    () => buildCreateInput(parsed, defaults, options?.projects, options?.phases ?? []),
+    [parsed, defaults, options],
+  );
   // `@name` of a connected Pebble user sends the task to their Inbox; `!@name` keeps it private.
   const recipient = useMemo(() => pickRecipient(parsed, options?.people ?? []), [parsed, options]);
   const showConnectionError = useConnectionError();
@@ -195,10 +203,22 @@ function QuickAddForm({
   const suggestions: Suggestion[] = useMemo(() => {
     if (!trigger || !options) return [];
     const source = trigger.kind === "project" ? options.projects : options.people;
-    const list = filterOptions(source, trigger.query).map((o) => ({ ...o, kind: trigger.kind }));
-    // Hide when the only match is exactly what's typed already.
-    if (list.length === 1 && list[0]!.name.toLowerCase() === trigger.query.toLowerCase()) return [];
-    return list;
+    const list: Suggestion[] = filterOptions(source, trigger.query).map((o) => ({ ...o, kind: trigger.kind }));
+    // `#project-…`: that project's phases. After a separator they come first; on a bare project name after it.
+    const phases: Suggestion[] =
+      trigger.kind === "project"
+        ? phaseSuggestions(options.projects, options.phases ?? [], trigger.query).map(({ project, phase }) => ({
+            id: phase.id,
+            name: phase.name,
+            kind: "phase",
+            projectName: project.name,
+            token: formatPhaseToken(project.name, phase.name),
+          }))
+        : [];
+    // Hide a project that is exactly what's typed already.
+    const rest = list.filter((s) => s.name.toLowerCase() !== trigger.query.toLowerCase());
+    if (phases.length === 0) return list.length === 1 && rest.length === 0 ? [] : list;
+    return /[\s\-_]/.test(trigger.query) ? [...phases, ...rest].slice(0, 8) : [...rest, ...phases].slice(0, 8);
   }, [trigger, options]);
   const showSuggestions = suggestions.length > 0;
   const activeIndex = Math.min(active, suggestions.length - 1);
@@ -223,7 +243,7 @@ function QuickAddForm({
 
   function accept(s: Suggestion) {
     if (!trigger) return;
-    const next = applySuggestion(text, trigger, s.name);
+    const next = applySuggestion(text, trigger, s.name, s.token);
     setText(next.text);
     setCaret(next.caret);
     setActive(0);
@@ -269,7 +289,12 @@ function QuickAddForm({
       const f = await setFocus(res.data.id, true);
       focusLimited = !f.ok && f.code === "focus_limit";
     }
-    let message = focusLimited ? t("toast.focusLimit") : labels.added(task.placement, task.projectName);
+    if (task.phaseId) {
+      const phased = await setTaskPhase(res.data.id, task.phaseId);
+      if (!phased.ok) toast.error(t("toast.phaseError", { phase: task.phaseName ?? "" }));
+    }
+    const where = task.phaseName ? `${task.projectName} › ${task.phaseName}` : task.projectName;
+    let message = focusLimited ? t("toast.focusLimit") : labels.added(task.placement, where);
     if (to.sendTo) {
       const sent = await sendTask({ taskId: res.data.id, connectionId: to.sendTo.connectionId }).catch(() => ({
         ok: false as const,
@@ -613,10 +638,16 @@ function QuickAddForm({
           className="mx-2 mb-2 overflow-hidden rounded-xl border bg-popover p-1"
         >
           <li className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground" role="presentation">
-            {trigger?.kind === "project" ? t("suggestions.projects") : t("suggestions.people")}
+            {trigger?.kind !== "project"
+              ? t("suggestions.people")
+              : suggestions.every((s) => s.kind === "phase")
+                ? t("suggestions.phasesOf", { project: suggestions[0]!.projectName ?? "" })
+                : suggestions.some((s) => s.kind === "phase")
+                  ? t("suggestions.projectsAndPhases")
+                  : t("suggestions.projects")}
           </li>
           {suggestions.map((s, i) => {
-            const Icon = s.kind === "project" ? Folder : User;
+            const Icon = s.kind === "project" ? Folder : s.kind === "phase" ? GanttChart : User;
             return (
               <li
                 key={s.id}
@@ -634,7 +665,10 @@ function QuickAddForm({
                 )}
               >
                 <Icon className="size-3.5 text-muted-foreground" />
-                <span className="flex-1 truncate">{s.name}</span>
+                <span className="flex-1 truncate">
+                  {s.kind === "phase" && <span className="text-muted-foreground">{s.projectName} › </span>}
+                  {s.name}
+                </span>
                 {s.kind === "person" && s.connection?.canSend && trigger?.prefix === "@" && (
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Send className="size-3" />

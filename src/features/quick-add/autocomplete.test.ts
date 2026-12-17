@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySuggestion, filterOptions, findTrigger, formatName } from "./autocomplete";
+import { applySuggestion, filterOptions, findTrigger, formatName, formatPhaseToken } from "./autocomplete";
 import { buildCreateInput } from "./build-input";
 import { parseQuickAdd } from "./parse";
 
@@ -68,5 +68,14 @@ describe("buildCreateInput", () => {
       { name: "ben", role: "related" },
       { name: "Carl", role: "related" },
     ]);
+  });
+});
+
+describe("formatPhaseToken", () => {
+  it("joins simple names with a hyphen", () => {
+    expect(formatPhaseToken("Q1 Launch", "Build")).toBe("Q1-Launch-Build");
+  });
+  it("quotes the whole token when a name needs quotes", () => {
+    expect(formatPhaseToken("Board QA — busy", "Design")).toBe('"Board QA — busy-Design"');
   });
 });

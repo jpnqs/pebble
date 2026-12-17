@@ -39,7 +39,11 @@ export function PreviewChips({
     chips.push({
       key: "project",
       kind: "project",
-      label: built.newProject ? t("chips.newProject", { name: built.projectName }) : `#${built.projectName}`,
+      label: built.newProject
+        ? t("chips.newProject", { name: built.projectName })
+        : built.phaseName
+          ? t("chips.phase", { project: built.projectName, phase: built.phaseName })
+          : `#${built.projectName}`,
       fromDefault: !parsed.projectName,
     });
   }

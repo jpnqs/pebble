@@ -48,11 +48,22 @@ export function formatName(name: string) {
   return n.includes('"') ? n.replace(/\s+/g, "-") : `"${n}"`;
 }
 
-/** Replace the trigger word with the chosen name; returns the new text and caret. */
-export function applySuggestion(text: string, trigger: Trigger, name: string) {
-  const token = `${trigger.prefix}${formatName(name)}`;
+/**
+ * `project-phase` written so the parser reads it back (`Website-Design`); names that need quotes are
+ * quoted as a whole (`"Q1 Launch: Beta-Build"`), which resolves the same way.
+ */
+export function formatPhaseToken(project: string, phase: string) {
+  const a = formatName(project);
+  const b = formatName(phase);
+  if (!a.startsWith('"') && !b.startsWith('"')) return `${a}-${b}`;
+  return `"${`${project.trim()}-${phase.trim()}`.replace(/"/g, "")}"`;
+}
+
+/** Replace the trigger word with the chosen name (or a ready-made `token`); returns the new text and caret. */
+export function applySuggestion(text: string, trigger: Trigger, name: string, token?: string) {
+  const word = `${trigger.prefix}${token ?? formatName(name)}`;
   const rest = text.slice(trigger.end);
   const spacer = rest.startsWith(" ") ? "" : " ";
-  const next = text.slice(0, trigger.start) + token + spacer + rest;
-  return { text: next, caret: trigger.start + token.length + 1 };
+  const next = text.slice(0, trigger.start) + word + spacer + rest;
+  return { text: next, caret: trigger.start + word.length + 1 };
 }

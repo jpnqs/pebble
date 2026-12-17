@@ -24,6 +24,7 @@
   "defaultChip": "from this view",
   "chips": {
     "newProject": "#{name} · new project",
+    "phase": "#{project} › {phase}",
     "inbox": "Inbox",
     "today": "Today",
     "tomorrow": "Tomorrow",
@@ -65,12 +66,15 @@
   },
   "suggestions": {
     "projects": "Projects",
+    "projectsAndPhases": "Projects and phases",
+    "phasesOf": "Phases of {project}",
     "people": "People",
     "label": "Suggestions",
     "sends": "sends"
   },
   "toast": {
     "addedTo": "Added to {place}",
+    "phaseError": "Added, but couldn't put it in {phase}",
     "plannedFor": "Planned for {when}",
     "undo": "Undo",
     "open": "Open",
@@ -92,6 +96,7 @@
       "time": { "syntax": "14:00 · 2pm · at 9", "meaning": "Start time (today if no day)" },
       "due": { "syntax": "due fri · by dec 12", "meaning": "Deadline" },
       "project": { "syntax": "#platform · #home-office · #\"Q1 Launch\"", "meaning": "Project (created if new)" },
+      "phase": { "syntax": "#website-design · #\"Q1 Launch-Build\"", "meaning": "Phase of a project (its timeline)" },
       "person": { "syntax": "@anna · @anna-lena", "meaning": "Person (connected: sent to their Inbox)" },
       "private": { "syntax": "!@anna", "meaning": "Person, private (never sent)" },
       "waiting": { "syntax": "@waiting:anna · wait @anna", "meaning": "Waiting on someone" },
