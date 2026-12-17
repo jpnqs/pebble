@@ -53,6 +53,6 @@ export async function runBuddyTurn(
   const refs = await resolveRefs(ctx, extractRefs(result.data.text));
   return {
     ok: true,
-    data: { text: result.data.text, refs: Object.fromEntries(refs), changes, usage: result.data.usage, today: ctx.today },
+    data: { text: result.data.text, refs: Object.fromEntries(refs), changes, widgets: [], usage: result.data.usage, today: ctx.today },
   };
 }

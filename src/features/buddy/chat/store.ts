@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { ChatUsage } from "@/server/ai/claude";
+import type { Widget } from "./widgets/types";
 import { clipText, HISTORY_TURNS, type ChatChange, type ChatRef } from "./lib";
 
 /**
@@ -14,6 +15,8 @@ export type ChatMessage = {
   text: string;
   refs?: Record<string, ChatRef>;
   changes?: ChatChange[];
+  /** Frozen snapshots shown under the text; never sent back to Claude. */
+  widgets?: Widget[];
   changeState?: "open" | "applied" | "dismissed" | "undone";
   /** The user stopped this reply while it was being written. */
   stopped?: boolean;
@@ -38,7 +41,11 @@ function load() {
   loaded = true;
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-    if (Array.isArray(saved)) state = { ...state, messages: saved.slice(-60) };
+    if (Array.isArray(saved)) {
+      // Older entries have no widgets; a damaged one is dropped rather than rendered.
+      const messages = (saved as ChatMessage[]).filter((m) => m && typeof m.text === "string").map((m) => ({ ...m, widgets: Array.isArray(m.widgets) ? m.widgets : undefined }));
+      state = { ...state, messages: messages.slice(-60) };
+    }
   } catch {
     // Unreadable: start fresh.
   }

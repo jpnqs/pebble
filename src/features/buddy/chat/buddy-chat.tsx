@@ -48,6 +48,7 @@ import { liveText, MESSAGE_CHARS } from "./lib";
 import { buddyChat, historyOf, latestOpenChanges, newMessageId, useBuddyChat, type ChatMessage } from "./store";
 import { openedAfterGap, sinceStarter, type Starter } from "./starter";
 import { useKeyboard } from "./use-keyboard";
+import { ChatWidget } from "./widgets/view";
 
 /** The day the chat was last opened on this device (for the "since last time" starter). */
 const OPENED_KEY = "pebble:buddy-chat-opened";
@@ -220,7 +221,7 @@ export function BuddyChat() {
       return;
     }
     if (result.ok) {
-      const { text: reply, refs, changes, usage, today } = result.data;
+      const { text: reply, refs, changes, widgets, usage, today } = result.data;
       buddyChat.add({
         id: newMessageId(),
         role: "assistant",
@@ -228,6 +229,7 @@ export function BuddyChat() {
         refs,
         usage,
         today,
+        ...(widgets.length > 0 && { widgets }),
         ...(changes.length > 0 && { changes, changeState: "open" as const }),
       });
     } else {
@@ -569,6 +571,7 @@ function Message({
     <div className="mr-6 space-y-2">
       <RichText text={message.text} refs={message.refs ?? {}} onNavigate={onNavigate} />
       {message.stopped && <p className="text-[11px] text-muted-foreground/70">{t("stopped")}</p>}
+      {message.widgets?.map((w, i) => <ChatWidget key={i} widget={w} onNavigate={onNavigate} />)}
       {message.changes && message.changes.length > 0 && <ChangeCard message={message} latest={latest} />}
       {u && (
         <p

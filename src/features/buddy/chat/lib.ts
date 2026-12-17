@@ -14,6 +14,7 @@ import type { Placement } from "@/lib/tasks/placement";
 import type { AiErrorCode } from "@/lib/ai/models";
 import type { ChatTool, ChatTurn, ChatUsage } from "@/server/ai/claude";
 import type { CreateTaskInput, UpdateTaskInput } from "@/server/tasks/actions";
+import type { Widget } from "./widgets/types";
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 
@@ -439,6 +440,8 @@ export type BuddyReply = {
   /** What `[[id]]` mentions in the text point to, keyed by short id. */
   refs: Record<string, ChatRef>;
   changes: ChatChange[];
+  /** Widget snapshots to show under the text. */
+  widgets: Widget[];
   usage: ChatUsage;
   /** The user's today, for showing dates on the change card. */
   today: string;

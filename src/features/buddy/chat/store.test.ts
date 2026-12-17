@@ -46,4 +46,10 @@ describe("latestOpenChanges", () => {
     expect(latestOpenChanges([msg(0), msg(1)])).toBeNull();
     expect(latestOpenChanges([msg(1, { changes: [] })])).toBeNull();
   });
+
+  it("never sends widgets back, only text", () => {
+    const widgets = [{ spec: { kind: "waiting" }, asOf: "", today: "2026-01-01", data: { kind: "waiting", rows: [] } }] as unknown as ChatMessage["widgets"];
+    const [turn] = historyOf([msg(1, { widgets })]);
+    expect(Object.keys(turn!)).toEqual(["role", "text"]);
+  });
 });
