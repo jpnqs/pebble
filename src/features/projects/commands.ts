@@ -1,12 +1,13 @@
 "use client";
 
-import { FolderOpen, FolderPlus, Repeat } from "lucide-react";
+import { Columns3, FolderOpen, FolderPlus, List, Plus, Repeat } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import type { PaletteCommand } from "@/components/shell/commands";
 import { useShell } from "@/components/shell/shell-context";
 import { useRoutineOffer } from "./components/turn-into-routine";
+import { useBoardOffer } from "./lib/board-view";
 import { requestNewProject } from "./lib/new-project";
 import { projectOptions, useProjectOptions } from "./lib/options-store";
 
@@ -18,6 +19,7 @@ export function useProjectsCommands(): PaletteCommand[] {
   const { paletteOpen } = useShell();
   const { options } = useProjectOptions(false);
   const routineOffer = useRoutineOffer();
+  const board = useBoardOffer();
 
   // Load (or refresh a stale) project list when the palette opens.
   useEffect(() => {
@@ -36,6 +38,32 @@ export function useProjectsCommands(): PaletteCommand[] {
         if (pathname !== "/projects") router.push("/projects");
       },
     },
+    // Only while a project's tasks are on screen.
+    ...(board
+      ? [
+          {
+            id: "projects-board-view",
+            group: "actions",
+            label: board.view === "board" ? t("showList") : t("showBoard"),
+            icon: board.view === "board" ? List : Columns3,
+            keywords: ["board", "kanban", "list", "columns", "view"],
+            shortcut: "l",
+            run: () => board.setView(board.view === "board" ? "list" : "board"),
+          } satisfies PaletteCommand,
+          ...(board.view === "board"
+            ? [
+                {
+                  id: "projects-board-add-column",
+                  group: "actions",
+                  label: t("addColumn"),
+                  icon: Plus,
+                  keywords: ["board", "kanban", "column", "lane", "add"],
+                  run: () => board.addColumn?.(),
+                } satisfies PaletteCommand,
+              ]
+            : []),
+        ]
+      : []),
     ...(routineOffer
       ? [
           {

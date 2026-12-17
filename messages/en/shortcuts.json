@@ -22,6 +22,9 @@
     "lineToTask": "Meeting notes: turn line into a task",
     "routineNext": "Routines: next step",
     "routineSkip": "Routines: skip step",
-    "routinePause": "Routines: pause"
+    "routinePause": "Routines: pause",
+    "boardToggle": "Project: switch between list and board",
+    "boardMove": "Board: move card to the next column",
+    "boardSelect": "Board: move between cards and columns"
   }
 }
