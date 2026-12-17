@@ -10,6 +10,8 @@ import { taskPeople, tasks } from "@/db/schema";
 import { addDaysISO, dayBoundsIn } from "@/lib/dates";
 import { getUserContext } from "@/server/context";
 import { sinceDay, type SinceCounts } from "./starter";
+import { widgetSpec, type Widget } from "./widgets/types";
+import { loadWidget } from "./widgets/server";
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -31,4 +33,19 @@ export async function getSinceLastTime(lastOpened: string): Promise<SinceCounts>
     .from(tasks)
     .where(and(done, gte(tasks.completedAt, since < yStart ? since : yStart)));
   return { finishedYesterday: row?.finishedYesterday ?? 0, cameBack: row?.cameBack ?? 0 };
+}
+
+/**
+ * Opens a widget the user asked for themselves (a /command or chip): no AI, no key. Bad input gives
+ * null. Mood is fine here: the data only goes back to its owner.
+ */
+export async function openWidget(raw: unknown): Promise<Widget | null> {
+  const spec = widgetSpec.safeParse(raw);
+  if (!spec.success) return null;
+  try {
+    return await loadWidget(await getUserContext(), spec.data);
+  } catch (e) {
+    console.error("chat widget failed", e);
+    return null;
+  }
 }

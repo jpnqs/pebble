@@ -4,6 +4,7 @@ import "server-only";
  * text from `lib.ts`. Every query is scoped by `ctx.userId`. Not a "use server" file: nothing here
  * is callable from the browser except through `actions.ts`.
  */
+import { z } from "zod";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { meetingPeople, meetings, people, projects, taskPeople, tasks } from "@/db/schema";
@@ -44,13 +45,12 @@ const error = (content: string): ToolOutcome => ({ content, isError: true });
 
 // ── tasks ────────────────────────────────────────────────────────────────────
 
-async function tasksTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
-  const input = tasksInput.parse(raw ?? {});
+/** The task filters of the `tasks` tool (a view plus search, project and person), shared with chat widgets. */
+export function taskConditions(ctx: Ctx, input: z.infer<typeof tasksInput>): (SQL | undefined)[] {
   const view = input.view ?? "open";
   const conditions: (SQL | undefined)[] = [];
   const active = eq(tasks.list, "active");
   const tz = ctx.settings.timezone;
-
   switch (view) {
     case "today":
       conditions.push(active, eq(tasks.scheduledDate, ctx.today));
@@ -106,6 +106,13 @@ async function tasksTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
     conditions.push(inArray(tasks.id, ids));
   }
 
+  return conditions;
+}
+
+async function tasksTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
+  const input = tasksInput.parse(raw ?? {});
+  const view = input.view ?? "open";
+  const conditions = taskConditions(ctx, input);
   const done = view === "done_today" || view === "done_week";
   const rows = await listTasks(ctx, and(...conditions), { includeDone: done, ...(done && { orderBy: "completedAt" }) });
   const limit = input.limit ?? DEFAULT_ROWS;
