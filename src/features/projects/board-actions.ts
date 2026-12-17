@@ -124,7 +124,7 @@ export async function addBoardColumn(projectId: string, name: string): Promise<B
     const columns = await db.transaction(async (tx) => {
       await lockProject(tx, project.id);
       const existing = await columnsOf(tx, ctx.userId, project.id);
-      if (existing.length >= MAX_COLUMNS) throw new TaskActionError("invalid", "too_many");
+      if (existing.length >= MAX_COLUMNS) return null;
       const doneIndex = existing.findIndex((c) => c.isDone);
       const at = doneIndex === -1 ? existing.length : doneIndex;
       const [created] = await tx
@@ -135,7 +135,7 @@ export async function addBoardColumn(projectId: string, name: string): Promise<B
       await writePositions(tx, ctx.userId, next);
       return next;
     });
-    return ok(columns);
+    return columns ? ok(columns) : { ok: false, error: "too_many" };
   } catch (e) {
     return fail(e);
   }

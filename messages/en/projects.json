@@ -118,7 +118,10 @@
   "commands": {
     "new": "New project",
     "open": "Open project: {name}",
-    "turnIntoRoutine": "Turn these tasks into a routine"
+    "turnIntoRoutine": "Turn these tasks into a routine",
+    "showBoard": "Show project as board",
+    "showList": "Show project as list",
+    "addColumn": "Add board column"
   },
   "ai": {
     "label": "AI for this project",
@@ -150,6 +153,53 @@
       "todo": "To do",
       "doing": "Doing",
       "done": "Done"
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "board": "Board"
+    },
+    "addTask": "Add task",
+    "addTaskPlaceholder": "What needs doing?",
+    "addColumn": "Add column",
+    "columnName": "Column name",
+    "columnPlaceholder": "Column name",
+    "empty": "Nothing here yet",
+    "showMore": "Show {count} more",
+    "loading": "Setting up your board…",
+    "columnMenu": "Actions for {name}",
+    "dragColumn": "Drag to reorder {name}",
+    "rename": "Rename",
+    "markDone": "Use as the done column",
+    "doneColumn": "Done column",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "delete": "Delete column",
+    "cardMenu": "Move {title}",
+    "moveTo": "Move to…",
+    "open": "Open",
+    "toast": {
+      "movedTo": "Moved to {column}",
+      "completed": "Done. Nice.",
+      "reopened": "Moved back to {column}",
+      "columnAdded": "Column added",
+      "columnRenamed": "Renamed",
+      "columnMoved": "Column moved",
+      "doneSet": "{name} is now the done column",
+      "columnDeleted": "Column deleted",
+      "undo": "Undo"
+    },
+    "errors": {
+      "lastColumn": "Keep at least one open column.",
+      "doneColumn": "Make another column the done one first.",
+      "tooMany": "That's plenty of columns.",
+      "generic": "That didn't work. Please try again."
+    },
+    "drag": {
+      "picked": "Picked up {title}.",
+      "over": "Over {target}.",
+      "dropped": "Dropped on {target}.",
+      "cancelled": "Cancelled."
     }
   }
 }
