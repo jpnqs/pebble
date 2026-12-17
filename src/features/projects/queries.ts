@@ -5,7 +5,8 @@ import "server-only";
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { decisions, meetings, projects, tasks, type Decision } from "@/db/schema";
+import { decisions, meetings, projectColumns, projects, tasks, type Decision } from "@/db/schema";
+import type { BoardColumn } from "./lib/board";
 import { todayIn } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
 import { quietDays } from "./lib/touched";
@@ -134,4 +135,14 @@ export async function getDecisions(ctx: Ctx, projectId: string): Promise<Decisio
     .where(and(eq(decisions.userId, ctx.userId), eq(decisions.projectId, projectId)))
     .orderBy(sql`${decisions.decidedAt} desc nulls first`, desc(decisions.createdAt));
   return rows.map((r) => toDecisionView(r.decision, r.meetingTitle));
+}
+
+/** The board columns of a project in order (empty until the board is first opened). */
+export async function listBoardColumns(ctx: Ctx, projectId: string): Promise<BoardColumn[]> {
+  const rows = await db
+    .select({ id: projectColumns.id, name: projectColumns.name, position: projectColumns.position, isDone: projectColumns.isDone })
+    .from(projectColumns)
+    .where(and(eq(projectColumns.userId, ctx.userId), eq(projectColumns.projectId, projectId)))
+    .orderBy(asc(projectColumns.position));
+  return rows;
 }

@@ -311,6 +311,7 @@ export function useTaskActions(ctx: TaskListCtx) {
             ...placementPatch(placement, placeCtx),
             title: input.title.trim(),
             projectId: input.projectId ?? null,
+            boardColumnId: input.boardColumnId ?? null,
             priority: input.priority ?? 0,
             estimateMin: input.estimateMin ?? null,
             dueDate: input.dueDate ?? null,

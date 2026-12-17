@@ -10,13 +10,14 @@ import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { taskPeople, tasks, type Task } from "@/db/schema";
+import { projectColumns, taskPeople, tasks, type Task } from "@/db/schema";
 import {
   findExistingOccurrence,
   isUntouchedOccurrence,
   occurrenceCopy,
   planNextOccurrence,
 } from "@/features/tasks/lib/occurrence";
+import { statusAfterMove } from "@/features/projects/lib/board";
 import { carryAfterMove, carryAfterStatus, CARRY_MAX } from "@/lib/tasks/carry";
 import { linkStartedAt } from "@/lib/tasks/links";
 import { TaskActionError, taskErrorCode, type TaskErrorCode } from "@/lib/tasks/errors";
@@ -70,6 +71,8 @@ const createSchema = z.object({
   projectId: z.uuid().nullish(),
   /** Find-or-create a project by name (quick add `#project`). Ignored when projectId is given. */
   projectName: z.string().trim().min(1).max(120).optional(),
+  /** Kanban column of the project (must belong to it); used by the board's "Add task". */
+  boardColumnId: z.uuid().nullish(),
   parentId: z.uuid().nullish(),
   meetingId: z.uuid().nullish(),
   recurrence: z.string().max(500).nullish(),
@@ -114,6 +117,16 @@ async function ownedTask(userId: string, id: string) {
   const task = await db.query.tasks.findFirst({ where: and(eq(tasks.id, id), eq(tasks.userId, userId)) });
   if (!task) throw new TaskActionError("not_found", "Task not found");
   return task;
+}
+
+/** A board column of the user, optionally required to belong to `projectId`. */
+async function ownedColumn(userId: string, id: string, projectId?: string | null) {
+  const column = await db.query.projectColumns.findFirst({
+    where: and(eq(projectColumns.id, id), eq(projectColumns.userId, userId)),
+  });
+  if (!column) throw new TaskActionError("not_found", "Column not found");
+  if (projectId !== undefined && column.projectId !== projectId) throw new TaskActionError("invalid", "Column of another project");
+  return column;
 }
 
 async function edgeRank(userId: string, edge: "first" | "last") {
@@ -169,6 +182,9 @@ export async function createTask(input: CreateTaskInput): Promise<ActionResult<T
     const data = createSchema.parse(input);
     const placement = placementPatch(data.placement ?? { kind: "inbox" }, ctx);
     const projectId = data.projectId ?? (data.projectName ? await resolveProjectId(ctx.userId, data.projectName) : null);
+    const boardColumnId = data.boardColumnId
+      ? (await ownedColumn(ctx.userId, data.boardColumnId, projectId)).id
+      : null;
     const rank = data.prepend
       ? generateKeyBetween(null, await edgeRank(ctx.userId, "first"))
       : generateKeyBetween(await edgeRank(ctx.userId, "last"), null);
@@ -185,6 +201,7 @@ export async function createTask(input: CreateTaskInput): Promise<ActionResult<T
         priority: data.priority ?? 0,
         estimateMin: data.estimateMin ?? null,
         projectId,
+        boardColumnId,
         parentId: data.parentId ?? null,
         meetingId: data.meetingId ?? null,
         recurrence: data.recurrence ?? null,
@@ -385,6 +402,33 @@ export async function setTaskStatus(
 
 export const completeTask = async (id: string) => setTaskStatus(id, "done");
 export const reopenTask = async (id: string) => setTaskStatus(id, "open");
+
+/**
+ * Moves a task to a column of its project's kanban board (`null` clears it: back to the first open
+ * column). The done column completes the task, dragging a finished task out reopens it (through
+ * `setTaskStatus`, so recurrence, handoffs and celebrations behave as everywhere). Undo passes the
+ * previous column and `options.status` (the previous status) back.
+ */
+export async function setBoardColumn(
+  id: string,
+  columnId: string | null,
+  options?: { status?: "open" | "done" },
+): Promise<ActionResult<TaskStatusResult>> {
+  try {
+    const ctx = await getUserContext();
+    const current = await ownedTask(ctx.userId, id);
+    const input = z
+      .object({ columnId: z.uuid().nullable(), status: z.enum(["open", "done"]).optional() })
+      .parse({ columnId, status: options?.status });
+    const column = input.columnId ? await ownedColumn(ctx.userId, input.columnId, current.projectId) : null;
+    const status = input.status ?? statusAfterMove(current, column);
+    const [task] = await db.update(tasks).set({ boardColumnId: column?.id ?? null }).where(eq(tasks.id, id)).returning();
+    if (status && status !== current.status) return await setTaskStatus(id, status);
+    return done(task!);
+  } catch (e) {
+    return fail(e);
+  }
+}
 
 /** Mark/unmark as one of today's focus tasks (max 3 per day). */
 export async function setFocus(id: string, focused: boolean): Promise<ActionResult<Task>> {

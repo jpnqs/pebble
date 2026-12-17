@@ -18,13 +18,13 @@ import { TaskListSkeleton } from "@/features/tasks";
 import { getUserContext } from "@/server/context";
 import { listTasks } from "@/server/tasks/queries";
 import { ProjectOptionsSeed } from "../lib/options-store";
-import { getDecisions, getProject, getProjectSummaries } from "../queries";
+import { getDecisions, getProject, getProjectSummaries, listBoardColumns } from "../queries";
 import { DecisionsLog } from "./decisions-log";
 import { ProjectsOverview } from "./overview";
 import { ProjectHeader } from "./project-header";
 import { ProjectNotes } from "./project-notes";
 import { ProjectTabs } from "./project-tabs";
-import { ProjectTasks } from "./project-tasks";
+import { ProjectTasksSwitch } from "./project-tasks-switch";
 
 /** How many finished tasks the collapsed Done section shows. */
 const DONE_LIMIT = 50;
@@ -80,13 +80,14 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
   const project = await getProject(ctx, id);
   if (!project) return <ProjectNotFound />;
 
-  const [open, done, decisions] = await Promise.all([
+  const [open, done, decisions, columns] = await Promise.all([
     listTasks(ctx, eq(tasks.projectId, project.id)),
     listTasks(ctx, and(eq(tasks.projectId, project.id), eq(tasks.status, "done")), {
       includeDone: true,
       orderBy: "completedAt",
     }),
     getDecisions(ctx, project.id),
+    listBoardColumns(ctx, project.id),
   ]);
   const listCtx = { today: ctx.today, weekStartsOn: ctx.weekStartsOn };
   const option = { id: project.id, name: project.name, color: project.color, status: project.status };
@@ -100,15 +101,22 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
       <ProjectTabs
         decisionCount={decisions.length}
         tasks={
-          <div className="space-y-10">
-            <ProjectTasks projectId={project.id} projectName={project.name} open={open.filter((t) => !t.people.some((p) => p.role === "waiting_on"))} done={done.slice(0, DONE_LIMIT)} ctx={listCtx} />
+          <ProjectTasksSwitch
+            projectId={project.id}
+            projectName={project.name}
+            list={open.filter((t) => !t.people.some((p) => p.role === "waiting_on"))}
+            all={open}
+            done={done.slice(0, DONE_LIMIT)}
+            columns={columns}
+            ctx={listCtx}
+          >
             <Suspense fallback={null}>
               <ProjectWaitingOn projectId={project.id} />
             </Suspense>
             <Suspense fallback={null}>
               <ProjectMeetings projectId={project.id} />
             </Suspense>
-          </div>
+          </ProjectTasksSwitch>
         }
         notes={
           <ProjectNotes

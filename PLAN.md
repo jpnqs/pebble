@@ -267,7 +267,10 @@ Tables:
    ⏳ week recap (in the weekly review; ✅ its "how it felt" strip), ⏳ month and year recaps + Recaps page, ⏳ "What helped" and Pebble's take
 13. **All tasks** (`/tasks`): ✅ search over titles and notes, ✅ filters for every task property, ✅ URL-backed views and
    sorting, ✅ paging, ✅ `G A` + palette
-14. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+14. **Project board:** ✅ kanban view on every project (List / Board toggle, remembered per device, `L`), ✅ columns per
+   project (add, rename, reorder, choose the done column, delete with undo), ✅ drag and drop + `Shift+←/→` + "Move to…",
+   ✅ done column completes a task, ⏳ reordering cards within a column, ⏳ WIP limits / swimlanes
+15. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks
    (Someday's "Let go" already cancels)
