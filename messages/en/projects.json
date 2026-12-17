@@ -132,7 +132,10 @@
     "removed": "Summary removed",
     "undo": "Undo",
     "found": "{count, plural, one {Pebble found # decision to log} other {Pebble found # decisions to log}}",
-    "status": { "proposed": "Proposed", "accepted": "Decided" },
+    "status": {
+      "proposed": "Proposed",
+      "accepted": "Decided"
+    },
     "dismiss": "Dismiss",
     "add": "{count, plural, =0 {Add to decisions} one {Add # to decisions} other {Add # to decisions}}",
     "added": "{count, plural, one {Logged # decision} other {Logged # decisions}}",
@@ -141,5 +144,12 @@
   "routine": {
     "action": "Turn into a routine",
     "hint": "Make a checklist routine from these tasks. You review it before anything is saved."
+  },
+  "board": {
+    "defaults": {
+      "todo": "To do",
+      "doing": "Doing",
+      "done": "Done"
+    }
   }
 }
