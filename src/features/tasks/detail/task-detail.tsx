@@ -15,6 +15,7 @@ import { TaskFocusField } from "@/features/focus/task-focus-field";
 import { TaskPeopleField } from "@/features/people/task-people-field";
 import { TaskMeetingsField } from "@/features/meetings/task-meetings-field";
 import { ProjectField } from "@/features/projects/project-field";
+import { TaskPhaseField } from "@/features/projects/task-phase-field";
 import type { UpdateTaskInput } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
 import { currentQuickPlacement, PlacementPicker, QUICK_PLACEMENTS } from "../components/placement-picker";
@@ -371,6 +372,7 @@ export function TaskDetailBody({
       {/* Project + people (owned by their features) */}
       <div ref={projectRef} tabIndex={-1} className="outline-none">
         <ProjectField taskId={task.id} project={task.project} />
+        <TaskPhaseField taskId={task.id} projectId={task.project?.id ?? null} />
       </div>
       <div ref={peopleRef} tabIndex={-1} className="outline-none">
         <TaskPeopleField taskId={task.id} people={task.people} />
