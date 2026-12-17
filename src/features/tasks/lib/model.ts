@@ -190,6 +190,7 @@ export function draftTask(
     estimateMin: null,
     projectId: null,
     boardColumnId: null,
+    phaseId: null,
     parentId: null,
     meetingId: null,
     recurrence: null,

@@ -31,6 +31,7 @@ function task(id: string, people: PersonLink[], extra: Partial<TaskView> = {}): 
     estimateMin: null,
     projectId: null,
     boardColumnId: null,
+    phaseId: null,
     parentId: null,
     meetingId: null,
     recurrence: null,

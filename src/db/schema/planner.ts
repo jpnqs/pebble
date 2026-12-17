@@ -95,6 +95,58 @@ export const projectColumns = pgTable(
   (t) => [index().on(t.userId, t.projectId)],
 );
 
+/** A phase of a project's timeline (Gantt bar): inclusive ISO days, colour from the project palette. */
+export const projectPhases = pgTable(
+  "project_phases",
+  {
+    id: id(),
+    userId: ownerId(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    startDate: date().notNull(),
+    /** Last day of the phase (inclusive, never before startDate). */
+    endDate: date().notNull(),
+    color: text().notNull().default("sage"),
+    position: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId, t.projectId)],
+);
+
+/** A single-day marker on a project's timeline, optionally belonging to a phase. */
+export const projectMilestones = pgTable(
+  "project_milestones",
+  {
+    id: id(),
+    userId: ownerId(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    phaseId: uuid().references(() => projectPhases.id, { onDelete: "set null" }),
+    name: text().notNull(),
+    date: date().notNull(),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId, t.projectId)],
+);
+
+/** Finish-to-start: `phaseId` starts after `dependsOnId` ends. */
+export const phaseDependencies = pgTable(
+  "phase_dependencies",
+  {
+    userId: ownerId(),
+    phaseId: uuid()
+      .notNull()
+      .references(() => projectPhases.id, { onDelete: "cascade" }),
+    dependsOnId: uuid()
+      .notNull()
+      .references(() => projectPhases.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.phaseId, t.dependsOnId] }), index().on(t.dependsOnId)],
+);
+
 // ── People ───────────────────────────────────────────────────────────────────
 
 export const people = pgTable(
@@ -170,6 +222,8 @@ export const tasks = pgTable(
     projectId: uuid().references(() => projects.id, { onDelete: "set null" }),
     /** Column on the project's kanban board; null = first open column. */
     boardColumnId: uuid().references((): AnyPgColumn => projectColumns.id, { onDelete: "set null" }),
+    /** Phase of the project's timeline this task belongs to (same project; cleared when the project changes). */
+    phaseId: uuid().references((): AnyPgColumn => projectPhases.id, { onDelete: "set null" }),
     parentId: uuid().references((): AnyPgColumn => tasks.id, { onDelete: "cascade" }),
     meetingId: uuid().references(() => meetings.id, { onDelete: "set null" }),
     /** RRULE string (RFC 5545) for recurring tasks. */
@@ -189,6 +243,7 @@ export const tasks = pgTable(
     index().on(t.projectId),
     index().on(t.parentId),
     index().on(t.meetingId),
+    index().on(t.phaseId),
   ],
 );
 
