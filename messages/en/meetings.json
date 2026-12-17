@@ -88,7 +88,8 @@
     "today": "Open today's meetings",
     "open": "Open meeting: {title}",
     "aiSummarize": "Summarize this meeting with Pebble",
-    "aiActionItems": "Find action items with Pebble"
+    "aiActionItems": "Find action items with Pebble",
+    "attachToMeeting": "Attach to meeting…"
   },
   "ai": {
     "label": "AI for this meeting",
@@ -125,5 +126,24 @@
     "waitingOn": "Waiting on {name}",
     "agenda": "1:1 agenda",
     "agendaOf": "1:1 agenda with {name}"
+  },
+  "taskField": {
+    "label": "Meetings",
+    "add": "Add meeting",
+    "search": "Search meetings…",
+    "empty": "No meetings to attach.",
+    "noMatches": "No meeting with that title.",
+    "from": "from",
+    "chipLabel": "{title}, {day}",
+    "chipLabelFrom": "{title}, {day}, made from this meeting",
+    "remove": "Remove {title}",
+    "attached": "Attached to {title}",
+    "detached": "Removed from {title}",
+    "undo": "Undo",
+    "open": "Open meeting"
+  },
+  "attachedTasks": {
+    "title": "Attached tasks",
+    "done": "Done"
   }
 }

@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TaskHandoffField } from "@/features/connections/task-handoff-field";
 import { TaskFocusField } from "@/features/focus/task-focus-field";
 import { TaskPeopleField } from "@/features/people/task-people-field";
+import { TaskMeetingsField } from "@/features/meetings/task-meetings-field";
 import { ProjectField } from "@/features/projects/project-field";
 import type { UpdateTaskInput } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
@@ -374,6 +375,7 @@ export function TaskDetailBody({
       <div ref={peopleRef} tabIndex={-1} className="outline-none">
         <TaskPeopleField taskId={task.id} people={task.people} />
       </div>
+      <TaskMeetingsField taskId={task.id} />
       <TaskHandoffField
         key={`${task.id}:${task.status}`}
         task={{ id: task.id, title: task.title, notes: task.notes, status: task.status, parentId: task.parentId }}

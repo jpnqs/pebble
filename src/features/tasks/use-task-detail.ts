@@ -7,7 +7,7 @@ import { createStore, useStore } from "./lib/create-store";
  * Which part of the detail panel gets focus when it opens. "steps" focuses the add-a-subtask field;
  * "suggestSteps" asks Pebble for steps right away (only when an AI key exists, else like "steps").
  */
-export type DetailFocus = "title" | "project" | "people" | "date" | "steps" | "suggestSteps";
+export type DetailFocus = "title" | "project" | "people" | "meetings" | "date" | "steps" | "suggestSteps";
 
 type DetailState = { id: string | null; focus: DetailFocus | null; nonce: number };
 

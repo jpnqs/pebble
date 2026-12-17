@@ -94,6 +94,8 @@ export function TaskDetailHost() {
             if (target?.closest("[data-task-row], [data-sonner-toaster], [data-radix-popper-content-wrapper]")) {
               e.preventDefault();
             }
+            // The command palette acts on the open task ("Attach to meeting…"), so it keeps the panel.
+            if (target?.closest("[role=dialog]")?.querySelector("[cmdk-root]")) e.preventDefault();
           }}
           className={cn(
             "gap-0 overflow-y-auto",
