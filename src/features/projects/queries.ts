@@ -5,7 +5,18 @@ import "server-only";
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { decisions, meetings, projectColumns, projects, tasks, type Decision } from "@/db/schema";
+import {
+  decisions,
+  meetings,
+  phaseDependencies,
+  projectColumns,
+  projectMilestones,
+  projectPhases,
+  projects,
+  tasks,
+  type Decision,
+} from "@/db/schema";
+import type { TimelineModel, TimelineTask } from "./lib/timeline";
 import type { BoardColumn } from "./lib/board";
 import { todayIn } from "@/lib/dates";
 import type { UserContext } from "@/server/context";
@@ -145,4 +156,52 @@ export async function listBoardColumns(ctx: Ctx, projectId: string): Promise<Boa
     .where(and(eq(projectColumns.userId, ctx.userId), eq(projectColumns.projectId, projectId)))
     .orderBy(asc(projectColumns.position));
   return rows;
+}
+
+export type TimelineData = TimelineModel & { tasks: TimelineTask[] };
+
+/** A project's phases, milestones, dependencies and the (top-level) tasks assigned to a phase. */
+export async function getTimeline(ctx: Ctx, projectId: string): Promise<TimelineData> {
+  const [phases, milestones, deps, assigned] = await Promise.all([
+    db
+      .select({
+        id: projectPhases.id,
+        name: projectPhases.name,
+        startDate: projectPhases.startDate,
+        endDate: projectPhases.endDate,
+        color: projectPhases.color,
+        position: projectPhases.position,
+      })
+      .from(projectPhases)
+      .where(and(eq(projectPhases.userId, ctx.userId), eq(projectPhases.projectId, projectId)))
+      .orderBy(asc(projectPhases.position), asc(projectPhases.startDate)),
+    db
+      .select({ id: projectMilestones.id, name: projectMilestones.name, date: projectMilestones.date, phaseId: projectMilestones.phaseId })
+      .from(projectMilestones)
+      .where(and(eq(projectMilestones.userId, ctx.userId), eq(projectMilestones.projectId, projectId)))
+      .orderBy(asc(projectMilestones.date)),
+    db
+      .select({ phaseId: phaseDependencies.phaseId, dependsOnId: phaseDependencies.dependsOnId })
+      .from(phaseDependencies)
+      .innerJoin(projectPhases, eq(projectPhases.id, phaseDependencies.phaseId))
+      .where(and(eq(phaseDependencies.userId, ctx.userId), eq(projectPhases.projectId, projectId))),
+    db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        phaseId: tasks.phaseId,
+        status: tasks.status,
+        scheduledDate: tasks.scheduledDate,
+        dueDate: tasks.dueDate,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.userId, ctx.userId), eq(tasks.projectId, projectId), isNotNull(tasks.phaseId), isNull(tasks.parentId)))
+      .orderBy(asc(tasks.scheduledDate), asc(tasks.rank)),
+  ]);
+  return {
+    phases,
+    milestones,
+    dependencies: deps,
+    tasks: assigned.map((t) => ({ ...t, phaseId: t.phaseId! })),
+  };
 }

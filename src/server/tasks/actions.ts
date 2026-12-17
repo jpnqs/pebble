@@ -10,7 +10,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { meetings, projectColumns, taskMeetings, taskPeople, tasks, type Task } from "@/db/schema";
+import { meetings, projectColumns, projectPhases, taskMeetings, taskPeople, tasks, type Task } from "@/db/schema";
 import {
   findExistingOccurrence,
   isUntouchedOccurrence,
@@ -229,10 +229,16 @@ export async function createTask(input: CreateTaskInput): Promise<ActionResult<T
 export async function updateTask(id: string, patch: UpdateTaskInput): Promise<ActionResult<Task>> {
   try {
     const ctx = await getUserContext();
-    await ownedTask(ctx.userId, id);
+    const current = await ownedTask(ctx.userId, id);
     const data = updateSchema.parse(patch);
     if (data.meetingId) await ownedMeetings(ctx.userId, [data.meetingId]);
-    const [task] = await db.update(tasks).set(data).where(eq(tasks.id, id)).returning();
+    // A phase belongs to one project: leaving the project leaves the phase.
+    const leavesProject = data.projectId !== undefined && data.projectId !== current.projectId;
+    const [task] = await db
+      .update(tasks)
+      .set(leavesProject ? { ...data, phaseId: null } : data)
+      .where(eq(tasks.id, id))
+      .returning();
     return done(task!);
   } catch (e) {
     return fail(e);
@@ -437,6 +443,50 @@ export async function setBoardColumn(
     const [task] = await db.update(tasks).set({ boardColumnId: column?.id ?? null }).where(eq(tasks.id, id)).returning();
     if (status && status !== current.status) return await setTaskStatus(id, status);
     return done(task!);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Puts a task in a phase of its own project's timeline (or takes it out with null). */
+export async function setTaskPhase(id: string, phaseId: string | null): Promise<ActionResult<string | null>> {
+  try {
+    const ctx = await getUserContext();
+    const current = await ownedTask(ctx.userId, id);
+    const wanted = z.uuid().nullable().parse(phaseId);
+    if (wanted) {
+      const phase = await db.query.projectPhases.findFirst({
+        where: and(eq(projectPhases.id, wanted), eq(projectPhases.userId, ctx.userId)),
+        columns: { projectId: true },
+      });
+      if (!phase) throw new TaskActionError("not_found", "Phase not found");
+      if (!current.projectId || phase.projectId !== current.projectId) throw new TaskActionError("invalid", "Phase of another project");
+    }
+    await db.update(tasks).set({ phaseId: wanted }).where(eq(tasks.id, id));
+    return done(wanted);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Undo of deleting a phase: puts the tasks it had back in it (only tasks still in the phase's project). */
+export async function restoreTaskPhases(phaseId: string, taskIds: string[]): Promise<ActionResult<number>> {
+  try {
+    const ctx = await getUserContext();
+    const id = z.uuid().parse(phaseId);
+    const ids = z.array(z.uuid()).max(2000).parse(taskIds);
+    const phase = await db.query.projectPhases.findFirst({
+      where: and(eq(projectPhases.id, id), eq(projectPhases.userId, ctx.userId)),
+      columns: { projectId: true },
+    });
+    if (!phase) throw new TaskActionError("not_found", "Phase not found");
+    if (ids.length === 0) return done(0);
+    const rows = await db
+      .update(tasks)
+      .set({ phaseId: id })
+      .where(and(eq(tasks.userId, ctx.userId), eq(tasks.projectId, phase.projectId), inArray(tasks.id, ids), isNull(tasks.phaseId)))
+      .returning({ id: tasks.id });
+    return done(rows.length);
   } catch (e) {
     return fail(e);
   }
