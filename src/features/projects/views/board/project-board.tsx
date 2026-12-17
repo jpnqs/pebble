@@ -454,7 +454,7 @@ export function ProjectBoard({
   const overlayColumn = dragging ? columns.find((c) => c.id === columnFor(dragging, columns)) : null;
 
   return (
-    <div ref={rootRef} data-wide-page data-task-list={boardId} data-task-count={flat.length}>
+    <div ref={rootRef} data-task-list={boardId} data-task-count={flat.length}>
       <DndContext
         id={dndId}
         sensors={sensors}

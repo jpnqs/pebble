@@ -24,7 +24,7 @@ import { ProjectsOverview } from "./overview";
 import { ProjectHeader } from "./project-header";
 import { ProjectNotes } from "./project-notes";
 import { ProjectTabs } from "./project-tabs";
-import { ProjectTasksSwitch, ProjectViewToggle } from "./project-tasks-switch";
+import { ProjectPageWidth, ProjectTasksSwitch, ProjectViewToggle } from "./project-tasks-switch";
 
 /** How many finished tasks the collapsed Done section shows. */
 const DONE_LIMIT = 50;
@@ -97,6 +97,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
       <QuickAddViewDefaults
         defaults={{ placement: { kind: "anytime" }, projectId: project.id, projectName: project.name }}
       />
+      <ProjectPageWidth projectId={project.id} />
       <ProjectHeader project={option} />
       <ProjectTabs
         decisionCount={decisions.length}

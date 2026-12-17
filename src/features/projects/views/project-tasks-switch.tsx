@@ -80,3 +80,12 @@ export function ProjectViewToggle({ projectId }: { projectId: string }) {
     </div>
   );
 }
+
+/**
+ * Widens the page (`has-[[data-wide-page]]` on the shell's main) while this project is shown as a board,
+ * on every tab, so switching to Notes or Decisions doesn't make the header jump.
+ */
+export function ProjectPageWidth({ projectId }: { projectId: string }) {
+  const [view] = useProjectView(projectId);
+  return view === "board" ? <span hidden data-wide-page /> : null;
+}

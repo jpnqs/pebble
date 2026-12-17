@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const TABS = ["tasks", "notes", "decisions"] as const;
 type Tab = (typeof TABS)[number];
@@ -39,11 +40,21 @@ export function ProjectTabs({
             </TabsTrigger>
           ))}
         </TabsList>
-        {tab === "tasks" && taskActions && <div className="self-end sm:self-auto">{taskActions}</div>}
+        {taskActions && (
+          // Always laid out (hidden off the Tasks tab) so the tab row keeps its height when switching tabs.
+          <div className={cn("self-end sm:self-auto", tab !== "tasks" && "invisible")} inert={tab !== "tasks"}>
+            {taskActions}
+          </div>
+        )}
       </div>
       <TabsContent value="tasks">{tasks}</TabsContent>
-      <TabsContent value="notes">{notes}</TabsContent>
-      <TabsContent value="decisions">{decisions}</TabsContent>
+      {/* Keep text at a readable width when the page is widened for the board. */}
+      <TabsContent value="notes" className="max-w-3xl">
+        {notes}
+      </TabsContent>
+      <TabsContent value="decisions" className="max-w-3xl">
+        {decisions}
+      </TabsContent>
     </Tabs>
   );
 }
