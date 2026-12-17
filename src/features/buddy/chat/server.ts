@@ -7,8 +7,9 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { meetingPeople, meetings, people, projects, taskPeople, tasks } from "@/db/schema";
+import { decisions, meetingPeople, meetings, people, projectPhases, projects, taskPeople, tasks } from "@/db/schema";
 import { getTaskMeetings } from "@/features/meetings/queries";
+import { getTimeline } from "@/features/projects/queries";
 import { escapeLike, searchPatterns } from "@/features/search/lib/query";
 import { addDaysISO, dayBoundsIn } from "@/lib/dates";
 import type { ToolOutcome } from "@/server/ai/claude";
@@ -27,23 +28,36 @@ import {
   lines,
   parseChanges,
   proposeInput,
+  readInput,
   shortId,
   taskLine,
   tasksInput,
   toChanges,
+  type ChangeInput,
   type ChangeTask,
   type ChatChange,
   type ChatRef,
 } from "./lib";
+import {
+  decisionLine,
+  decisionsSlice,
+  decisionsText,
+  findProject,
+  isProjectOp,
+  notesSlice,
+  notesText,
+  timelineText,
+  type DecisionRow,
+} from "./project";
 
 type Ctx = UserContext;
-type IdColumn = typeof tasks.id | typeof projects.id | typeof people.id | typeof meetings.id;
+type IdColumn = typeof tasks.id | typeof projects.id | typeof people.id | typeof meetings.id | typeof projectPhases.id;
 
 /** Rows whose UUID starts with one of the short ids. */
 const startsWith = (column: IdColumn, shorts: string[]) =>
   or(...shorts.map((s) => sql`${column}::text like ${`${s}%`}`));
 
-const nameMatches = (column: typeof projects.name | typeof people.name | typeof meetings.title, q: string) =>
+const nameMatches = (column: typeof projects.name | typeof people.name | typeof meetings.title | typeof decisions.title, q: string) =>
   and(...searchPatterns(q).map((p) => ilike(column, p)));
 
 const error = (content: string): ToolOutcome => ({ content, isError: true });
@@ -159,6 +173,16 @@ async function findTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
       ),
     };
   }
+  if (input.kind === "decision") {
+    const rows = await db
+      .select({ projectId: projects.id, project: projects.name, title: decisions.title, status: decisions.status, decidedAt: decisions.decidedAt })
+      .from(decisions)
+      .innerJoin(projects, eq(projects.id, decisions.projectId))
+      .where(and(eq(decisions.userId, ctx.userId), q ? nameMatches(decisions.title, q) : undefined))
+      .orderBy(sql`${decisions.decidedAt} desc nulls first`, desc(decisions.createdAt))
+      .limit(15);
+    return { content: lines(rows.map((d) => `${shortId(d.projectId)} · ${clipText(d.project, 40)} · ${decisionLine(d)}`), rows.length) };
+  }
   const rows = await db
     .select({ id: meetings.id, title: meetings.title, date: meetings.date })
     .from(meetings)
@@ -191,6 +215,15 @@ export async function resolveRefs(ctx: Pick<Ctx, "userId">, shorts: string[]): P
   return found;
 }
 
+/** Decisions matching a condition, newest decision date first (undated, still open ones on top). */
+async function projectDecisions(ctx: Ctx, where: SQL): Promise<DecisionRow[]> {
+  return db
+    .select({ title: decisions.title, status: decisions.status, decidedAt: decisions.decidedAt })
+    .from(decisions)
+    .where(and(eq(decisions.userId, ctx.userId), where))
+    .orderBy(sql`${decisions.decidedAt} desc nulls first`, desc(decisions.createdAt));
+}
+
 async function detailsTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
   const parsed = detailsInput.safeParse(raw);
   if (!parsed.success) return error("Give an 8-character id from earlier results.");
@@ -218,11 +251,18 @@ async function detailsTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
   if (ref.kind === "project") {
     const [project] = await db.select().from(projects).where(and(eq(projects.id, ref.id), eq(projects.userId, ctx.userId)));
     if (!project) return error("Not found.");
-    const open = await listTasks(ctx, eq(tasks.projectId, project.id));
+    const [open, timeline, logged] = await Promise.all([
+      listTasks(ctx, eq(tasks.projectId, project.id)),
+      getTimeline(ctx, project.id),
+      projectDecisions(ctx, eq(decisions.projectId, project.id)),
+    ]);
     return {
       content: [
         `Project: ${project.name} (${project.status})`,
-        project.summary ? `Summary: ${clipText(project.summary, 500)}` : project.notes.trim() && `Notes: ${clipText(project.notes.trim(), 500)}`,
+        project.summary && `Summary: ${clipText(project.summary, 500)}`,
+        ...timelineText(timeline),
+        decisionsText(logged),
+        notesText(project.notes),
         `Open tasks:\n${lines(open.slice(0, 12).map((t) => taskLine(t, today)), open.length)}`,
       ]
         .filter(Boolean)
@@ -269,9 +309,9 @@ async function detailsTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
     content: [
       `Meeting: ${meeting.title} · ${meeting.date}`,
       attendees.length > 0 && `With: ${attendees.map((a) => a.name).join(", ")}`,
-      meeting.summary
-        ? `Summary: ${clipText(meeting.summary, 600)}`
-        : meeting.notes.trim() && `Notes: ${clipText(meeting.notes.trim(), 600)}`,
+      meeting.summary && `Summary: ${clipText(meeting.summary, 600)}`,
+      decisionsText(await projectDecisions(ctx, eq(decisions.meetingId, meeting.id))),
+      notesText(meeting.notes),
       fromIt.length > 0 && `Tasks:\n${fromIt.slice(0, 10).map((t) => taskLine(t, today)).join("\n")}`,
     ]
       .filter(Boolean)
@@ -279,14 +319,85 @@ async function detailsTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
   };
 }
 
+// ── read ─────────────────────────────────────────────────────────────────────
+
+async function readTool(ctx: Ctx, raw: unknown): Promise<ToolOutcome> {
+  const parsed = readInput.safeParse(raw);
+  if (!parsed.success) return error("Give an 8-character id and part notes or decisions.");
+  const { id, part, offset } = parsed.data;
+  const ref = (await resolveRefs(ctx, [id])).get(id);
+  if (!ref) return error(`No task, project, person or meeting with id ${id}.`);
+
+  if (part === "decisions") {
+    if (ref.kind === "project") return { content: decisionsSlice(await projectDecisions(ctx, eq(decisions.projectId, ref.id)), offset) };
+    if (ref.kind === "meeting") return { content: decisionsSlice(await projectDecisions(ctx, eq(decisions.meetingId, ref.id)), offset) };
+    return error("Decisions belong to projects and meetings.");
+  }
+  const [row] =
+    ref.kind === "task"
+      ? await db.select({ notes: tasks.notes }).from(tasks).where(and(eq(tasks.id, ref.id), eq(tasks.userId, ctx.userId)))
+      : ref.kind === "project"
+        ? await db.select({ notes: projects.notes }).from(projects).where(and(eq(projects.id, ref.id), eq(projects.userId, ctx.userId)))
+        : ref.kind === "person"
+          ? await db.select({ notes: people.notes }).from(people).where(and(eq(people.id, ref.id), eq(people.userId, ctx.userId)))
+          : await db.select({ notes: meetings.notes }).from(meetings).where(and(eq(meetings.id, ref.id), eq(meetings.userId, ctx.userId)));
+  return row ? { content: notesSlice(row.notes, offset) } : error("Not found.");
+}
+
 // ── propose ──────────────────────────────────────────────────────────────────
+
+const MAX_TIMELINES = 5;
+
+/** What phase/decision suggestions refer to: timelines of the projects they touch, and the meetings named. */
+async function loadTimelineCtx(
+  ctx: Ctx,
+  parsed: ChangeInput[],
+  taskRows: Map<string, ChangeTask>,
+  projectRows: { id: string; name: string }[],
+) {
+  const phaseShorts = [...new Set(parsed.flatMap((c) => [c.op === "move_phase" ? c.id : undefined, c.op === "set_task_phase" ? c.phase : undefined]))]
+    .filter((s): s is string => isShortId(s?.toLowerCase()))
+    .map((s) => s.toLowerCase());
+  const meetingShorts = [...new Set(parsed.filter((c) => c.op === "add_decision" && isShortId(c.id)).map((c) => c.id!))];
+  const [phaseRows, meetingRows] = await Promise.all([
+    phaseShorts.length
+      ? db
+          .select({ id: projectPhases.id, projectId: projectPhases.projectId })
+          .from(projectPhases)
+          .where(and(eq(projectPhases.userId, ctx.userId), startsWith(projectPhases.id, phaseShorts)))
+      : [],
+    meetingShorts.length
+      ? db
+          .select({ id: meetings.id, title: meetings.title, projectId: meetings.projectId })
+          .from(meetings)
+          .where(and(eq(meetings.userId, ctx.userId), startsWith(meetings.id, meetingShorts)))
+      : [],
+  ]);
+  const phaseProjects = new Map(phaseRows.map((p) => [shortId(p.id), p.projectId]));
+  const projectIds = new Set<string>(phaseRows.map((p) => p.projectId));
+  for (const c of parsed) {
+    if (!isProjectOp(c.op)) continue;
+    if (c.op === "set_task_phase") {
+      const pid = c.id ? taskRows.get(c.id)?.projectId : null;
+      if (pid) projectIds.add(pid);
+    } else if (c.op !== "move_phase") {
+      const p = findProject(projectRows, c.project ?? c.id);
+      if (p) projectIds.add(p.id);
+    }
+  }
+  const owned = new Set(projectRows.map((p) => p.id));
+  const wanted = [...projectIds].filter((id) => owned.has(id)).slice(0, MAX_TIMELINES);
+  const models = new Map(await Promise.all(wanted.map(async (id) => [id, await getTimeline(ctx, id)] as const)));
+  return { models, phaseProjects, meetings: new Map(meetingRows.map((m) => [shortId(m.id), m])) };
+}
 
 async function proposeTool(ctx: Ctx, raw: unknown, onChanges: (changes: ChatChange[]) => void): Promise<ToolOutcome> {
   const input = proposeInput.safeParse(raw);
   if (!input.success) return error("Send message and changes.");
   const { changes: parsed, problems } = parseChanges(input.data.changes);
   const ids = [...new Set(parsed.map((c) => c.id).filter(isShortId))];
-  const needsNames = parsed.some((c) => c.project || c.people?.length || c.waiting_on);
+  const projectOps = parsed.filter((c) => isProjectOp(c.op));
+  const needsNames = parsed.some((c) => c.project || c.people?.length || c.waiting_on) || projectOps.length > 0;
 
   const [taskRows, projectRows, peopleRows] = await Promise.all([
     ids.length
@@ -304,6 +415,7 @@ async function proposeTool(ctx: Ctx, raw: unknown, onChanges: (changes: ChatChan
             priority: tasks.priority,
             estimateMin: tasks.estimateMin,
             projectId: tasks.projectId,
+            phaseId: tasks.phaseId,
           })
           .from(tasks)
           .where(and(eq(tasks.userId, ctx.userId), startsWith(tasks.id, ids)))
@@ -318,11 +430,13 @@ async function proposeTool(ctx: Ctx, raw: unknown, onChanges: (changes: ChatChan
   ]);
 
   const byShort = new Map<string, ChangeTask>(taskRows.map((t) => [shortId(t.id), t]));
+  const timeline = projectOps.length > 0 ? await loadTimelineCtx(ctx, parsed, byShort, projectRows) : undefined;
   const result = toChanges(parsed, byShort, {
     today: ctx.today,
     weekStartsOn: ctx.weekStartsOn,
     projects: projectRows,
     people: peopleRows,
+    ...(timeline && { timeline }),
   });
   const allProblems = [...problems, ...result.problems];
   if (result.changes.length === 0) return error(`Nothing to show. ${allProblems.join("; ")}`);
@@ -373,6 +487,8 @@ export async function runChatTool(
         return await findTool(ctx, input);
       case "details":
         return await detailsTool(ctx, input);
+      case "read":
+        return await readTool(ctx, input);
       case "propose":
         return await proposeTool(ctx, input, sinks.onChanges);
       case "show":

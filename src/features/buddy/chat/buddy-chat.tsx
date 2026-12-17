@@ -11,7 +11,12 @@ import {
   Circle,
   CircleDot,
   FolderOpen,
+  Flag,
+  GanttChart,
+  Gavel,
   Heart,
+  Layers,
+  MoveHorizontal,
   NotebookPen,
   Pencil,
   Plus,
@@ -837,7 +842,7 @@ function useChangeActions() {
     if (chosen.length === 0 || applying.has(message.id) || (message.changeState ?? "open") !== "open") return;
     applying.add(message.id);
     onBusy?.(true);
-    const result = await applyChanges(chosen).finally(() => applying.delete(message.id));
+    const result = await applyChanges(chosen, message.today ?? null).finally(() => applying.delete(message.id));
     onBusy?.(false);
     if (result.applied > 0) {
       undos.set(message.id, result.undo);
@@ -934,6 +939,12 @@ const CHANGE_ICON: Record<string, LucideIcon> = {
   focus: Star,
   unfocus: StarOff,
   edit: SquarePen,
+  phaseAdd: GanttChart,
+  phaseMove: MoveHorizontal,
+  milestoneAdd: Flag,
+  taskPhase: Layers,
+  taskPhaseNone: Layers,
+  decisionAdd: Gavel,
 };
 
 function ChangeRow({
@@ -978,6 +989,7 @@ function ChangeRow({
 
   let key: string;
   let title: string;
+  let extra: Record<string, string> = {};
   const details: string[] = [];
   switch (change.kind) {
     case "create": {
@@ -1016,6 +1028,34 @@ function ChangeRow({
       if (change.projectName) details.push(`#${change.projectName}`);
       break;
     }
+    case "phase_add":
+      key = "phaseAdd";
+      title = change.name;
+      details.push(`${day(change.startDate)}–${day(change.endDate)}`, `#${change.projectName}`);
+      break;
+    case "phase_move":
+      key = "phaseMove";
+      title = change.name;
+      details.push(`${day(change.startDate)}–${day(change.endDate)}`);
+      if (change.pushed > 0) details.push(t("pushes", { count: change.pushed }));
+      break;
+    case "milestone_add":
+      key = "milestoneAdd";
+      title = change.name;
+      details.push(day(change.date), `#${change.projectName}`);
+      if (change.phaseName) details.push(t("inPhase", { phase: change.phaseName }));
+      break;
+    case "task_phase":
+      key = change.phaseName ? "taskPhase" : "taskPhaseNone";
+      title = change.title;
+      extra = { phase: change.phaseName ?? "" };
+      break;
+    case "decision_add":
+      key = "decisionAdd";
+      title = change.text;
+      details.push(`#${change.projectName}`);
+      if (change.meetingTitle) details.push(t("fromMeeting", { title: change.meetingTitle }));
+      break;
   }
   const Icon = CHANGE_ICON[key] ?? Pencil;
   const body = (
@@ -1023,7 +1063,7 @@ function ChangeRow({
       <Icon className={cn("mt-0.5 size-4 shrink-0", off ? "text-muted-foreground" : "text-primary")} />
       <div className="min-w-0 flex-1">
         <p className={cn("leading-snug", off && "text-muted-foreground line-through decoration-muted-foreground/50")}>
-          {t(key as "create", { title })}
+          {t(key as "create", { title, ...extra })}
         </p>
         {details.length > 0 && <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>}
       </div>

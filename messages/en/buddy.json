@@ -163,7 +163,16 @@
       "estimate": "~{minutes} min",
       "rename": "Rename to “{title}”",
       "noDue": "No due date",
-      "priority": "Priority {value}"
+      "priority": "Priority {value}",
+      "phaseAdd": "Add phase “{title}”",
+      "phaseMove": "Move phase “{title}”",
+      "milestoneAdd": "Add milestone “{title}”",
+      "taskPhase": "Put “{title}” in phase “{phase}”",
+      "taskPhaseNone": "Take “{title}” out of its phase",
+      "decisionAdd": "Record decision “{title}”",
+      "pushes": "pushes {count, plural, one {# later phase} other {# later phases}}",
+      "inPhase": "in {phase}",
+      "fromMeeting": "from {title}"
     },
     "applySome": "Apply {count}",
     "tapToSkip": "Uncheck what you don't want",
