@@ -23,7 +23,7 @@ import {
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { people, projects, tags, taskPeople, tasks, taskTags } from "@/db/schema";
+import { meetings, people, projects, tags, taskMeetings, taskPeople, tasks, taskTags } from "@/db/schema";
 import { searchPatterns } from "@/features/search/lib/query";
 import { addDaysISO, dayBoundsIn } from "@/lib/dates";
 import {
@@ -139,6 +139,21 @@ function filterConditions(ctx: BrowseCtx, f: TaskFilters): SQL[] {
     );
   }
 
+  if (f.meeting.length) {
+    // Made from the meeting's notes (tasks.meetingId) or attached to it (task_meetings).
+    out.push(
+      or(
+        inArray(tasks.meetingId, f.meeting),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(taskMeetings)
+            .where(and(eq(taskMeetings.taskId, tasks.id), inArray(taskMeetings.meetingId, f.meeting))),
+        ),
+      )!,
+    );
+  }
+
   if (f.tag.length) {
     out.push(
       exists(
@@ -220,12 +235,14 @@ export async function browseTasks(
 export type TaskFilterOptions = {
   projects: { id: string; name: string; color: string; status: string }[];
   people: { id: string; name: string; isTeam: boolean }[];
+  /** Newest first. */
+  meetings: { id: string; title: string; date: string }[];
   tags: { id: string; name: string }[];
 };
 
-/** Choices for the project, people and tag filters (names only). */
+/** Choices for the project, people, meeting and tag filters (names only). */
 export async function getTaskFilterOptions(ctx: Pick<UserContext, "userId">): Promise<TaskFilterOptions> {
-  const [projectRows, peopleRows, tagRows] = await Promise.all([
+  const [projectRows, peopleRows, meetingRows, tagRows] = await Promise.all([
     db
       .select({ id: projects.id, name: projects.name, color: projects.color, status: projects.status })
       .from(projects)
@@ -237,10 +254,16 @@ export async function getTaskFilterOptions(ctx: Pick<UserContext, "userId">): Pr
       .where(eq(people.userId, ctx.userId))
       .orderBy(asc(people.name)),
     db
+      .select({ id: meetings.id, title: meetings.title, date: meetings.date })
+      .from(meetings)
+      .where(eq(meetings.userId, ctx.userId))
+      .orderBy(desc(meetings.date), desc(meetings.createdAt))
+      .limit(500),
+    db
       .select({ id: tags.id, name: tags.name })
       .from(tags)
       .where(eq(tags.userId, ctx.userId))
       .orderBy(asc(tags.name)),
   ]);
-  return { projects: projectRows, people: peopleRows, tags: tagRows };
+  return { projects: projectRows, people: peopleRows, meetings: meetingRows, tags: tagRows };
 }

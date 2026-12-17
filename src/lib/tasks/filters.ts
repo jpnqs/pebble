@@ -5,7 +5,7 @@
  *
  * URL format (every key optional, multiple values comma-separated, defaults left out):
  * `?q=gateway&status=open,done&list=active&when=overdue,today&due=none&focus=today&prio=2,3&est=short`
- * `&project=<id>,none&person=<id>&role=waiting_on&tag=<id>&repeat=yes&done=thisWeek&sort=due`
+ * `&project=<id>,none&person=<id>&role=waiting_on&meeting=<id>&tag=<id>&repeat=yes&done=thisWeek&sort=due`
  * (`done` also takes a custom range: `2026-12-01..2026-12-14`, either side may be empty).
  */
 import { addDaysISO, weekStartOf, type ISODate } from "@/lib/dates";
@@ -58,6 +58,8 @@ export type TaskFilters = {
   person: string[];
   /** Narrows `person` to one role; alone it means "anyone in that role". */
   role: PersonRole | null;
+  /** Meeting ids: tasks that came from, or are attached to, any of them. */
+  meeting: string[];
   tag: string[];
   repeat: RepeatOption | null;
   /** A `COMPLETED_PRESETS` value or "from..to" (ISO days, either side may be empty). */
@@ -77,6 +79,7 @@ export const EMPTY_FILTERS: TaskFilters = {
   project: [],
   person: [],
   role: null,
+  meeting: [],
   tag: [],
   repeat: null,
   completed: null,
@@ -96,6 +99,7 @@ export const FILTER_KEYS = [
   "project",
   "person",
   "role",
+  "meeting",
   "tag",
   "repeat",
   "completed",
@@ -115,6 +119,7 @@ const PARAM: Record<keyof TaskFilters, string> = {
   project: "project",
   person: "person",
   role: "role",
+  meeting: "meeting",
   tag: "tag",
   repeat: "repeat",
   completed: "done",
@@ -192,6 +197,7 @@ export function parseFilters(params: FilterParams): TaskFilters {
     project: ids(list(params, PARAM.project), [NO_PROJECT]),
     person: ids(list(params, PARAM.person)),
     role: single(ROLES, get(params, PARAM.role)),
+    meeting: ids(list(params, PARAM.meeting)),
     tag: ids(list(params, PARAM.tag)),
     repeat: single(REPEAT_OPTIONS, get(params, PARAM.repeat)),
     completed: parseCompleted(get(params, PARAM.completed)),
@@ -364,12 +370,12 @@ export function stillMatches(task: { status: TaskStatus; list: TaskListKind }, f
 }
 
 /**
- * Drops project, person and tag ids the user doesn't have (deleted since a view was bookmarked), so
+ * Drops project, person, meeting and tag ids the user doesn't have (deleted since a view was bookmarked), so
  * a stale link shows what it still can instead of an unnamed filter that matches nothing.
  */
 export function pruneUnknownIds(
   filters: TaskFilters,
-  known: { projects: readonly { id: string }[]; people: readonly { id: string }[]; tags: readonly { id: string }[] },
+  known: { projects: readonly { id: string }[]; people: readonly { id: string }[]; meetings: readonly { id: string }[]; tags: readonly { id: string }[] },
 ): TaskFilters {
   const has = (list: readonly { id: string }[]) => {
     const ids = new Set(list.map((x) => x.id));
@@ -377,11 +383,13 @@ export function pruneUnknownIds(
   };
   const project = has(known.projects);
   const person = has(known.people);
+  const meeting = has(known.meetings);
   const tag = has(known.tags);
   return {
     ...filters,
     project: filters.project.filter((id) => id === NO_PROJECT || project(id)),
     person: filters.person.filter(person),
+    meeting: filters.meeting.filter(meeting),
     tag: filters.tag.filter(tag),
   };
 }

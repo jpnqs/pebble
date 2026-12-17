@@ -31,7 +31,7 @@ describe("parseFilters", () => {
     const f = parseFilters(
       new URLSearchParams(
         `q=gateway memo&status=done,open&list=active&when=today,overdue&due=none&focus=today&prio=3,2` +
-          `&est=short&project=${P1},none&person=${P2}&role=waiting_on&tag=${P1}&repeat=yes&done=thisWeek&sort=due`,
+          `&est=short&project=${P1},none&person=${P2}&role=waiting_on&meeting=${P2}&tag=${P1}&repeat=yes&done=thisWeek&sort=due`,
       ),
     );
     expect(f).toEqual<TaskFilters>({
@@ -46,6 +46,7 @@ describe("parseFilters", () => {
       project: [P1, "none"],
       person: [P2],
       role: "waiting_on",
+      meeting: [P2],
       tag: [P1],
       repeat: "yes",
       completed: "thisWeek",
@@ -63,7 +64,7 @@ describe("parseFilters", () => {
 
   it("ignores invalid values instead of failing", () => {
     const f = parseFilters(
-      new URLSearchParams("status=open,nope&prio=7,a,2&focus=always&sort=random&role=boss&project=<script>&done=lastYear"),
+      new URLSearchParams("status=open,nope&prio=7,a,2&focus=always&sort=random&role=boss&project=<script>&meeting=<b>,ok-id,a b&done=lastYear"),
     );
     expect(f.status).toEqual(["open"]);
     expect(f.priority).toEqual([2]);
@@ -71,6 +72,7 @@ describe("parseFilters", () => {
     expect(f.sort).toBe("updated");
     expect(f.role).toBeNull();
     expect(f.project).toEqual([]);
+    expect(f.meeting).toEqual(["ok-id"]);
     expect(f.completed).toBeNull();
   });
 
@@ -200,11 +202,12 @@ describe("date ranges", () => {
 
 describe("pruneUnknownIds", () => {
   it("keeps known ids and 'no project', drops the rest", () => {
-    const f: TaskFilters = { ...EMPTY_FILTERS, project: [P1, P2, "none"], person: [P1, P2], tag: [P2] };
-    expect(pruneUnknownIds(f, { projects: [{ id: P1 }], people: [{ id: P2 }], tags: [] })).toEqual({
+    const f: TaskFilters = { ...EMPTY_FILTERS, project: [P1, P2, "none"], person: [P1, P2], tag: [P2], meeting: [P1, P2] };
+    expect(pruneUnknownIds(f, { projects: [{ id: P1 }], people: [{ id: P2 }], meetings: [{ id: P1 }], tags: [] })).toEqual({
       ...f,
       project: [P1, "none"],
       person: [P2],
+      meeting: [P1],
       tag: [],
     });
   });

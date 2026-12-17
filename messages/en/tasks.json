@@ -235,6 +235,7 @@
       "project": "Project",
       "person": "People",
       "role": "Role",
+      "meeting": "Meetings",
       "tag": "Tags",
       "repeat": "Recurring",
       "completed": "Completed",
@@ -294,6 +295,10 @@
       "any": "Any role",
       "related": "Related",
       "waiting_on": "Waiting on"
+    },
+    "meeting": {
+      "search": "Find a meeting…",
+      "empty": "No meetings yet."
     },
     "tag": {
       "empty": "No tags yet."

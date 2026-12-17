@@ -47,6 +47,7 @@ const BAR_KEYS = [
   "estimate",
   "project",
   "person",
+  "meeting",
   "tag",
   "repeat",
   "completed",
@@ -54,8 +55,9 @@ const BAR_KEYS = [
 type BarKey = (typeof BAR_KEYS)[number];
 
 /** Option lists and single/multi choice of every bar filter. */
-function useFilterOptions(options: TaskFilterOptions) {
+function useFilterOptions(options: TaskFilterOptions, today: string) {
   const t = useTranslations("tasks.all");
+  const dayLabel = useDayLabel(today);
   const enumOptions = <V extends string | number>(key: string, values: readonly V[]): Option[] =>
     values.map((v) => ({ value: String(v), label: t(`${key}.${v}` as never) }));
 
@@ -77,6 +79,7 @@ function useFilterOptions(options: TaskFilterOptions) {
       })),
     ],
     person: options.people.map((p) => ({ value: p.id, label: p.name, hint: p.isTeam ? t("person.team") : undefined })),
+    meeting: options.meetings.map((m) => ({ value: m.id, label: m.title, hint: dayLabel(m.date) })),
     tag: options.tags.map((tag) => ({ value: tag.id, label: tag.name })),
     repeat: enumOptions("repeat", REPEAT_OPTIONS),
     completed: enumOptions("completed", COMPLETED_PRESETS),
@@ -84,7 +87,7 @@ function useFilterOptions(options: TaskFilterOptions) {
 }
 
 const SINGLE: ReadonlySet<BarKey> = new Set(["focus", "repeat", "completed"]);
-const SEARCHABLE: ReadonlySet<BarKey> = new Set(["project", "person", "tag"]);
+const SEARCHABLE: ReadonlySet<BarKey> = new Set(["project", "person", "meeting", "tag"]);
 
 /** Selected values of a bar filter as strings (for the option lists). */
 function selectedValues(filters: TaskFilters, key: BarKey): string[] {
@@ -115,9 +118,14 @@ export function AllTasksFilterBar({
   onChange: (next: TaskFilters) => void;
 }) {
   const t = useTranslations("tasks.all");
-  const lists = useFilterOptions(options);
+  const lists = useFilterOptions(options, today);
   const dayLabel = useDayLabel(today);
   const inlineDay = useDayLabel(today, { inline: true });
+  const searchPlaceholders: Partial<Record<BarKey, string>> = {
+    project: t("project.search"),
+    person: t("person.search"),
+    meeting: t("meeting.search"),
+  };
 
   /** What an active filter is set to, in words ("Open, Done"); null when it isn't set. */
   function summary(key: BarKey): string | null {
@@ -156,8 +164,8 @@ export function AllTasksFilterBar({
           options={lists[key]}
           selected={selectedValues(filters, key)}
           searchable={SEARCHABLE.has(key)}
-          searchPlaceholder={key === "project" ? t("project.search") : key === "person" ? t("person.search") : undefined}
-          emptyText={key === "tag" ? t("tag.empty") : t("noMatches")}
+          searchPlaceholder={searchPlaceholders[key]}
+          emptyText={key === "tag" ? t("tag.empty") : key === "meeting" && options.meetings.length === 0 ? t("meeting.empty") : t("noMatches")}
           onPick={(value) => onChange(pick(filters, key, value))}
           onClear={() => onChange(key === "person" ? { ...filters, person: [], role: null } : clearFilter(filters, key))}
           footer={
@@ -260,7 +268,7 @@ function FilterButton({
                         <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: projectColor(o.color) }} />
                       )}
                       <span className="truncate">{o.label}</span>
-                      {o.hint && <span className="text-xs text-muted-foreground">{o.hint}</span>}
+                      {o.hint && <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">{o.hint}</span>}
                       <Check className={cn("ml-auto", !on && "invisible")} />
                     </CommandItem>
                   );
