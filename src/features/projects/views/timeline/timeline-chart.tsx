@@ -41,6 +41,8 @@ const MS_H = 38;
 const HEAD_TOP_H = 26;
 const HEAD_BOTTOM_H = 28;
 const HEAD_H = HEAD_TOP_H + HEAD_BOTTOM_H;
+/** How far up into the header the "Today" pill starts; the rest hangs over the first row. */
+const PILL_DROP = 8;
 const BAR_H = 26;
 /** Dated tasks shown under an expanded phase before "+ N more". */
 const TASK_ROWS_MAX = 25;
@@ -333,18 +335,15 @@ export function TimelineChart({
     >
       {/* Header: two rows, by zoom level */}
       <div className="sticky top-0 z-30 flex border-b bg-card" style={{ height: HEAD_H }}>
-        <div data-timeline-label-col className="sticky left-0 z-40 flex w-(--label-w) shrink-0 items-end border-r bg-card px-3 pb-1.5 text-xs font-medium text-muted-foreground">
+        <div data-timeline-label-col className="sticky left-0 z-40 -mb-px flex w-(--label-w) shrink-0 items-end border-r border-b bg-card px-3 pb-1.5 text-xs font-medium text-muted-foreground">
           {t("columnPhases")}
         </div>
         <div className="relative shrink-0" style={{ width: scale.width }}>
           <HeaderCells scale={scale} weekStartsOn={weekStartsOn} />
           {todayX !== null && (
-            <span
-              className="absolute z-[8] -translate-x-1/2 rounded-full bg-primary px-1.5 py-px text-[10px] leading-4 font-medium text-primary-foreground shadow-xs"
-              style={{ left: todayX, top: HEAD_H - 8 }}
-            >
-              {t("today")}
-            </span>
+            <div className="pointer-events-none absolute inset-x-0 top-0 -bottom-px overflow-hidden">
+              <TodayPill x={todayX} top={HEAD_H - PILL_DROP} />
+            </div>
           )}
         </div>
       </div>
@@ -419,6 +418,12 @@ export function TimelineChart({
           <GridLines scale={scale} weekStartsOn={weekStartsOn} />
           {todayX !== null && (
             <span className="pointer-events-none absolute top-0 bottom-0 z-[5] w-px bg-primary/70" style={{ left: todayX }} />
+          )}
+          {/* The part of the pill below the header: in here it slides under the phase names, which the header would paint over. */}
+          {todayX !== null && (
+            <div aria-hidden className="pointer-events-none sticky z-[8] h-0" style={{ top: HEAD_H }}>
+              <TodayPill x={todayX} top={-PILL_DROP} />
+            </div>
           )}
 
           <Arrows model={model} rows={rows} scale={scale} selected={selected} height={bodyH} sliding={sliding} liftedId={sortId} />
@@ -982,5 +987,18 @@ function Arrows({
         </g>
       ))}
     </svg>
+  );
+}
+
+/** Drawn twice at the same spot: once cut off at the header's edge, once below it (see the chart area). */
+function TodayPill({ x, top }: { x: number; top: number }) {
+  const t = useTranslations("projects.timeline");
+  return (
+    <span
+      className="absolute z-[8] -translate-x-1/2 rounded-full bg-primary px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-primary-foreground shadow-xs"
+      style={{ left: x, top }}
+    >
+      {t("today")}
+    </span>
   );
 }
