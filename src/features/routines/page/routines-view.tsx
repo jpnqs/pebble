@@ -8,6 +8,9 @@ import {
   Inbox,
   ListChecks,
   Moon,
+  Pause,
+  RotateCcw,
+  Settings2,
   MoreHorizontal,
   Pencil,
   Play,
@@ -21,19 +24,16 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import type { MenuEntry } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
+import { useLinkItems } from "@/components/item-menu/use-link-items";
 import { useDayLabel } from "@/features/tasks";
 import type { ISODate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { deleteRoutine, moveRoutine, restoreRoutine } from "../actions";
+import { deleteRoutine, moveRoutine, restoreRoutine, updateRoutine } from "../actions";
 import type { RhythmDay } from "../lib/rhythm";
 import type { BuiltinKey } from "../lib/steps";
 import { weekdayName } from "../lib/weekday";
@@ -63,6 +63,7 @@ export function RoutinesView({
   custom: (RoutineListItem & { routine: EditableRoutine & { id: string } })[];
 }) {
   const t = useTranslations("routines");
+  const router = useRouter();
   const [editing, setEditing] = useState<EditableRoutine | null>(null);
   const [deleted, setDeleted] = useState<string[]>([]);
   const visible = custom.filter((c) => !deleted.includes(c.routine.id));
@@ -101,6 +102,15 @@ export function RoutinesView({
     });
   }
 
+  async function setActive(routine: EditableRoutine & { id: string }, active: boolean, withUndo = true) {
+    const res = await updateRoutine(routine.id, { active });
+    if (!res.ok) return void toast.error(t("page.error"));
+    if (!withUndo) return;
+    toast(t(active ? "page.resumed" : "page.paused"), {
+      action: { label: t("card.undo"), onClick: () => void setActive(routine, !active, false) },
+    });
+  }
+
   async function move(id: string, dir: "up" | "down") {
     const res = await moveRoutine(id, dir);
     if (!res.ok) toast.error(t("page.error"));
@@ -122,6 +132,12 @@ export function RoutinesView({
               meta={`${t(`durations.${b.key}`)} · ${when(b.key)}`}
               today={today}
               item={b}
+              // Only these three have a time of their own.
+              extra={
+                b.key === "morning" || b.key === "evening" || b.key === "weekly"
+                  ? [[{ id: "time", label: t("page.changeTime"), icon: Settings2, onSelect: () => router.push(b.key === "weekly" ? "/settings#planning" : "/settings#routines") }]]
+                  : []
+              }
             />
           ))}
         </div>
@@ -156,32 +172,23 @@ export function RoutinesView({
                   muted={!c.routine.active}
                   today={today}
                   item={c}
+                  editable
                   // Nothing to run yet: the button adds steps instead of opening an empty run.
                   onAddSteps={c.routine.steps.length === 0 ? () => setEditing(c.routine) : undefined}
-                  menu={
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={t("page.more")} className="size-10 text-muted-foreground md:size-8">
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setEditing(c.routine)}>
-                          <Pencil /> {t("page.edit")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem disabled={i === 0} onSelect={() => void move(c.routine.id, "up")}>
-                          <ArrowUp /> {t("page.moveUp")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem disabled={i === visible.length - 1} onSelect={() => void move(c.routine.id, "down")}>
-                          <ArrowDown /> {t("page.moveDown")}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onSelect={() => void remove(c.routine.id)}>
-                          <Trash2 /> {t("page.delete")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  }
+                  extra={[
+                    [
+                      { id: "edit", label: t("page.edit"), icon: Pencil, onSelect: () => setEditing(c.routine) },
+                      {
+                        id: "active",
+                        label: t(c.routine.active ? "page.pause" : "page.resume"),
+                        icon: c.routine.active ? Pause : RotateCcw,
+                        onSelect: () => void setActive(c.routine, !c.routine.active),
+                      },
+                      { id: "up", label: t("page.moveUp"), icon: ArrowUp, disabled: i === 0, onSelect: () => void move(c.routine.id, "up") },
+                      { id: "down", label: t("page.moveDown"), icon: ArrowDown, disabled: i === visible.length - 1, onSelect: () => void move(c.routine.id, "down") },
+                    ],
+                    [{ id: "delete", label: t("page.delete"), icon: Trash2, destructive: true, onSelect: () => void remove(c.routine.id) }],
+                  ]}
                 />
               ))}
             </AnimatePresence>
@@ -214,7 +221,8 @@ function RoutineCard({
   meta,
   today,
   item,
-  menu,
+  extra,
+  editable = false,
   muted,
   onAddSteps,
 }: {
@@ -226,15 +234,29 @@ function RoutineCard({
   meta: string;
   today: ISODate;
   item: RoutineListItem;
-  menu?: React.ReactNode;
+  /** Menu groups below "Start". A routine of one's own also gets a "⋯" button. */
+  extra: MenuEntry[][];
+  editable?: boolean;
   muted?: boolean;
   onAddSteps?: () => void;
 }) {
   const t = useTranslations("routines.page");
   const dayLabel = useDayLabel(today);
+  const link = useLinkItems();
+  const menu = useItemMenu(() => ({
+    title: name,
+    about: meta,
+    groups: [
+      onAddSteps
+        ? [{ id: "steps", label: t("addSteps"), icon: Plus, onSelect: onAddSteps }]
+        : link(href).filter((x) => x.id === "open").map((x) => ({ ...x, label: t("start"), icon: Play })),
+      ...extra,
+    ],
+  }));
   return (
     <motion.article
       layout
+      {...menu.props}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
@@ -249,7 +271,11 @@ function RoutineCard({
           <h3 className="truncate font-medium">{name}</h3>
           <p className="text-sm text-muted-foreground">{blurb}</p>
         </div>
-        {menu}
+        {editable && (
+          <Button variant="ghost" size="icon" aria-label={t("more")} {...menu.trigger} className="size-10 text-muted-foreground md:size-8">
+            <MoreHorizontal />
+          </Button>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">{meta}</p>
       <div className="mt-auto flex items-end justify-between gap-3">
