@@ -185,6 +185,14 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   - Tokens cost the user money: only on a click, send the minimum (titles and names, not whole records), effort `low`,
     a tight `maxTokens`, one request per action. Save results that are worth keeping (meeting/project summaries with a
     `notesFingerprint` from `lib/ai/fingerprint.ts`, so a stale summary is flagged instead of re-asked).
+- **Context menus** (`components/item-menu/`): every item people act on has one: right-click, a hold on touch screens, `Shift+F10` /
+  the menu key. One list of actions (`MenuContent`), two looks: a menu at the pointer, or a bottom sheet on touch. Give an item its
+  menu with `useItemMenu(() => content)`: spread `props` on its outermost element and `trigger` on its "⋯" button, so both open the
+  same list (no separate dropdown). `ItemMenuHost` in the shell renders the one open menu and handles the key. Pass `selected` in
+  lists with a J/K selection (the key then acts on the highlight) and `draggable` where a hold picks the item up (the menu opens
+  when it's let go in place). Links get `useLinkItems()` (Open, Open in new tab), because our menu replaces the browser's.
+  Tasks always use `useTaskMenu(ctx)`; a list adds its own entries with `menuExtra`. A new task action goes there. Menus are never
+  the only way to do something, and text fields keep the browser's menu.
 - **Voice input:** use `<MicButton onFinal={…} />` (`components/mic-button.tsx`, Web Speech API, renders nothing where
   unsupported). Quick add opened with `openQuickAdd("", undefined, { voice: true })` listens and adds on silence (`V`).
 - **Naming:** in the UI the assistant and the mascot are both **Pebble**. Never show "Claude" or "Buddy" to users
@@ -299,8 +307,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     the pointer (or the selected phase / today) in place. Keys `+`, `-`, `0` (fit); Ctrl + wheel.
   - **Row order:** `usePhaseSort()` drags a row (grip on touch, grip or name with a mouse; Esc cancels, edges scroll);
     `dropIndex()` / `movePhaseTo()` are the pure rules and `setPhaseOrder()` saves. Rows keep their DOM order while they slide.
-  - **Context menu** (`timeline-menu.tsx`): one action list (`useMenuContent()`), two looks: a menu at the pointer for right-click and
-    `Shift+F10`, a bottom sheet for a long press (`useMenuGesture()`) and the "⋯" button on touch. What was hit comes from
+  - **Context menu** (the shared `ItemMenu` and `useMenuGesture()`, see **Context menus**, with its own state and keys): one
+    action list (`useMenuContent()`). What was hit comes from
     `data-timeline-menu="<kind>:<id>"`; anything else is the chart, with the day under the pointer. A new timeline action gets an
     entry in `use-menu-content.ts`, so both looks have it.
   - **Drag to scroll** (`useDragScroll()`): empty space and the date header scroll the chart with the mouse. Anything new on the chart

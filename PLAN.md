@@ -280,7 +280,9 @@ Tables:
    `J`/`K` + `←/→` (`Shift` a week, `Alt` the end) + `Enter`, ✅ palette "Add phase / Add milestone / Show project
    timeline", ✅ "Phase" field in the task detail, ✅ context menu (right-click, `Shift+F10`, long press),
    ⏳ baselines, ⏳ phase templates
-16. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
+16. **Context menus** ✅ on tasks (every list, week, board, Today timeline), board columns, projects, decisions, people, waiting items,
+   meetings, routines, saved views, subtasks and navigation: right-click, hold on touch, `Shift+F10`; one shared menu (`components/item-menu/`)
+17. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks
    (Someday's "Let go" already cancels)
