@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemMenuHost } from "@/components/item-menu/host";
 import { Buddy } from "@/features/buddy/buddy";
 import { BuddyChat } from "@/features/buddy/chat/buddy-chat";
 import { InstallDialog } from "@/features/buddy/install-dialog";
@@ -55,6 +56,7 @@ export function AppShell({
         <ShortcutsDialog />
         <QuickAddHost />
         <TaskDetailHost />
+        <ItemMenuHost />
         <SettingsHost />
         <Buddy />
         <BuddyChat />

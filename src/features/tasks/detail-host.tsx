@@ -91,7 +91,7 @@ export function TaskDetailHost() {
           onInteractOutside={(e) => {
             // Clicking another task (or a toast) switches/keeps the panel instead of closing it.
             const target = e.target as HTMLElement | null;
-            if (target?.closest("[data-task-row], [data-sonner-toaster], [data-radix-popper-content-wrapper]")) {
+            if (target?.closest("[data-task-row], [data-sonner-toaster], [data-radix-popper-content-wrapper], [data-item-menu-sheet]")) {
               e.preventDefault();
             }
             // The command palette acts on the open task ("Attach to meeting…"), so it keeps the panel.

@@ -2,5 +2,11 @@
   "appName": "Pebble",
   "tagline": "A calm planner for your days, weeks and projects.",
   "comingSoon": "This view arrives in a later phase.",
-  "loading": "Loading…"
+  "loading": "Loading…",
+  "menu": {
+    "label": "Actions",
+    "back": "Back",
+    "open": "Open",
+    "newTab": "Open in new tab"
+  }
 }

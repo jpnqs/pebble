@@ -3,6 +3,7 @@
   "palette": "Open command palette",
   "quickAdd": "Quick add",
   "help": "Show this help",
+  "itemMenu": "Actions for the selected item (or right-click, or hold)",
   "focusMode": "Focus mode on / off",
   "voiceAdd": "Add a task by voice",
   "buddyChat": "Chat with Pebble",
@@ -31,7 +32,6 @@
     "timelineResize": "Timeline: change the end of a phase (Alt)",
     "timelineEdit": "Timeline: edit the selected phase or milestone",
     "timelineReorder": "Timeline: move a phase to another row",
-    "timelineMenu": "Timeline: actions menu (or right-click)",
     "timelineZoom": "Timeline: zoom in, out, show the whole plan",
     "timelineFull": "Timeline: use the full window",
     "timelineExport": "Timeline: export"

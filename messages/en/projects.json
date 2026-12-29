@@ -247,9 +247,7 @@
     },
     "quarter": "Q{n}",
     "menu": {
-      "label": "Actions",
       "open": "More actions",
-      "back": "Back",
       "timeline": "Timeline",
       "edit": "Edit…",
       "addTask": "Add task…",

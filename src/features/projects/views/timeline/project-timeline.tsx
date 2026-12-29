@@ -67,13 +67,13 @@ import {
   type TimelineErrorCode,
   type TimelineResult,
 } from "../../timeline-actions";
+import { ItemMenu, type MenuState } from "@/components/item-menu/menu";
+import { useMenuGesture } from "@/components/item-menu/use-menu-gesture";
 import { TimelineChart, type Selection } from "./timeline-chart";
 import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
-import { TimelineMenu, type MenuState, type MenuTarget } from "./timeline-menu";
 import { useFullWindow } from "./use-full-window";
-import { useMenuContent } from "./use-menu-content";
+import { useMenuContent, type MenuTarget } from "./use-menu-content";
 import { useDragScroll } from "./use-drag-scroll";
-import { useMenuGesture } from "./use-menu-gesture";
 
 type ChartTask = TimelineData["tasks"][number];
 
@@ -294,7 +294,7 @@ export function ProjectTimeline({
 
   // ── Context menu ───────────────────────────────────────────────────────────
 
-  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [menu, setMenu] = useState<(MenuState & { target: MenuTarget }) | null>(null);
 
   function openMenu(target: MenuTarget, x: number, y: number, touch: boolean) {
     // The menu acts on what is highlighted, so highlight what it acts on.
@@ -1142,7 +1142,7 @@ export function ProjectTimeline({
         />
       </div>
       <p className={cn("hidden text-xs text-muted-foreground pointer-fine:block", full && "shrink-0 max-md:hidden!")}>{t("hint")}</p>
-      {menu && menuContent && <TimelineMenu state={menu} content={menuContent} onClose={() => setMenu((m) => m && { ...m, open: false })} />}
+      {menu && menuContent && <ItemMenu state={menu} content={menuContent} onClose={() => setMenu((m) => m && { ...m, open: false })} />}
       {exporting && (
         <TimelineExportDialog
           title={projectName}

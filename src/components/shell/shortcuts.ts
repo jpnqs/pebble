@@ -9,6 +9,7 @@ export const SHORTCUTS = {
   quickAdd: "q",
   quickAddAlt: "n",
   help: "?",
+  itemMenu: "shift+f10",
   focusMode: "z",
   voiceAdd: "v",
   buddyChat: "b",

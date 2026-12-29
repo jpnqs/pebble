@@ -177,6 +177,20 @@
  * parent's size, so without the exception a big title would shrink to 16px.
  */
 @media (pointer: coarse) {
+  /* Items with a context menu are held to open it: no text selection, link preview or link drag instead. */
+  [data-item-menu] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  [data-item-menu]:is(a),
+  [data-item-menu] a {
+    -webkit-user-drag: none;
+  }
+  [data-item-menu] :is(input, textarea) {
+    user-select: text;
+    -webkit-user-select: text;
+  }
   :is(
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
     textarea,

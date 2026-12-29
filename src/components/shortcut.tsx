@@ -11,6 +11,7 @@ const LABELS: Record<string, [mac: string, other: string]> = {
   alt: ["⌥", "Alt"],
   enter: ["↵", "Enter"],
   escape: ["Esc", "Esc"],
+  delete: ["⌦", "Del"],
 };
 
 /** Renders a hotkey combo (same syntax as `useHotkeys`) as keycaps. */

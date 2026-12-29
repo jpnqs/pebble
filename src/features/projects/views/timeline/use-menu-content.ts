@@ -28,6 +28,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { MenuContent, MenuEntry, MenuItem } from "@/components/item-menu/menu";
 import { projectColor } from "@/features/tasks";
 import { PROJECT_COLORS } from "../../lib/colors";
 import {
@@ -47,7 +48,9 @@ import {
   type Zoom,
 } from "../../lib/timeline";
 import { formatDay } from "../../lib/timeline-labels";
-import type { MenuContent, MenuEntry, MenuItem, MenuTarget } from "./timeline-menu";
+
+/** What was right-clicked or held: a thing on the chart, or the chart itself. `day` is the day under the pointer. */
+export type MenuTarget = { kind: "phase" | "milestone" | "task"; id: string; day: ISODate | null } | { kind: "chart"; day: ISODate | null };
 
 export type MenuActions = {
   edit: (sel: { kind: "phase" | "milestone"; id: string }) => void;

@@ -18,10 +18,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import type { ISODate } from "../../lib/timeline";
-
-/** What was right-clicked or held: a thing on the chart, or the chart itself. `day` is the day under the pointer. */
-export type MenuTarget = { kind: "phase" | "milestone" | "task"; id: string; day: ISODate | null } | { kind: "chart"; day: ISODate | null };
 
 export type MenuItem = {
   id: string;
@@ -41,20 +37,39 @@ export type MenuEntry = MenuItem | MenuSub;
 /** Groups are separated by a line; empty ones are skipped. */
 export type MenuContent = { title: string; about?: string; groups: MenuEntry[][] };
 
-export type MenuState = { open: boolean; nonce: number; x: number; y: number; touch: boolean; target: MenuTarget };
+/** Where the menu is and which look it has; `nonce` changes with every opening. */
+export type MenuState = { open: boolean; nonce: number; x: number; y: number; touch: boolean };
 
 const isSub = (e: MenuEntry): e is MenuSub => "items" in e;
 
 /** One list of actions, two looks: a menu at the pointer for a mouse or the keyboard, a bottom sheet with big rows for touch. */
-export function TimelineMenu({ state, content, onClose }: { state: MenuState; content: MenuContent; onClose: () => void }) {
+export function ItemMenu({ state, content, onClose }: { state: MenuState; content: MenuContent; onClose: () => void }) {
   const props = { state, content: { ...content, groups: content.groups.filter((g) => g.length > 0) }, onClose };
   // A new key per opening: a second right-click elsewhere opens a fresh menu there.
   return state.touch ? <TouchMenu key={state.nonce} {...props} /> : <PointerMenu key={state.nonce} {...props} />;
 }
 
+/**
+ * Where the keyboard was before the menu opened. Focus goes back there when the menu closes, unless
+ * the chosen action already moved it (a name field) or opened something: an editor or date picker
+ * closes as soon as focus lands outside it.
+ */
+function useFocusReturn() {
+  const [before] = useState(() => document.activeElement);
+  return () => {
+    const now = document.activeElement;
+    if (now && now !== document.body && now.isConnected && !now.closest('[role="menu"], [data-item-menu-sheet]')) return;
+    if (!(before instanceof HTMLElement) || before === document.body || !before.isConnected) return;
+    const opened = [...document.querySelectorAll('[role="dialog"][data-state="open"]:not([data-item-menu-sheet])')];
+    if (opened.some((el) => !el.contains(before))) return;
+    before.focus({ preventScroll: true });
+  };
+}
+
 type LookProps = { state: MenuState; content: MenuContent; onClose: () => void };
 
 function PointerMenu({ state, content, onClose }: LookProps) {
+  const returnFocus = useFocusReturn();
   return (
     // Not modal, so a right-click elsewhere moves the menu instead of only closing it.
     <DropdownMenu modal={false} open={state.open} onOpenChange={(open) => !open && onClose()}>
@@ -66,8 +81,11 @@ function PointerMenu({ state, content, onClose }: LookProps) {
         sideOffset={2}
         collisionPadding={8}
         className="w-60"
-        // The trigger is only a point; focus stays with whatever the action opened, or goes nowhere.
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        // The trigger is only a point: focus stays with whatever the action opened, or goes back.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocus();
+        }}
         onContextMenu={(e) => e.preventDefault()}
       >
         <DropdownMenuLabel className="truncate">{content.title}</DropdownMenuLabel>
@@ -109,6 +127,7 @@ function PointerItem({ item }: { item: MenuItem }) {
     return (
       <DropdownMenuCheckboxItem checked={item.checked} disabled={item.disabled} onSelect={item.onSelect}>
         {inside}
+        {item.shortcut && <Shortcut keys={item.shortcut} className="ml-2 shrink-0" />}
       </DropdownMenuCheckboxItem>
     );
   }
@@ -129,7 +148,8 @@ const ROW =
   "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base outline-none active:bg-accent focus-visible:bg-accent disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0";
 
 function TouchMenu({ state, content, onClose }: LookProps) {
-  const t = useTranslations("projects.timeline.menu");
+  const t = useTranslations("common.menu");
+  const returnFocus = useFocusReturn();
   const [subId, setSubId] = useState<string | null>(null);
   // Runs once the sheet is gone, so an editor or dialog it opens isn't closed along with it.
   const chosen = useRef<(() => void) | null>(null);
@@ -158,6 +178,7 @@ function TouchMenu({ state, content, onClose }: LookProps) {
       <SheetContent
         side="bottom"
         showCloseButton={false}
+        data-item-menu-sheet
         className="outline-none max-h-[80dvh] gap-0 rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         onOpenAutoFocus={(e) => {
           // No highlighted first row under the finger; the sheet itself takes the focus.
@@ -166,6 +187,7 @@ function TouchMenu({ state, content, onClose }: LookProps) {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
+          returnFocus();
           chosen.current?.();
           chosen.current = null;
         }}
