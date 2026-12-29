@@ -17,15 +17,27 @@ import { FocusModeBar } from "./focus-mode-bar";
 import { GlobalHotkeys } from "./global-hotkeys";
 import { MobileTabBar, MobileTopBar } from "./mobile-nav";
 import type { NavLayout } from "./nav-layout";
+import { NavCountsProvider, type NavCounts } from "./nav-counts";
 import { NavLayoutProvider } from "./nav-layout-context";
 import { ShellProvider, type ShellUser } from "./shell-context";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 
-export function AppShell({ user, nav, children }: { user: ShellUser; nav: NavLayout; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  nav,
+  counts,
+  children,
+}: {
+  user: ShellUser;
+  nav: NavLayout;
+  counts: NavCounts;
+  children: React.ReactNode;
+}) {
   return (
     <ShellProvider user={user}>
       <NavLayoutProvider initial={nav}>
+        <NavCountsProvider counts={counts}>
         <div className="flex min-h-dvh">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -52,6 +64,7 @@ export function AppShell({ user, nav, children }: { user: ShellUser; nav: NavLay
         <ConnectionsHost />
         <MindfulHost />
         <CheckInHost />
+        </NavCountsProvider>
       </NavLayoutProvider>
     </ShellProvider>
   );

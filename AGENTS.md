@@ -103,7 +103,8 @@ src/
   lib/tasks/saved-views.ts  All tasks saved views (normalizeSavedViews; stored in user_settings.savedViews)
   lib/page-title.ts         page <title>s from messages/en/titles.json (`export const metadata = pageTitle("today")`)
   features/projects/lib/board.ts  kanban rules (default columns, which column a task shows in, reorder, delete fallback; pure, tested)
-  features/projects/lib/timeline.ts  Gantt rules (day maths, date <-> x for weeks/months, fit range, push-along of dependents, cycles, progress; pure, tested)
+  features/projects/lib/timeline.ts  Gantt rules (day maths, date <-> x for every zoom level, fit range, row order, push-along of dependents, cycles, progress; pure, tested)
+  features/projects/lib/timeline-export.ts  timeline export layout: pages of plain shapes for every format (pure, tested)
   features/review/lib/      recap maths, starting with "how it felt" (felt.ts, pure, tested)
   db/schema/                Drizzle tables (auth.ts, planner.ts), re-exported from index.ts
   i18n/                     next-intl request config + types
@@ -292,7 +293,23 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
   for arrows (no chart dependency); drags use pointer events and plan against the committed model (live push preview).
   Keys (only while the tab is open): `J`/`K` or `↑`/`↓` select, `←/→` a day, `Shift` a week, `Alt` the end, `Enter`/`E`
   edit, `Delete` remove. Palette "Add phase / Add milestone / Show project timeline" use `timelineOffer`
-  (`lib/timeline-view.ts`, registered by the tabs). A project with phases widens the page on every tab (`ProjectPageWidth`)
+  (`lib/timeline-view.ts`, registered by the tabs).
+  - **Zoom:** a `Zoom` is a `Detail` (`days` … `years`) or `fit`; `scaleFor()` makes the scale (fit squeezes the plan into the
+    measured width, short plans are filled up to it). Change it only through `zoomTo()` / `zoomBy()`, which keep the point under
+    the pointer (or the selected phase / today) in place. Keys `+`, `-`, `0` (fit); Ctrl + wheel.
+  - **Row order:** `usePhaseSort()` drags a row (grip on touch, grip or name with a mouse; Esc cancels, edges scroll);
+    `dropIndex()` / `movePhaseTo()` are the pure rules and `setPhaseOrder()` saves. Rows keep their DOM order while they slide.
+  - **Context menu** (`timeline-menu.tsx`): one action list (`useMenuContent()`), two looks: a menu at the pointer for right-click and
+    `Shift+F10`, a bottom sheet for a long press (`useMenuGesture()`) and the "⋯" button on touch. What was hit comes from
+    `data-timeline-menu="<kind>:<id>"`; anything else is the chart, with the day under the pointer. A new timeline action gets an
+    entry in `use-menu-content.ts`, so both looks have it.
+  - **Drag to scroll** (`useDragScroll()`): empty space and the date header scroll the chart with the mouse. Anything new on the chart
+    with a press of its own must match its `TAKEN` selector.
+  - **Full window** (`F`): the same component gets `fixed inset-0 z-[45]` (nothing remounts), `useFullWindow()` makes the page
+    behind it inert. It is no `role="dialog"`, so the timeline keys keep working.
+  - **Export** (`views/timeline/export/`, `Shift+E`): `drawTimeline()` returns pages of plain shapes; `render.ts` paints them on a
+    canvas (preview, PNG) or writes PDF (`pdf-lib`) and editable PowerPoint shapes (`pptxgenjs`), both loaded on demand, all in
+    the browser. A new style is a theme in `THEMES` plus a string; a new kind of shape needs a branch in all three writers. A project with phases widens the page on every tab (`ProjectPageWidth`)
   so switching tabs never moves the header.
 - **Meeting notes:** `Ctrl Enter` turns a line into a task, or records a decision when it starts with `!decision`
   (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).

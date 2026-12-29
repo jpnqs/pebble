@@ -1,6 +1,6 @@
 "use client";
 
-import { Diamond, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Diamond, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -84,6 +84,7 @@ export function PhaseEditor({
   dependsOn,
   progress,
   fresh,
+  onMove,
   onRename,
   onColor,
   onStart,
@@ -99,6 +100,8 @@ export function PhaseEditor({
   dependsOn: string[];
   progress: { done: number; total: number };
   fresh: boolean;
+  /** Moves the phase one row up (-1) or down (1). */
+  onMove: (dir: -1 | 1) => void;
   onRename: (name: string) => void;
   onColor: (color: string) => void;
   onStart: (day: ISODate) => void;
@@ -109,6 +112,8 @@ export function PhaseEditor({
   onDelete: () => void;
 }) {
   const t = useTranslations("projects.timeline.editor");
+  const row = phases.findIndex((p) => p.id === phase.id);
+  const tl = useTranslations("projects.timeline");
   const others = phases.filter((p) => p.id !== phase.id);
   const free = others.filter((p) => !dependsOn.includes(p.id));
 
@@ -143,10 +148,33 @@ export function PhaseEditor({
           />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        {t("length", { count: spanDays(phase.startDate, phase.endDate) })}
-        {progress.total > 0 && <> · {t("progress", { done: progress.done, total: progress.total })}</>}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {t("length", { count: spanDays(phase.startDate, phase.endDate) })}
+          {progress.total > 0 && <> · {t("progress", { done: progress.done, total: progress.total })}</>}
+        </p>
+        {others.length > 0 && (
+          <div className="flex shrink-0">
+            {([-1, 1] as const).map((dir) => {
+              const label = tl(dir === -1 ? "moveUp" : "moveDown", { name: phase.name });
+              return (
+                <Button
+                  key={dir}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={row === (dir === -1 ? 0 : phases.length - 1)}
+                  onClick={() => onMove(dir)}
+                  aria-label={label}
+                  title={label}
+                >
+                  {dir === -1 ? <ArrowUp /> : <ArrowDown />}
+                </Button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {others.length > 0 && (
         <div className="space-y-1.5">

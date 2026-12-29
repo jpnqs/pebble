@@ -25,6 +25,7 @@ import {
   MAX_PHASES,
   MIN_DAY,
   normalizeRange,
+  type PhaseOrder,
   planDependency,
   planPhaseChange,
   type TimelineChange,
@@ -241,6 +242,37 @@ export async function setPhaseDates(
       return { change, undo: invertChange(model, change) };
     });
     return ok(result);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Sets the row order of a project's phases. Returns the previous order (for undo, which is this same
+ * action again). Only phases of this project are touched.
+ */
+export async function setPhaseOrder(projectId: string, order: PhaseOrder[]): Promise<TimelineResult<PhaseOrder[]>> {
+  try {
+    const ctx = await getUserContext();
+    const project = await ownedProject(ctx.userId, projectId);
+    const data = z.array(z.object({ id: uuid, position: z.number().int().min(0).max(10_000) })).max(MAX_PHASES).parse(order);
+    const previous = await db.transaction(async (tx) => {
+      await lockProject(tx, project.id);
+      const rows = await tx
+        .select({ id: projectPhases.id, position: projectPhases.position })
+        .from(projectPhases)
+        .where(and(eq(projectPhases.userId, ctx.userId), eq(projectPhases.projectId, project.id)));
+      const mine = new Set(rows.map((r) => r.id));
+      for (const o of data) {
+        if (!mine.has(o.id)) continue;
+        await tx
+          .update(projectPhases)
+          .set({ position: o.position })
+          .where(and(eq(projectPhases.id, o.id), eq(projectPhases.userId, ctx.userId)));
+      }
+      return rows.filter((r) => data.some((o) => o.id === r.id));
+    });
+    return ok(previous);
   } catch (e) {
     return fail(e);
   }

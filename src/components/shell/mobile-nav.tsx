@@ -8,7 +8,8 @@ import { useState } from "react";
 import { Brand } from "@/components/brand";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { isActive, navItem } from "./nav";
+import { isActive, navItem, type NavItem } from "./nav";
+import { NavCountBadge, useNavCount } from "./nav-counts";
 import { moreKeys } from "./nav-layout";
 import { useNavLayout } from "./nav-layout-context";
 import { useQuickAdd } from "./quick-add";
@@ -35,6 +36,10 @@ export function MobileTopBar() {
       </div>
     </header>
   );
+}
+
+function TabCount({ navKey, inline }: { navKey: NavItem["key"]; inline?: boolean }) {
+  return <NavCountBadge value={useNavCount(navKey)} floating={!inline} />;
 }
 
 /** Mobile bottom tab bar plus floating quick-add button. */
@@ -74,7 +79,10 @@ export function MobileTabBar() {
                     active ? "text-primary" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className="size-5" />
+                  <span className="relative">
+                    <Icon className="size-5" />
+                    <TabCount navKey={item.key} />
+                  </span>
                   {t(`nav.${item.key}`)}
                 </Link>
               </li>
@@ -115,7 +123,8 @@ export function MobileTabBar() {
                     )}
                   >
                     <Icon className="size-5" />
-                    {t(`nav.${item.key}`)}
+                    <span className="flex-1">{t(`nav.${item.key}`)}</span>
+                    <TabCount navKey={item.key} inline />
                   </Link>
                 </li>
               );

@@ -134,7 +134,7 @@ async function ProjectData({ params }: { params: Promise<{ id: string }> }) {
         }
         decisions={<DecisionsLog projectId={project.id} decisions={decisions} today={ctx.today} />}
         timeline={
-          <ProjectTimeline projectId={project.id} data={timeline} today={ctx.today} weekStartsOn={ctx.weekStartsOn} />
+          <ProjectTimeline projectId={project.id} projectName={project.name} data={timeline} today={ctx.today} weekStartsOn={ctx.weekStartsOn} />
         }
       />
     </>

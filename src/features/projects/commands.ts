@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, Plus, Repeat } from "lucide-react";
+import { CalendarRange, Columns3, Diamond, Download, FolderOpen, FolderPlus, List, Maximize2, MoveHorizontal, MousePointerClick, Plus, Repeat, ZoomIn, ZoomOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -97,6 +97,64 @@ export function useProjectsCommands(): PaletteCommand[] {
             keywords: ["timeline", "gantt", "milestone", "plan", "add"],
             run: () => timelineOffer.ask("milestone"),
           } satisfies PaletteCommand,
+          {
+            id: "projects-timeline-full",
+            group: "actions",
+            label: t("timelineFull"),
+            icon: Maximize2,
+            keywords: ["timeline", "gantt", "fullscreen", "full window", "maximize", "big"],
+            shortcut: timeline.open ? "f" : undefined,
+            run: () => timelineOffer.ask("full"),
+          } satisfies PaletteCommand,
+          {
+            id: "projects-timeline-export",
+            group: "actions",
+            label: t("timelineExport"),
+            icon: Download,
+            keywords: ["timeline", "gantt", "export", "pdf", "powerpoint", "pptx", "slide", "image", "png", "download"],
+            shortcut: timeline.open ? "shift+e" : undefined,
+            run: () => timelineOffer.ask("export"),
+          } satisfies PaletteCommand,
+          ...(timeline.open
+            ? [
+                {
+                  id: "projects-timeline-menu",
+                  group: "actions",
+                  label: t("timelineMenu"),
+                  icon: MousePointerClick,
+                  keywords: ["timeline", "gantt", "menu", "context", "actions", "phase", "milestone"],
+                  shortcut: "shift+f10",
+                  run: () => timelineOffer.ask("menu"),
+                } satisfies PaletteCommand,
+                {
+                  id: "projects-timeline-fit",
+                  group: "actions",
+                  label: t("timelineFit"),
+                  icon: MoveHorizontal,
+                  keywords: ["timeline", "gantt", "zoom", "fit", "all", "overview"],
+                  shortcut: "0",
+                  run: () => timelineOffer.ask("fit"),
+                } satisfies PaletteCommand,
+                {
+                  id: "projects-timeline-zoom-in",
+                  group: "actions",
+                  label: t("timelineZoomIn"),
+                  icon: ZoomIn,
+                  keywords: ["timeline", "gantt", "zoom", "closer"],
+                  shortcut: "+",
+                  run: () => timelineOffer.ask("zoomIn"),
+                } satisfies PaletteCommand,
+                {
+                  id: "projects-timeline-zoom-out",
+                  group: "actions",
+                  label: t("timelineZoomOut"),
+                  icon: ZoomOut,
+                  keywords: ["timeline", "gantt", "zoom", "wider"],
+                  shortcut: "-",
+                  run: () => timelineOffer.ask("zoomOut"),
+                } satisfies PaletteCommand,
+              ]
+            : []),
         ]
       : []),
     ...(routineOffer

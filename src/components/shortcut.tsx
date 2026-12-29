@@ -22,7 +22,7 @@ export function Shortcut({ keys, className }: { keys: string; className?: string
       {steps.map((step, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="text-xs text-muted-foreground">·</span>}
-          {step.split("+").map((k) => (
+          {(step === "+" ? ["+"] : step.split("+")).map((k) => (
             <Kbd key={k}>{LABELS[k]?.[mac ? 0 : 1] ?? k.toUpperCase()}</Kbd>
           ))}
         </Fragment>

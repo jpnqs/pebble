@@ -1,6 +1,6 @@
 /**
- * Pure rules of a project's timeline (Gantt chart): day arithmetic, the date <-> x mapping for both
- * zooms, fitting the visible range, resizing, keyboard nudges, finish-to-start dependencies (cycle
+ * Pure rules of a project's timeline (Gantt chart): day arithmetic, the date <-> x mapping for every
+ * zoom level, fitting the visible range, resizing, keyboard nudges, finish-to-start dependencies (cycle
  * check, pushing dependents along) and progress. No React, no database: tested in timeline.test.ts.
  *
  * Days are ISO strings ("YYYY-MM-DD") in the user's timezone; a phase covers its start and end day
@@ -8,8 +8,13 @@
  */
 
 export type ISODate = string;
-export type Zoom = "weeks" | "months";
-export const ZOOMS: readonly Zoom[] = ["weeks", "months"];
+/** How fine the header and grid are. */
+export type Detail = "days" | "weeks" | "months" | "quarters" | "years";
+/** What the user picks: a fixed level, or "fit" (the whole plan in the space there is). */
+export type Zoom = Detail | "fit";
+/** Fine to coarse. */
+export const DETAILS: readonly Detail[] = ["days", "weeks", "months", "quarters", "years"];
+export const ZOOMS: readonly Zoom[] = [...DETAILS, "fit"];
 
 export type TimelinePhase = {
   id: string;
@@ -102,6 +107,23 @@ export function monthStart(day: ISODate): ISODate {
 export function monthEnd(day: ISODate): ISODate {
   const [y, m] = day.split("-").map(Number) as [number, number];
   return fromDayNumber(Math.round(Date.UTC(y, m, 1) / DAY_MS) - 1);
+}
+
+/** Quarter of a day, 1-4. */
+export function quarterOf(day: ISODate): number {
+  return Math.ceil(Number(day.slice(5, 7)) / 3);
+}
+
+export function quarterStart(day: ISODate): ISODate {
+  return `${day.slice(0, 4)}-${String(quarterOf(day) * 3 - 2).padStart(2, "0")}-01`;
+}
+
+function nextQuarter(day: ISODate): ISODate {
+  return addDays(monthEnd(`${day.slice(0, 4)}-${String(quarterOf(day) * 3).padStart(2, "0")}-01`), 1);
+}
+
+export function isWeekend(day: ISODate): boolean {
+  return weekday(day) % 6 === 0;
 }
 
 // ── Ranges, resizing, keyboard ───────────────────────────────────────────────
@@ -330,13 +352,57 @@ export function taskSpan(task: Pick<TimelineTask, "scheduledDate" | "dueDate">):
 
 // ── Scale ────────────────────────────────────────────────────────────────────
 
-export const PX_PER_DAY: Record<Zoom, number> = { weeks: 28, months: 7 };
+export const PX_PER_DAY: Record<Detail, number> = { days: 44, weeks: 28, months: 7, quarters: 2.4, years: 0.6 };
 
-export type Scale = { start: ISODate; end: ISODate; zoom: Zoom; pxPerDay: number; days: number; width: number };
+export type Scale = { start: ISODate; end: ISODate; zoom: Detail; pxPerDay: number; days: number; width: number };
 
-export function makeScale(range: { start: ISODate; end: ISODate }, zoom: Zoom): Scale {
+export function makeScale(range: { start: ISODate; end: ISODate }, zoom: Detail, pxPerDay = PX_PER_DAY[zoom]): Scale {
   const days = spanDays(range.start, range.end);
-  return { ...range, zoom, pxPerDay: PX_PER_DAY[zoom], days, width: days * PX_PER_DAY[zoom] };
+  return { ...range, zoom, pxPerDay, days, width: days * pxPerDay };
+}
+
+/** The finest header whose labels still have room at this width per day. */
+export function detailFor(pxPerDay: number): Detail {
+  if (pxPerDay >= 24) return "days";
+  if (pxPerDay * 7 >= 56) return "weeks";
+  if (pxPerDay * 30 >= 40) return "months";
+  return "years";
+}
+
+/** Extends a range to the right until it fills `width` pixels, so a short plan leaves no empty strip. */
+export function fillRange(range: { start: ISODate; end: ISODate }, pxPerDay: number, width: number): { start: ISODate; end: ISODate } {
+  const missing = Math.ceil(width / pxPerDay) - spanDays(range.start, range.end);
+  return missing > 0 ? { start: range.start, end: clampDay(addDays(range.end, missing)) } : range;
+}
+
+/**
+ * The scale for a zoom level in a chart `width` pixels wide (0 while unknown). "fit" squeezes the
+ * whole plan into the width; every other level keeps its size and scrolls.
+ */
+export function scaleFor(
+  items: readonly DayRange[],
+  today: ISODate,
+  zoom: Zoom,
+  weekStartsOn: number,
+  width: number,
+): Scale {
+  if (zoom !== "fit") {
+    const px = PX_PER_DAY[zoom];
+    return makeScale(fillRange(fitRange(items, today, zoom, weekStartsOn), px, width), zoom);
+  }
+  const range = planRange(items, today);
+  const room = width || 900;
+  const px = Math.min(PX_PER_DAY.days, room / spanDays(range.start, range.end));
+  // A hair of slack: rounding must never make a chart that fits scroll.
+  const filled = px === PX_PER_DAY.days ? fillRange(range, px, room - px) : range;
+  return makeScale(filled, detailFor(px), px);
+}
+
+/** The next zoom level finer (`dir` 1) or coarser (-1); from "fit" it depends on how wide a day is now. */
+export function stepZoom(zoom: Zoom, dir: 1 | -1, pxPerDay: number): Zoom {
+  const current = zoom === "fit" ? pxPerDay : PX_PER_DAY[zoom];
+  if (dir === 1) return [...DETAILS].reverse().find((d) => PX_PER_DAY[d] > current * 1.05) ?? zoom;
+  return DETAILS.find((d) => PX_PER_DAY[d] < current / 1.05) ?? zoom;
 }
 
 /** Left edge of a day column. */
@@ -354,39 +420,59 @@ export function daysForDrag(scale: Scale, dx: number): number {
   return Math.round(dx / scale.pxPerDay);
 }
 
+/** First and last day of everything on the plan, or null without any. */
+export function extentOf(items: readonly DayRange[]): { start: ISODate; end: ISODate } | null {
+  if (items.length === 0) return null;
+  return {
+    start: items.reduce((m, i) => (i.startDate < m ? i.startDate : m), items[0]!.startDate),
+    end: items.reduce((m, i) => (i.endDate > m ? i.endDate : m), items[0]!.endDate),
+  };
+}
+
+/** The whole plan with a little air around it (for "fit" and exports); at least two weeks. */
+export function planRange(items: readonly DayRange[], today: ISODate): { start: ISODate; end: ISODate } {
+  const extent = extentOf(items) ?? { start: today, end: addDays(today, 56) };
+  const air = Math.max(2, Math.round(spanDays(extent.start, extent.end) * 0.03));
+  const start = clampDay(addDays(extent.start, -air));
+  const end = clampDay(addDays(extent.end, air));
+  return spanDays(start, end) < 14 ? { start, end: addDays(start, 13) } : { start, end };
+}
+
+/** Per level: padding around the plan, how close today must be to be included, the minimum length. */
+const FIT: Record<Detail, { before: number; after: number; near: number; min: number }> = {
+  days: { before: 3, after: 10, near: 30, min: 28 },
+  weeks: { before: 7, after: 14, near: 60, min: 42 },
+  months: { before: 14, after: 30, near: 180, min: 180 },
+  quarters: { before: 30, after: 90, near: 365, min: 365 },
+  years: { before: 60, after: 180, near: 730, min: 1095 },
+};
+
 /**
  * The visible range: everything on the plan (and today when it is near) with some padding, snapped
- * to whole weeks or months and never narrower than about six of them.
+ * to whole weeks, months, quarters or years and never narrower than a sensible minimum.
  */
 export function fitRange(
   items: readonly DayRange[],
   today: ISODate,
-  zoom: Zoom,
+  zoom: Detail,
   weekStartsOn: number,
 ): { start: ISODate; end: ISODate } {
-  let lo: ISODate;
-  let hi: ISODate;
-  if (items.length === 0) {
-    lo = addDays(today, -7);
-    hi = addDays(today, 56);
-  } else {
-    lo = items.reduce((m, i) => (i.startDate < m ? i.startDate : m), items[0]!.startDate);
-    hi = items.reduce((m, i) => (i.endDate > m ? i.endDate : m), items[0]!.endDate);
-    // Today is part of the picture unless the plan is far away from it.
-    const near = zoom === "weeks" ? 60 : 180;
-    if (today >= addDays(lo, -near) && today <= addDays(hi, near)) {
-      if (today < lo) lo = today;
-      if (today > hi) hi = today;
-    }
+  const { before, after, near, min } = FIT[zoom];
+  const extent = extentOf(items);
+  let lo = extent?.start ?? addDays(today, -7);
+  let hi = extent?.end ?? addDays(today, 56);
+  // Today is part of the picture unless the plan is far away from it.
+  if (extent && today >= addDays(lo, -near) && today <= addDays(hi, near)) {
+    if (today < lo) lo = today;
+    if (today > hi) hi = today;
   }
-  const padBefore = zoom === "weeks" ? 7 : 14;
-  const padAfter = zoom === "weeks" ? 14 : 30;
-  lo = clampDay(addDays(lo, -padBefore));
-  hi = clampDay(addDays(hi, padAfter));
-  const minDays = zoom === "weeks" ? 42 : 180;
-  if (spanDays(lo, hi) < minDays) hi = addDays(lo, minDays - 1);
-  if (zoom === "weeks") return { start: weekStart(lo, weekStartsOn), end: addDays(weekStart(hi, weekStartsOn), 6) };
-  return { start: monthStart(lo), end: monthEnd(hi) };
+  lo = clampDay(addDays(lo, -before));
+  hi = clampDay(addDays(hi, after));
+  if (spanDays(lo, hi) < min) hi = addDays(lo, min - 1);
+  if (zoom === "days" || zoom === "weeks") return { start: weekStart(lo, weekStartsOn), end: addDays(weekStart(hi, weekStartsOn), 6) };
+  if (zoom === "months") return { start: monthStart(lo), end: monthEnd(hi) };
+  if (zoom === "quarters") return { start: quarterStart(lo), end: addDays(nextQuarter(hi), -1) };
+  return { start: `${lo.slice(0, 4)}-01-01`, end: `${hi.slice(0, 4)}-12-31` };
 }
 
 export type HeaderCell = { start: ISODate; days: number };
@@ -408,21 +494,30 @@ function cells(
   return out;
 }
 
-/** The two header rows: months over weeks, or years over months. */
+/**
+ * The two header rows: months over days or weeks, years over months, quarters over months, years
+ * over quarters. Cells at the edges are clipped to the range.
+ */
 export function headerCells(
   range: { start: ISODate; end: ISODate },
-  zoom: Zoom,
+  zoom: Detail,
   weekStartsOn: number,
 ): { top: HeaderCell[]; bottom: HeaderCell[] } {
-  const nextMonth = (d: ISODate) => addDays(monthEnd(d), 1);
-  const nextYear = (d: ISODate) => `${Number(d.slice(0, 4)) + 1}-01-01`;
-  if (zoom === "weeks") {
-    return {
-      top: cells(range, nextMonth, monthStart),
-      bottom: cells(range, (d) => addDays(d, 7), (d) => weekStart(d, weekStartsOn)),
-    };
+  const months = () => cells(range, (d) => addDays(monthEnd(d), 1), monthStart);
+  const quarters = () => cells(range, nextQuarter, quarterStart);
+  const years = () => cells(range, (d) => `${Number(d.slice(0, 4)) + 1}-01-01`, (d) => `${d.slice(0, 4)}-01-01`);
+  switch (zoom) {
+    case "days":
+      return { top: months(), bottom: cells(range, (d) => addDays(d, 1)) };
+    case "weeks":
+      return { top: months(), bottom: cells(range, (d) => addDays(d, 7), (d) => weekStart(d, weekStartsOn)) };
+    case "months":
+      return { top: years(), bottom: months() };
+    case "quarters":
+      return { top: quarters(), bottom: months() };
+    case "years":
+      return { top: years(), bottom: quarters() };
   }
-  return { top: cells(range, nextYear, (d) => `${d.slice(0, 4)}-01-01`), bottom: cells(range, nextMonth, monthStart) };
 }
 
 // ── Defaults for new things ──────────────────────────────────────────────────
@@ -447,6 +542,58 @@ export function cleanName(value: string, max = 80): string | null {
 /** Rows in the chart: by position, then start. */
 export function sortPhases<T extends Pick<TimelinePhase, "position" | "startDate" | "id">>(phases: readonly T[]): T[] {
   return [...phases].sort((a, b) => a.position - b.position || a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
+}
+
+export type PhaseOrder = { id: string; position: number };
+
+/** `ids` with `id` taken out and put back at `index` (clamped). */
+export function moveTo(ids: readonly string[], id: string, index: number): string[] {
+  const rest = ids.filter((x) => x !== id);
+  rest.splice(Math.max(0, Math.min(rest.length, index)), 0, id);
+  return rest;
+}
+
+/**
+ * Moves a phase to row `index` and renumbers every row 0…n-1, so equal or gappy positions can't make
+ * the order ambiguous. Returns null when nothing changes (or for an unknown id).
+ */
+export function movePhaseTo(
+  phases: readonly Pick<TimelinePhase, "position" | "startDate" | "id">[],
+  id: string,
+  index: number,
+): PhaseOrder[] | null {
+  const ids = sortPhases(phases).map((p) => p.id);
+  const from = ids.indexOf(id);
+  if (from === -1) return null;
+  const next = moveTo(ids, id, index);
+  if (next.indexOf(id) === from) return null;
+  return next.map((phaseId, position) => ({ id: phaseId, position }));
+}
+
+/** Moves a phase one row up or down (`dir` -1 / 1); null at the ends. */
+export function movePhaseRow(
+  phases: readonly Pick<TimelinePhase, "position" | "startDate" | "id">[],
+  id: string,
+  dir: -1 | 1,
+): PhaseOrder[] | null {
+  const from = sortPhases(phases).findIndex((p) => p.id === id);
+  return from === -1 ? null : movePhaseTo(phases, id, from + dir);
+}
+
+/**
+ * Where a dragged row lands: `heights` are the other rows (phases with whatever is expanded under
+ * them) in order, `y` is the top of the dragged row. It passes a neighbour at that neighbour's
+ * middle, in both directions, whatever the heights are.
+ */
+export function dropIndex(heights: readonly number[], y: number): number {
+  let top = 0;
+  let index = 0;
+  for (const h of heights) {
+    if (top + h / 2 >= y) break;
+    top += h;
+    index += 1;
+  }
+  return index;
 }
 
 /** The item `step` places after `id` in a list, stopping at the ends (arrow / J / K selection). */

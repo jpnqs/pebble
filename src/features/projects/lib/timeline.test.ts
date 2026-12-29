@@ -6,10 +6,15 @@ import {
   dayAt,
   daysForDrag,
   defaultPhaseRange,
+  detailFor,
   diffDays,
+  dropIndex,
+  fillRange,
   fitRange,
   headerCells,
   invertChange,
+  movePhaseRow,
+  movePhaseTo,
   isISODate,
   makeScale,
   monthEnd,
@@ -19,9 +24,14 @@ import {
   phaseProgress,
   planDependency,
   planPhaseChange,
+  planRange,
+  PX_PER_DAY,
+  quarterStart,
   resizeRange,
+  scaleFor,
   spanDays,
   stepId,
+  stepZoom,
   taskSpan,
   weekStart,
   wouldCycle,
@@ -321,5 +331,111 @@ describe("defaults and selection", () => {
     expect(stepId(["a", "b", "c"], "c", 1)).toBe("c");
     expect(stepId(["a", "b", "c"], "gone", 1)).toBe("a");
     expect(stepId([], "a", 1)).toBeNull();
+  });
+});
+
+describe("movePhaseRow", () => {
+  const phases = [
+    { id: "a", position: 0, startDate: "2026-01-01" },
+    { id: "b", position: 0, startDate: "2026-02-01" },
+    { id: "c", position: 5, startDate: "2026-03-01" },
+  ];
+
+  it("swaps with the neighbour and renumbers every row", () => {
+    expect(movePhaseRow(phases, "c", -1)).toEqual([
+      { id: "a", position: 0 },
+      { id: "c", position: 1 },
+      { id: "b", position: 2 },
+    ]);
+    expect(movePhaseRow(phases, "a", 1)).toEqual([
+      { id: "b", position: 0 },
+      { id: "a", position: 1 },
+      { id: "c", position: 2 },
+    ]);
+  });
+
+  it("does nothing at the ends or for an unknown phase", () => {
+    expect(movePhaseRow(phases, "a", -1)).toBeNull();
+    expect(movePhaseRow(phases, "c", 1)).toBeNull();
+    expect(movePhaseRow(phases, "x", 1)).toBeNull();
+  });
+});
+
+describe("movePhaseTo", () => {
+  const phases = ["a", "b", "c", "d"].map((id, position) => ({ id, position, startDate: "2026-01-01" }));
+  const ids = (order: { id: string }[] | null) => order?.map((o) => o.id).join("");
+
+  it("moves over any distance, in both directions", () => {
+    expect(ids(movePhaseTo(phases, "a", 3))).toBe("bcda");
+    expect(ids(movePhaseTo(phases, "d", 0))).toBe("dabc");
+    expect(ids(movePhaseTo(phases, "b", 2))).toBe("acbd");
+  });
+  it("clamps past the ends and returns null when nothing moves", () => {
+    expect(ids(movePhaseTo(phases, "a", 99))).toBe("bcda");
+    expect(movePhaseTo(phases, "b", 1)).toBeNull();
+    expect(movePhaseTo(phases, "a", -5)).toBeNull();
+    expect(movePhaseTo(phases, "x", 1)).toBeNull();
+  });
+});
+
+describe("dropIndex", () => {
+  it("passes a neighbour at its middle", () => {
+    expect(dropIndex([40, 40, 40], 0)).toBe(0);
+    expect(dropIndex([40, 40, 40], 20)).toBe(0);
+    expect(dropIndex([40, 40, 40], 21)).toBe(1);
+    expect(dropIndex([40, 40, 40], 61)).toBe(2);
+    expect(dropIndex([40, 40, 40], 500)).toBe(3);
+  });
+  it("handles tall (expanded) rows and none at all", () => {
+    expect(dropIndex([200, 40], 90)).toBe(0);
+    expect(dropIndex([200, 40], 110)).toBe(1);
+    expect(dropIndex([], 10)).toBe(0);
+  });
+});
+
+describe("zoom levels", () => {
+  const plan = [{ startDate: "2026-02-10", endDate: "2028-03-20" }];
+  it("snaps quarters and years", () => {
+    expect(quarterStart("2026-08-31")).toBe("2026-07-01");
+    const q = fitRange(plan, "2026-02-12", "quarters", 1);
+    expect(q).toEqual({ start: "2026-01-01", end: "2028-06-30" });
+    const y = fitRange(plan, "2026-02-12", "years", 1);
+    expect(y).toEqual({ start: "2025-01-01", end: "2028-12-31" });
+  });
+  it("has headers for every level that cover the range", () => {
+    const range = { start: "2026-11-15", end: "2027-05-10" };
+    for (const d of ["days", "weeks", "months", "quarters", "years"] as const) {
+      const h = headerCells(range, d, 1);
+      for (const row of [h.top, h.bottom]) expect(row.reduce((n, c) => n + c.days, 0)).toBe(spanDays(range.start, range.end));
+    }
+    expect(headerCells(range, "years", 1).bottom.map((c) => c.start)).toEqual(["2026-11-15", "2027-01-01", "2027-04-01"]);
+  });
+  it("fits the whole plan into the width", () => {
+    const s = scaleFor(plan, "2026-02-12", "fit", 1, 1000);
+    expect(s.width).toBeLessThanOrEqual(1000.001);
+    expect(s.width).toBeGreaterThan(990);
+    expect(s.start <= "2026-02-10" && s.end >= "2028-03-20").toBe(true);
+    const short = scaleFor([{ startDate: "2026-02-10", endDate: "2026-02-12" }], "2026-02-12", "fit", 1, 1500);
+    expect(short.pxPerDay).toBe(PX_PER_DAY.days);
+    expect(short.width).toBeLessThanOrEqual(1500);
+    expect(short.width).toBeGreaterThan(1400);
+  });
+  it("fills a wide window at a coarse level", () => {
+    expect(scaleFor(plan, "2026-02-12", "years", 1, 2000).width).toBeGreaterThanOrEqual(2000);
+    expect(fillRange({ start: "2026-01-01", end: "2026-01-31" }, 10, 100)).toEqual({ start: "2026-01-01", end: "2026-01-31" });
+  });
+  it("picks a header that has room", () => {
+    expect([30, 10, 3, 0.5].map(detailFor)).toEqual(["days", "weeks", "months", "years"]);
+  });
+  it("steps in and out, also from fit", () => {
+    expect(stepZoom("weeks", 1, 28)).toBe("days");
+    expect(stepZoom("days", 1, 44)).toBe("days");
+    expect(stepZoom("years", -1, 0.6)).toBe("years");
+    expect(stepZoom("fit", 1, 1.2)).toBe("quarters");
+    expect(stepZoom("fit", -1, 1.2)).toBe("years");
+  });
+  it("gives the whole plan some air", () => {
+    const r = planRange([{ startDate: "2026-01-10", endDate: "2026-04-19" }], "2026-01-01");
+    expect(r).toEqual({ start: "2026-01-07", end: "2026-04-22" });
   });
 });
