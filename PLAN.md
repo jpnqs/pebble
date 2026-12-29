@@ -274,7 +274,9 @@ Tables:
    ✅ done column completes a task, ⏳ reordering cards within a column, ⏳ WIP limits / swimlanes
 15. **Project timeline** (Gantt, "Timeline" tab on every project): ✅ phases (name, days, project colour) as bars with
    done/all task progress, ✅ milestones as diamonds, ✅ finish-to-start dependencies as arrows (no loops; moving a phase
-   later pushes the phases after it, one undo), ✅ today line, ✅ weeks/months zoom (per device), ✅ drag to move/resize,
+   later pushes the phases after it, one undo), ✅ today line, ✅ zoom levels (days to years, or "Fit" for the whole plan; per device, `+`/`-`/`0`, Ctrl + scroll),
+   ✅ reorder phases by drag and drop (`Alt+↑/↓`), ✅ full-window view (`F`), ✅ export as PDF, PowerPoint or image with a live
+   preview (`Shift+E`: five styles, days, zoom, phases on/off), ✅ drag to move/resize,
    `J`/`K` + `←/→` (`Shift` a week, `Alt` the end) + `Enter`, ✅ palette "Add phase / Add milestone / Show project
    timeline", ✅ "Phase" field in the task detail, ⏳ baselines, ⏳ phase templates
 16. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
