@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * Key combo syntax:
- * - single key: `"q"`, `"?"`, `"escape"`
+ * - single key: `"q"`, `"?"`, `"+"`, `"escape"`
  * - modifiers joined with `+`: `"mod+k"` (`mod` = ⌘ on macOS, Ctrl elsewhere), `"shift+enter"`
  * - sequences separated by a space: `"g t"` (press g, then t within 1s)
  */
@@ -37,7 +37,7 @@ function isTypingTarget(target: EventTarget | null) {
 
 function matchesStep(step: string, e: KeyboardEvent) {
   const parts = step.toLowerCase().split("+");
-  const key = parts.pop()!;
+  const key = parts.pop() || "+"; // "+" itself splits into nothing
   const mods = new Set(parts);
   const wantMeta = mods.has("meta") || (mods.has("mod") && isMac());
   const wantCtrl = mods.has("ctrl") || (mods.has("mod") && !isMac());
