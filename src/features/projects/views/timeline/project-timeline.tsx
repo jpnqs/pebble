@@ -1,16 +1,20 @@
 "use client";
 
-import { CalendarRange, Diamond, Download, Maximize2, Minimize2, Plus } from "lucide-react";
+import { CalendarRange, Diamond, Download, Ellipsis, Maximize2, Minimize2, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { followsGoKey, trackKeys } from "@/features/tasks/lib/go-keys";
+import { buddy } from "@/features/buddy/store";
+import { openQuickAdd } from "@/features/quick-add/use-quick-add";
+import { taskDetail } from "@/features/tasks";
 import { useTaskErrorMessage } from "@/features/tasks/use-task-error";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
-import { restoreTaskPhases } from "@/server/tasks/actions";
+import type { TaskErrorCode } from "@/lib/tasks/errors";
+import { restoreTaskPhases, setTaskPhase, setTaskStatus } from "@/server/tasks/actions";
 import { cn } from "@/lib/utils";
 import { nextColor } from "../../lib/colors";
 import {
@@ -65,7 +69,12 @@ import {
 } from "../../timeline-actions";
 import { TimelineChart, type Selection } from "./timeline-chart";
 import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
+import { TimelineMenu, type MenuState, type MenuTarget } from "./timeline-menu";
 import { useFullWindow } from "./use-full-window";
+import { useMenuContent } from "./use-menu-content";
+import { useMenuGesture } from "./use-menu-gesture";
+
+type ChartTask = TimelineData["tasks"][number];
 
 /** Loaded on first use: the export brings its own drawing code. */
 const TimelineExportDialog = dynamic(() => import("./export/export-dialog").then((m) => m.TimelineExportDialog), { ssr: false });
@@ -81,6 +90,12 @@ function releaseTabFocus() {
 
 function labelWidth(scroller: HTMLElement) {
   return scroller.querySelector<HTMLElement>("[data-timeline-label-col]")?.offsetWidth ?? 0;
+}
+
+/** The phase, milestone or task an element belongs to. */
+function menuTargetOf(el: Element, day: ISODate | null): MenuTarget | null {
+  const [kind, id] = el.closest<HTMLElement>("[data-timeline-menu]")?.dataset.timelineMenu?.split(":") ?? [];
+  return id && (kind === "phase" || kind === "milestone" || kind === "task") ? { kind, id, day } : null;
 }
 
 function dialogOpen() {
@@ -106,6 +121,7 @@ export function ProjectTimeline({
   weekStartsOn: number;
 }) {
   const t = useTranslations("projects.timeline");
+  const locale = useLocale();
   const taskError = useTaskErrorMessage();
   const [zoom, setZoom] = useTimelineZoom();
 
@@ -275,6 +291,52 @@ export function ProjectTimeline({
 
   useFullWindow(frameRef, full);
 
+  // ── Context menu ───────────────────────────────────────────────────────────
+
+  const [menu, setMenu] = useState<MenuState | null>(null);
+
+  function openMenu(target: MenuTarget, x: number, y: number, touch: boolean) {
+    // The menu acts on what is highlighted, so highlight what it acts on.
+    if (target.kind === "phase" || target.kind === "milestone") setSelected({ kind: target.kind, id: target.id });
+    setEditing(null);
+    setMenu((m) => ({ open: true, nonce: (m?.nonce ?? 0) + 1, x, y, touch, target }));
+  }
+
+  const menuGesture = useMenuGesture(({ el, x, y, touch }) => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const inChart = x - scroller.getBoundingClientRect().left - labelWidth(scroller);
+    const day = inChart >= 0 ? dayAt(scale, scroller.scrollLeft + inChart) : null;
+    openMenu(menuTargetOf(el, day) ?? { kind: "chart", day }, x, y, touch);
+  });
+
+  /** The menu without a pointer: for the focused row, else the selection, else the chart. */
+  function openMenuFor(button?: HTMLElement) {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const focused = document.activeElement && scroller.contains(document.activeElement) ? menuTargetOf(document.activeElement, null) : null;
+    const target: MenuTarget = focused ?? (selected ? { ...selected, day: null } : { kind: "chart", day: null });
+    const box = scroller.getBoundingClientRect();
+    const el = target.kind === "chart" ? null : scroller.querySelector(`[data-timeline-item="${target.kind}:${target.id}"], [data-timeline-menu="${target.kind}:${target.id}"]`);
+    const at = (button ?? el)?.getBoundingClientRect();
+    const x = at ? Math.max(box.left + labelWidth(scroller), Math.min(box.right - 40, at.left)) : box.left + labelWidth(scroller) + 24;
+    openMenu(target, button && at ? at.left : x, at ? at.bottom + 2 : box.top + 60, window.matchMedia("(pointer: coarse)").matches);
+  }
+
+  // The keyboard's menu key also makes the browser open its own menu a moment later.
+  const menuKeyAt = useRef(0);
+  useEffect(() => {
+    const onNative = (e: MouseEvent) => {
+      if (e.timeStamp - menuKeyAt.current < 600) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onNative, true);
+    return () => window.removeEventListener("contextmenu", onNative, true);
+  }, []);
+  function menuKey(e: KeyboardEvent) {
+    menuKeyAt.current = e.timeStamp;
+    openMenuFor();
+  }
+
   // Scroll a day into view after something was added or moved with the keyboard.
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -285,6 +347,14 @@ export function ProjectTimeline({
     const visibleEnd = scroller.scrollLeft + scroller.clientWidth - labelWidth(scroller);
     if (x < visibleStart + 20 || x > visibleEnd - 120) scroller.scrollTo({ left: Math.max(0, x - 120), behavior: "smooth" });
   }, [revealAsk, scale]);
+
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
 
   function scrollToToday() {
     const scroller = scrollerRef.current;
@@ -472,19 +542,29 @@ export function ProjectTimeline({
     [run, fail],
   );
 
-  const addPhaseNow = useCallback(async () => {
+  /** Adds a phase (after the last one unless told otherwise) and opens its editor. */
+  const addPhaseNow = useCallback(async (want: { name?: string; color?: string; range?: DayRange; afterId?: string } = {}) => {
     const before = modelRef.current;
-    const range = defaultPhaseRange(before.phases, today);
+    const range = want.range ?? defaultPhaseRange(before.phases, today);
     const res = await run(() =>
       addPhase(projectId, {
-        name: t("defaultPhase", { n: before.phases.length + 1 }),
-        color: nextColor(before.phases.map((p) => p.color)),
+        name: want.name ?? t("defaultPhase", { n: before.phases.length + 1 }),
+        color: want.color ?? nextColor(before.phases.map((p) => p.color)),
         ...range,
       }),
     );
     if (!res.ok) return fail(res);
     const phase = res.data;
     setModel((m) => ({ ...m, phases: [...m.phases, phase] }));
+    if (want.afterId) {
+      // New phases come last; this one belongs right under its neighbour.
+      const all = [...modelRef.current.phases.filter((p) => p.id !== phase.id), phase];
+      const order = movePhaseTo(all, phase.id, sortPhases(all).findIndex((p) => p.id === want.afterId) + 1);
+      if (order) {
+        applyOrder(order);
+        void run(() => setPhaseOrder(projectId, order)).then((r) => !r.ok && fail(r));
+      }
+    }
     reveal({ day: phase.startDate });
     setSelected({ kind: "phase", id: phase.id });
     setEditing({ sel: { kind: "phase", id: phase.id }, fresh: true });
@@ -500,13 +580,14 @@ export function ProjectTimeline({
         },
       },
     });
-  }, [projectId, today, run, fail, t]);
+  }, [projectId, today, run, fail, t, applyOrder]);
 
-  const addMilestoneNow = useCallback(async () => {
+  const addMilestoneNow = useCallback(async (at?: { date: ISODate; phaseId: string | null }) => {
     const before = modelRef.current;
-    const phase = selected?.kind === "phase" ? before.phases.find((p) => p.id === selected.id) : undefined;
-    const date = phase ? phase.endDate : today;
-    const res = await run(() => addMilestone(projectId, { name: t("defaultMilestone"), date, phaseId: phase?.id ?? null }));
+    const phase = !at && selected?.kind === "phase" ? before.phases.find((p) => p.id === selected.id) : undefined;
+    const date = at?.date ?? (phase ? phase.endDate : today);
+    const phaseId = at ? at.phaseId : (phase?.id ?? null);
+    const res = await run(() => addMilestone(projectId, { name: t("defaultMilestone"), date, phaseId }));
     if (!res.ok) return fail(res);
     const ms = res.data;
     setModel((m) => ({ ...m, milestones: [...m.milestones, ms] }));
@@ -665,6 +746,39 @@ export function ProjectTimeline({
     [run, fail, t],
   );
 
+  /** Tasks change through the shared task actions; the chart only mirrors it (`patch` null takes the task off). */
+  const changeTask = useCallback(
+    async (id: string, patch: Partial<ChartTask> | null, save: () => Promise<{ ok: true } | { ok: false; error: TaskErrorCode }>, undo: () => Promise<{ ok: true } | { ok: false; error: TaskErrorCode }>, message: string) => {
+      const task = modelRef.current.tasks.find((x) => x.id === id);
+      if (!task) return false;
+      const put = (next: ChartTask | null) =>
+        setModel((m) => {
+          const at = m.tasks.findIndex((x) => x.id === id);
+          if (!next) return { ...m, tasks: m.tasks.filter((x) => x.id !== id) };
+          return { ...m, tasks: at === -1 ? [...m.tasks, next] : m.tasks.map((x) => (x.id === id ? next : x)) };
+        });
+      put(patch && { ...task, ...patch });
+      const res = await run(save);
+      if (!res.ok) {
+        put(task);
+        toast.error(taskError(res.error));
+        return false;
+      }
+      toast(message, {
+        id: "timeline-change",
+        action: {
+          label: t("toast.undo"),
+          onClick: () => {
+            put(task);
+            void run(undo).then((r) => !r.ok && toast.error(taskError(r.error)));
+          },
+        },
+      });
+      return true;
+    },
+    [run, t, taskError],
+  );
+
   const empty = model.phases.length === 0 && model.milestones.length === 0;
   // Nothing left to show: the page comes back.
   if (empty && full) setFull(false);
@@ -675,6 +789,7 @@ export function ProjectTimeline({
     if (kind === "phase") void addPhaseNow();
     else if (kind === "milestone") void addMilestoneNow();
     else if (empty) return;
+    else if (kind === "menu") openMenuFor();
     else if (kind === "fit") zoomTo("fit");
     else if (kind === "zoomIn") zoomBy(1);
     else if (kind === "zoomOut") zoomBy(-1);
@@ -765,6 +880,8 @@ export function ProjectTimeline({
             { keys: "0", handler: () => zoomTo("fit") },
             { keys: "f", handler: () => setFull(!full) },
             { keys: "shift+e", handler: openExport },
+            { keys: "contextmenu", handler: menuKey },
+            { keys: "shift+f10", handler: menuKey },
           ]),
       ...(selected
         ? ([
@@ -806,6 +923,56 @@ export function ProjectTimeline({
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+
+  const menuContent = useMenuContent({
+    target: menu?.target ?? null,
+    model,
+    today,
+    zoom,
+    full,
+    expanded,
+    fmtLocale: locale,
+    actions: {
+      edit: (sel) => {
+        setSelected(sel);
+        setEditing({ sel, fresh: false });
+      },
+      addTask: (phase) => openQuickAdd(`#"${`${projectName}-${phase.name}`.replaceAll('"', "")}" `),
+      toggleTasks: toggleExpanded,
+      expandAll: (open) => setExpanded(open ? new Set(model.phases.map((p) => p.id)) : new Set()),
+      addPhase: (want) => void addPhaseNow(want),
+      addMilestone: (at) => void addMilestoneNow(at),
+      color: (id, color) => void recolorPhase(id, color),
+      link: (id, afterId, on) => void (on ? linkPhases(id, afterId) : unlinkPhases(id, afterId)),
+      reorder: (id, index) => void reorderPhase(id, index),
+      movePhase: (id, range) => void commitPhase(id, range),
+      moveMilestone: (id, day) => void commitMilestoneDate(id, day),
+      attach: (id, phaseId) => void attachMilestone(id, phaseId),
+      removePhase: (id) => void removePhase(id),
+      removeMilestone: (id) => void removeMilestone(id),
+      openTask: (id) => taskDetail.open(id),
+      finishTask: (task, done) =>
+        void changeTask(
+          task.id,
+          { status: done ? "done" : "open" },
+          () => setTaskStatus(task.id, done ? "done" : "open"),
+          () => setTaskStatus(task.id, done ? "open" : "done"),
+          t(done ? "toast.taskDone" : "toast.taskReopened", { name: task.title }),
+        ).then((ok) => ok && done && buddy.celebrate()),
+      phaseTask: (task, phaseId) =>
+        void changeTask(
+          task.id,
+          phaseId ? { phaseId } : null,
+          () => setTaskPhase(task.id, phaseId),
+          () => setTaskPhase(task.id, task.phaseId),
+          t("toast.moved", { name: task.title }),
+        ),
+      today: scrollToToday,
+      zoom: (z) => zoomTo(z),
+      full: () => setFull(!full),
+      export: openExport,
+    },
+  });
 
   if (empty) {
     return (
@@ -879,10 +1046,14 @@ export function ProjectTimeline({
             <Download />
             {t("export.open")}
           </Button>
+          {/* Holding a phase opens the same menu; this is the way to find it on a touch screen. */}
+          <Button size="icon-sm" variant="ghost" className="hidden pointer-coarse:inline-flex max-sm:ml-auto" onClick={(e) => openMenuFor(e.currentTarget)} aria-label={t("menu.open")} title={t("menu.open")}>
+            <Ellipsis />
+          </Button>
           <Button
             size="icon-sm"
             variant="ghost"
-            className="max-sm:ml-auto"
+            className="max-sm:pointer-fine:ml-auto"
             onClick={() => setFull(!full)}
             aria-label={t(full ? "full.exit" : "full.enter")}
             title={t(full ? "full.exitHint" : "full.enterHint")}
@@ -894,7 +1065,8 @@ export function ProjectTimeline({
 
       <div
         ref={attachScroller}
-        className={cn("overflow-x-auto overscroll-x-contain rounded-xl border bg-card", full && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}
+        {...menuGesture}
+        className={cn("overflow-x-auto pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] overscroll-x-contain rounded-xl border bg-card", full && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}
         data-timeline-scroller
       >
         <TimelineChart
@@ -905,13 +1077,7 @@ export function ProjectTimeline({
           weekStartsOn={weekStartsOn}
           selected={selected}
           expanded={expanded}
-          onToggleExpanded={(id) =>
-            setExpanded((prev) => {
-              const next = new Set(prev);
-              if (!next.delete(id)) next.add(id);
-              return next;
-            })
-          }
+          onToggleExpanded={toggleExpanded}
           onSelect={(sel) => {
             setSelected(sel);
             setEditing(null);
@@ -973,6 +1139,7 @@ export function ProjectTimeline({
         />
       </div>
       <p className={cn("hidden text-xs text-muted-foreground pointer-fine:block", full && "shrink-0 max-md:hidden!")}>{t("hint")}</p>
+      {menu && menuContent && <TimelineMenu state={menu} content={menuContent} onClose={() => setMenu((m) => m && { ...m, open: false })} />}
       {exporting && (
         <TimelineExportDialog
           title={projectName}

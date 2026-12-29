@@ -43,7 +43,7 @@ export function usePhaseSort({
     (e: React.PointerEvent, id: string, blocks: SortBlock[], from: "grip" | "label") => {
       const body = bodyRef.current;
       const own = blocks.find((b) => b.id === id);
-      if (!body || !own || blocks.length < 2 || e.button !== 0 || stop.current) return;
+      if (!body || !own || blocks.length < 2 || e.button !== 0 || e.ctrlKey || stop.current) return;
       if (from === "label" && e.pointerType !== "mouse") return;
 
       const pointerId = e.pointerId;

@@ -278,7 +278,8 @@ Tables:
    ✅ reorder phases by drag and drop (`Alt+↑/↓`), ✅ full-window view (`F`), ✅ export as PDF, PowerPoint or image with a live
    preview (`Shift+E`: five styles, days, zoom, phases on/off), ✅ drag to move/resize,
    `J`/`K` + `←/→` (`Shift` a week, `Alt` the end) + `Enter`, ✅ palette "Add phase / Add milestone / Show project
-   timeline", ✅ "Phase" field in the task detail, ⏳ baselines, ⏳ phase templates
+   timeline", ✅ "Phase" field in the task detail, ✅ context menu (right-click, `Shift+F10`, long press),
+   ⏳ baselines, ⏳ phase templates
 16. **Later:** Web Push for mindful reminders and incoming tasks (service worker, phones, closed tabs), email for
    connection invites and requests, focus minutes in Pebble Mode XP, read-only Outlook/M365 overlay, light stats,
    German translation (incl. German date parsing for voice input), "cancelled" status instead of deleting dropped tasks

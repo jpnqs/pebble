@@ -299,6 +299,10 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     the pointer (or the selected phase / today) in place. Keys `+`, `-`, `0` (fit); Ctrl + wheel.
   - **Row order:** `usePhaseSort()` drags a row (grip on touch, grip or name with a mouse; Esc cancels, edges scroll);
     `dropIndex()` / `movePhaseTo()` are the pure rules and `setPhaseOrder()` saves. Rows keep their DOM order while they slide.
+  - **Context menu** (`timeline-menu.tsx`): one action list (`useMenuContent()`), two looks: a menu at the pointer for right-click and
+    `Shift+F10`, a bottom sheet for a long press (`useMenuGesture()`) and the "⋯" button on touch. What was hit comes from
+    `data-timeline-menu="<kind>:<id>"`; anything else is the chart, with the day under the pointer. A new timeline action gets an
+    entry in `use-menu-content.ts`, so both looks have it.
   - **Full window** (`F`): the same component gets `fixed inset-0 z-[45]` (nothing remounts), `useFullWindow()` makes the page
     behind it inert. It is no `role="dialog"`, so the timeline keys keep working.
   - **Export** (`views/timeline/export/`, `Shift+E`): `drawTimeline()` returns pages of plain shapes; `render.ts` paints them on a

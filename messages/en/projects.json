@@ -128,6 +128,7 @@
     "addMilestone": "Add milestone",
     "timelineFull": "Show timeline in the full window",
     "timelineExport": "Export timeline (PDF, PowerPoint, image)",
+    "timelineMenu": "Timeline: actions for the selection",
     "timelineFit": "Timeline: show the whole plan",
     "timelineZoomIn": "Timeline: zoom in",
     "timelineZoomOut": "Timeline: zoom out"
@@ -233,7 +234,7 @@
     "moveDown": "Move {name} down",
     "undatedTasks": "{count, plural, one {# task without a date} other {# tasks without dates}}",
     "moreTasks": "{count} more not shown",
-    "hint": "Drag a bar to move it, its edges to resize, and a name up or down to reorder. Select with J / K, then ← → move by a day (Shift: a week, Alt: end), Alt ↑ ↓ to another row. Enter edits. Ctrl + scroll zooms.",
+    "hint": "Drag a bar to move it, its edges to resize, and a name up or down to reorder. Select with J / K, then ← → move by a day (Shift: a week, Alt: end), Alt ↑ ↓ to another row. Enter edits. Right-click for everything else. Ctrl + scroll zooms.",
     "zoom": {
       "label": "Zoom",
       "hint": "+ and − zoom, 0 shows the whole plan",
@@ -245,6 +246,41 @@
       "years": "Years"
     },
     "quarter": "Q{n}",
+    "menu": {
+      "label": "Actions",
+      "open": "More actions",
+      "back": "Back",
+      "timeline": "Timeline",
+      "edit": "Edit…",
+      "addTask": "Add task…",
+      "showTasks": "Show tasks",
+      "hideTasks": "Hide tasks",
+      "milestoneOn": "Add milestone on {day}",
+      "phaseOn": "Add phase from {day}",
+      "phaseAfter": "Add phase after this",
+      "duplicate": "Duplicate",
+      "color": "Colour",
+      "startsAfter": "Starts after",
+      "move": "Move",
+      "up": "Up",
+      "down": "Down",
+      "top": "To the top",
+      "bottom": "To the bottom",
+      "startToday": "Start today",
+      "toToday": "Move to today",
+      "belongsTo": "Belongs to",
+      "noPhase": "No phase",
+      "delete": "Delete",
+      "openTask": "Open task",
+      "done": "Mark as done",
+      "reopen": "Mark as not done",
+      "phase": "Phase",
+      "goToday": "Go to today",
+      "expandAll": "Show all tasks",
+      "collapseAll": "Hide all tasks",
+      "export": "Export…",
+      "copyName": "{name} (copy)"
+    },
     "goTo": "Go to {name}",
     "sort": {
       "grip": "Reorder {name} (drag, or press the up and down arrow keys)",
@@ -341,7 +377,9 @@
       "phaseDeleted": "Deleted “{name}”",
       "milestoneDeleted": "Deleted “{name}”",
       "linked": "“{name}” now starts after “{after}”",
-      "unlinked": "Link removed"
+      "unlinked": "Link removed",
+      "taskDone": "Done: “{name}”",
+      "taskReopened": "Reopened “{name}”"
     }
   },
   "phaseField": {

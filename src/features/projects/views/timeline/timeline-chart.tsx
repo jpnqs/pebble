@@ -221,7 +221,8 @@ export function TimelineChart({
   }
 
   function begin(e: React.PointerEvent, kind: Dragging["kind"], id: string, origin: DayRange) {
-    if (e.button !== 0) return;
+    // Ctrl + click is a right-click on a Mac.
+    if (e.button !== 0 || e.ctrlKey) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const wasSelected = selected?.id === id;
@@ -370,6 +371,7 @@ export function TimelineChart({
         {domRows.map((row) => (
           <div key={rowKey(row)} className={cn("group/row absolute flex w-full", slide(row))} style={{ top: row.top, height: row.h }}>
             <div
+              data-timeline-menu={row.kind === "phase" || row.kind === "note" ? `phase:${row.phase.id}` : row.kind === "task" ? `task:${row.task.id}` : undefined}
               className={cn(
                 "sticky left-0 z-20 w-(--label-w) shrink-0 border-r bg-card",
                 row.kind !== "task" && row.kind !== "note" && "border-b",
@@ -436,6 +438,7 @@ export function TimelineChart({
                     role="button"
                     tabIndex={-1}
                     data-timeline-item={`phase:${p.id}`}
+                    data-timeline-menu={`phase:${p.id}`}
                     aria-pressed={isSelected}
                     aria-label={t("barLabel", { name: p.name, start: fmt(p.startDate, { dateStyle: "medium" }), end: fmt(p.endDate, { dateStyle: "medium" }) })}
                     title={`${p.name}\n${fmt(p.startDate, { dateStyle: "medium" })} – ${fmt(p.endDate, { dateStyle: "medium" })}`}
@@ -519,6 +522,7 @@ export function TimelineChart({
                   <button
                     type="button"
                     onClick={() => taskDetail.open(row.task.id)}
+                    data-timeline-menu={`task:${row.task.id}`}
                     title={row.task.title}
                     aria-label={row.task.title}
                     className={cn("absolute rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50", span.dot ? "size-2.5" : "h-2.5")}
@@ -809,6 +813,7 @@ function RowLabel({
         {sortable && (
           <button
             type="button"
+            data-timeline-grip
             onPointerDown={(e) => onPress(e, p.id, "grip")}
             onClick={() => onSelect({ kind: "phase", id: p.id })}
             onKeyDown={(e) => {
@@ -892,6 +897,7 @@ function Diamond({
         role="button"
         tabIndex={-1}
         data-timeline-item={`milestone:${m.id}`}
+        data-timeline-menu={`milestone:${m.id}`}
         aria-pressed={selected}
         aria-label={`${m.name}, ${fmt(m.date, { dateStyle: "medium" })}`}
         title={`${m.name}\n${fmt(m.date, { dateStyle: "medium" })}`}

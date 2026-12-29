@@ -42,6 +42,7 @@ export function ShortcutsDialog() {
     { id: "timelineResize", label: t("shortcuts.pages.timelineResize"), keys: ["alt+←", "alt+→"] },
     { id: "timelineEdit", label: t("shortcuts.pages.timelineEdit"), keys: ["enter"] },
     { id: "timelineReorder", label: t("shortcuts.pages.timelineReorder"), keys: ["alt+↑", "alt+↓"] },
+    { id: "timelineMenu", label: t("shortcuts.pages.timelineMenu"), keys: ["shift+f10"] },
     { id: "timelineZoom", label: t("shortcuts.pages.timelineZoom"), keys: ["+", "-", "0"] },
     { id: "timelineFull", label: t("shortcuts.pages.timelineFull"), keys: ["f"] },
     { id: "timelineExport", label: t("shortcuts.pages.timelineExport"), keys: ["shift+e"] },
