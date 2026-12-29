@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Search } from "lucide-react";
 import { Brand } from "@/components/brand";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { Shortcut } from "@/components/shortcut";
 import { cn } from "@/lib/utils";
 import { isActive, navItem, type NavItem } from "./nav";
@@ -15,6 +17,7 @@ import { useNavLayout } from "./nav-layout-context";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
 import { SHORTCUTS } from "./shortcuts";
+import { useNavMenu } from "./use-nav-menu";
 import { UserMenu } from "./user-menu";
 import { useBuddyHidden, useBuddySpot } from "@/features/buddy/store";
 
@@ -76,13 +79,14 @@ function SidebarCount({ navKey }: { navKey: NavItem["key"] }) {
 function NavGroup({ items }: { items: NavItem[] }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const navMenu = useNavMenu("sidebar");
   return (
     <ul className="space-y-0.5">
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
         return (
-          <li key={item.key}>
+          <NavEntry key={item.key} menu={() => navMenu(item)}>
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
@@ -102,9 +106,15 @@ function NavGroup({ items }: { items: NavItem[] }) {
               <span className="relative flex-1">{t(item.key)}</span>
               <SidebarCount navKey={item.key} />
             </Link>
-          </li>
+          </NavEntry>
         );
       })}
     </ul>
   );
+}
+
+/** A place in the navigation, with its menu on right-click or hold. */
+export function NavEntry({ menu, children }: { menu: () => MenuContent; children: React.ReactNode }) {
+  const itemMenu = useItemMenu(menu);
+  return <li {...itemMenu.props}>{children}</li>;
 }

@@ -11,5 +11,18 @@
   "more": "More",
   "routines": "Routines",
   "all": "All tasks",
-  "customize": "Customize"
+  "customize": "Customize",
+  "menu": {
+    "up": "Move up",
+    "down": "Move down",
+    "addTab": "Add to the tab bar",
+    "removeTab": "Remove from the tab bar",
+    "tabAdded": "{name} is in the tab bar",
+    "tabRemoved": "{name} moved to More",
+    "hide": "Hide",
+    "hidden": "{name} is hidden. Bring it back in Settings.",
+    "customize": "Customize…",
+    "undo": "Undo",
+    "error": "Couldn't save. Please try again."
+  }
 }

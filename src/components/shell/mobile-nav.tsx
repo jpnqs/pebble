@@ -14,6 +14,8 @@ import { moreKeys } from "./nav-layout";
 import { useNavLayout } from "./nav-layout-context";
 import { useQuickAdd } from "./quick-add";
 import { useShell } from "./shell-context";
+import { NavEntry } from "./sidebar";
+import { useNavMenu } from "./use-nav-menu";
 import { UserMenu } from "./user-menu";
 
 /** Mobile top bar: brand, search and account. */
@@ -49,6 +51,7 @@ export function MobileTabBar() {
   const quickAdd = useQuickAdd();
   const [moreOpen, setMoreOpen] = useState(false);
   const layout = useNavLayout();
+  const navMenu = useNavMenu("phone", () => setMoreOpen(false));
   const tabs = layout.tabs.map(navItem);
   const more = moreKeys(layout).map(navItem);
   const moreActive = more.some((n) => isActive(pathname, n.href));
@@ -70,7 +73,7 @@ export function MobileTabBar() {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
             return (
-              <li key={item.key}>
+              <NavEntry key={item.key} menu={() => navMenu(item)}>
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
@@ -85,7 +88,7 @@ export function MobileTabBar() {
                   </span>
                   {t(`nav.${item.key}`)}
                 </Link>
-              </li>
+              </NavEntry>
             );
           })}
           <li>
@@ -113,7 +116,7 @@ export function MobileTabBar() {
             {more.map((item) => {
               const Icon = item.icon;
               return (
-                <li key={item.key}>
+                <NavEntry key={item.key} menu={() => navMenu(item)}>
                   <Link
                     href={item.href}
                     onClick={() => setMoreOpen(false)}
@@ -126,7 +129,7 @@ export function MobileTabBar() {
                     <span className="flex-1">{t(`nav.${item.key}`)}</span>
                     <TabCount navKey={item.key} inline />
                   </Link>
-                </li>
+                </NavEntry>
               );
             })}
             <li>

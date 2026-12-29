@@ -74,6 +74,18 @@ export function moveNavSlot(layout: NavLayout, slot: NavSlot, delta: -1 | 1): Na
   return normalizeNavLayout({ ...layout, order });
 }
 
+/** Move a place one step past what is shown next to it: a visible place or the line between the groups. */
+export function moveNavVisible(layout: NavLayout, key: NavKey, delta: -1 | 1): NavLayout {
+  const from = layout.order.indexOf(key);
+  const seen = (slot: NavSlot | undefined) => slot === NAV_DIVIDER || (slot !== undefined && !layout.hidden.includes(slot));
+  let to = from + delta;
+  while (to >= 0 && to < layout.order.length && !seen(layout.order[to])) to += delta;
+  if (from < 0 || to < 0 || to >= layout.order.length) return layout;
+  const next = moveNavSlotTo(layout, key, to);
+  // An empty group isn't drawn, so crossing the line can change nothing on screen: that is no move.
+  return JSON.stringify(sidebarGroups(next)) === JSON.stringify(sidebarGroups(layout)) ? layout : next;
+}
+
 /** Move a place (or the divider) to a position in `order` (dropped by drag and drop). */
 export function moveNavSlotTo(layout: NavLayout, slot: NavSlot, index: number): NavLayout {
   const from = layout.order.indexOf(slot);

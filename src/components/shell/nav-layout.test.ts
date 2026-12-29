@@ -5,6 +5,7 @@ import {
   MAX_TABS,
   moreKeys,
   moveNavSlot,
+  moveNavVisible,
   moveNavSlotTo,
   NAV_DIVIDER,
   normalizeNavLayout,
@@ -109,6 +110,20 @@ describe("editing", () => {
     let layout = DEFAULT_NAV_LAYOUT;
     for (const key of ["all", "routines", "waiting", "people", "meetings"] as const) layout = toggleNavHidden(layout, key);
     expect(sidebarGroups(layout)).toHaveLength(1);
+  });
+
+  it("moves a place past hidden ones and across the line, as it looks on screen", () => {
+    const layout = normalizeNavLayout({ order: ["inbox", "today", "week", "divider", "people"], hidden: ["today"] });
+    expect(sidebarGroups(moveNavVisible(layout, "inbox", 1))[0]!.slice(0, 2)).toEqual(["week", "inbox"]);
+    const crossed = moveNavVisible(layout, "people", -1);
+    expect(sidebarGroups(crossed)[0]).toContain("people");
+    expect(sidebarGroups(crossed)[1] ?? []).not.toContain("people");
+  });
+
+  it("returns the same layout when nothing would change on screen", () => {
+    const layout = normalizeNavLayout(DEFAULT_NAV_LAYOUT);
+    expect(moveNavVisible(layout, "inbox", -1)).toBe(layout);
+    expect(moveNavVisible(layout, layout.order.at(-1) as "meetings", 1)).toBe(layout);
   });
 
   it("knows the default layout", () => {
