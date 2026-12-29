@@ -6,12 +6,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
+import { useLinkItems } from "@/components/item-menu/use-link-items";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   addView,
@@ -118,45 +114,13 @@ export function SavedViewsBar({ initial, query }: { initial: SavedView[]; query:
             onDone={(name) => (name === null ? setRenaming(null) : rename(view, name))}
           />
         ) : (
-          <span
+          <ViewChip
             key={view.id}
-            className={cn(
-              "group/view inline-flex h-8 items-center rounded-lg border text-sm transition-colors",
-              active?.id === view.id
-                ? "border-transparent bg-accent text-accent-foreground"
-                : "border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <Link
-              href={savedViewHref(view)}
-              scroll={false}
-              aria-current={active?.id === view.id ? "page" : undefined}
-              className="flex h-full max-w-56 items-center gap-1.5 rounded-l-lg pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <Bookmark className="size-3.5 shrink-0" />
-              <span className="truncate">{view.name}</span>
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={t("menu", { name: view.name })}
-                  className="grid h-full w-7 place-items-center rounded-r-lg opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:w-9"
-                >
-                  <MoreHorizontal className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              {/* The chip turns into a field on Rename: don't hand focus back to the (gone) trigger. */}
-              <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
-                <DropdownMenuItem onSelect={() => setRenaming(view.id)}>
-                  <Pencil /> {t("rename")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => remove(view)}>
-                  <Trash2 /> {t("delete")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
+            view={view}
+            active={active?.id === view.id}
+            onRename={() => setRenaming(view.id)}
+            onDelete={() => remove(view)}
+          />
         ),
       )}
       {canSave && (
@@ -179,6 +143,51 @@ export function SavedViewsBar({ initial, query }: { initial: SavedView[]; query:
         </Popover>
       )}
     </div>
+  );
+}
+
+/** One saved view: opens it; "⋯", right-click or a hold for its actions. */
+function ViewChip({ view, active, onRename, onDelete }: { view: SavedView; active: boolean; onRename: () => void; onDelete: () => void }) {
+  const t = useTranslations("tasks.views");
+  const link = useLinkItems();
+  const menu = useItemMenu(() => ({
+    title: view.name,
+    groups: [
+      link(savedViewHref(view), { scroll: false }),
+      [
+        { id: "rename", label: t("rename"), icon: Pencil, onSelect: onRename },
+        { id: "delete", label: t("delete"), icon: Trash2, destructive: true, onSelect: onDelete },
+      ],
+    ],
+  }));
+  return (
+    <span
+      {...menu.props}
+      className={cn(
+        "group/view inline-flex h-8 items-center rounded-lg border text-sm transition-colors",
+        active
+          ? "border-transparent bg-accent text-accent-foreground"
+          : "border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <Link
+        href={savedViewHref(view)}
+        scroll={false}
+        aria-current={active ? "page" : undefined}
+        className="flex h-full max-w-56 items-center gap-1.5 rounded-l-lg pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <Bookmark className="size-3.5 shrink-0" />
+        <span className="truncate">{view.name}</span>
+      </Link>
+      <button
+        type="button"
+        aria-label={t("menu", { name: view.name })}
+        {...menu.trigger}
+        className="grid h-full w-7 place-items-center rounded-r-lg opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:w-9"
+      >
+        <MoreHorizontal className="size-3.5" />
+      </button>
+    </span>
   );
 }
 

@@ -1,10 +1,12 @@
 "use client";
 
-import { ListPlus, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { CircleCheck, ListPlus, Loader2, Pencil, Plus, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { useAiErrorToast } from "@/components/ai/use-ai-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +29,12 @@ export type Subtask = { id: string; title: string; status: "open" | "done" | "ca
 function counts(list: Subtask[]) {
   const live = list.filter((s) => s.status !== "cancelled");
   return { subtaskCount: live.length, subtaskDoneCount: live.filter((s) => s.status === "done").length };
+}
+
+/** One line of the checklist, with its menu on right-click or hold. */
+function SubtaskItem({ menu, ...props }: React.ComponentProps<"div"> & { menu?: () => MenuContent }) {
+  const itemMenu = useItemMenu(menu);
+  return <div {...props} {...itemMenu.props} />;
 }
 
 /** Checklist of subtasks: Enter adds, checkbox toggles, × deletes (with undo). */
@@ -202,10 +210,26 @@ export function Subtasks({
     });
   }
 
+  const menuFor = (sub: Subtask): MenuContent => ({
+    title: sub.title,
+    groups: [
+      [
+        {
+          id: "done",
+          label: t(sub.status === "done" ? "reopenSubtask" : "completeSubtask"),
+          icon: sub.status === "done" ? RotateCcw : CircleCheck,
+          onSelect: () => void toggle(sub),
+        },
+        { id: "rename", label: t("renameSubtask"), icon: Pencil, onSelect: () => setEditing({ id: sub.id, draft: sub.title }) },
+      ],
+      [{ id: "delete", label: t("deleteSubtask"), icon: Trash2, destructive: true, onSelect: () => void remove(sub) }],
+    ],
+  });
+
   return (
     <div className="space-y-0.5">
       {items.map((sub) => (
-        <div key={sub.id} className="group/sub flex min-h-9 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
+        <SubtaskItem key={sub.id} menu={sub.id.startsWith("temp-") ? undefined : () => menuFor(sub)} className="group/sub flex min-h-9 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
           <TaskCheckbox
             size="sm"
             checked={sub.status === "done"}
@@ -263,7 +287,7 @@ export function Subtasks({
           >
             <X className="size-3.5" />
           </button>
-        </div>
+        </SubtaskItem>
       ))}
       <div className="flex min-h-9 items-center gap-1 pr-1">
         <span className="grid size-9 place-items-center text-muted-foreground md:size-7">
