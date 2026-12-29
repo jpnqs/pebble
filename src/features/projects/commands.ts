@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, Plus, Repeat } from "lucide-react";
+import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, MoveHorizontal, Plus, Repeat, ZoomIn, ZoomOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -97,6 +97,37 @@ export function useProjectsCommands(): PaletteCommand[] {
             keywords: ["timeline", "gantt", "milestone", "plan", "add"],
             run: () => timelineOffer.ask("milestone"),
           } satisfies PaletteCommand,
+          ...(timeline.open
+            ? [
+                {
+                  id: "projects-timeline-fit",
+                  group: "actions",
+                  label: t("timelineFit"),
+                  icon: MoveHorizontal,
+                  keywords: ["timeline", "gantt", "zoom", "fit", "all", "overview"],
+                  shortcut: "0",
+                  run: () => timelineOffer.ask("fit"),
+                } satisfies PaletteCommand,
+                {
+                  id: "projects-timeline-zoom-in",
+                  group: "actions",
+                  label: t("timelineZoomIn"),
+                  icon: ZoomIn,
+                  keywords: ["timeline", "gantt", "zoom", "closer"],
+                  shortcut: "+",
+                  run: () => timelineOffer.ask("zoomIn"),
+                } satisfies PaletteCommand,
+                {
+                  id: "projects-timeline-zoom-out",
+                  group: "actions",
+                  label: t("timelineZoomOut"),
+                  icon: ZoomOut,
+                  keywords: ["timeline", "gantt", "zoom", "wider"],
+                  shortcut: "-",
+                  run: () => timelineOffer.ask("zoomOut"),
+                } satisfies PaletteCommand,
+              ]
+            : []),
         ]
       : []),
     ...(routineOffer

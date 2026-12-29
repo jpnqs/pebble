@@ -125,7 +125,10 @@
     "addColumn": "Add board column",
     "showTimeline": "Show project timeline",
     "addPhase": "Add phase",
-    "addMilestone": "Add milestone"
+    "addMilestone": "Add milestone",
+    "timelineFit": "Timeline: show the whole plan",
+    "timelineZoomIn": "Timeline: zoom in",
+    "timelineZoomOut": "Timeline: zoom out"
   },
   "ai": {
     "label": "AI for this project",
@@ -224,13 +227,27 @@
     "progress": "{done} of {total} tasks done",
     "showTasks": "Show tasks of {name}",
     "hideTasks": "Hide tasks of {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
     "undatedTasks": "{count, plural, one {# task without a date} other {# tasks without dates}}",
     "moreTasks": "{count} more not shown",
-    "hint": "Drag a bar to move it and its edges to resize. Select with J / K, then ← → move by a day (Shift: a week, Alt: end). Enter edits.",
+    "hint": "Drag a bar to move it, its edges to resize, and a name up or down to reorder. Select with J / K, then ← → move by a day (Shift: a week, Alt: end), Alt ↑ ↓ to another row. Enter edits. Ctrl + scroll zooms.",
     "zoom": {
       "label": "Zoom",
+      "hint": "+ and − zoom, 0 shows the whole plan",
+      "fit": "Fit",
+      "days": "Days",
       "weeks": "Weeks",
-      "months": "Months"
+      "months": "Months",
+      "quarters": "Quarters",
+      "years": "Years"
+    },
+    "quarter": "Q{n}",
+    "goTo": "Go to {name}",
+    "sort": {
+      "grip": "Reorder {name} (drag, or press the up and down arrow keys)",
+      "hint": "Drag to reorder",
+      "position": "{name}: position {n} of {total}"
     },
     "empty": {
       "title": "Plan the phases of this project",
@@ -264,6 +281,8 @@
       "undo": "Undo",
       "moved": "Moved “{name}”",
       "movedPushed": "Moved “{name}” · {count, plural, one {# later phase} other {# later phases}} moved along",
+      "movedUp": "Moved “{name}” up",
+      "movedDown": "Moved “{name}” down",
       "milestoneMoved": "Moved “{name}”",
       "renamed": "Renamed to “{name}”",
       "phaseAdded": "Added “{name}”",

@@ -1,19 +1,19 @@
 "use client";
 
 /**
- * Timeline zoom (weeks / months, kept on this device) and the page-bound offer the palette reads
- * ("Show timeline", "Add phase", "Add milestone"): registered only while a project page is on screen.
+ * Timeline zoom (days … years or fit, kept on this device) and the page-bound offer the palette reads
+ * ("Show timeline", "Add phase", "Fit timeline to the window", …): registered only while a project page is on screen.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { createStore, useStore } from "@/features/tasks/lib/create-store";
-import type { Zoom } from "./timeline";
+import { ZOOMS, type Zoom } from "./timeline";
 
 const KEY = "pebble.timeline-zoom";
 const listeners = new Set<() => void>();
 
 function read(): Zoom {
   try {
-    return localStorage.getItem(KEY) === "months" ? "months" : "weeks";
+    return ZOOMS.find((z) => z === localStorage.getItem(KEY)) ?? "weeks";
   } catch {
     return "weeks";
   }
@@ -43,7 +43,7 @@ export function useTimelineZoom() {
   return [zoom, setZoom] as const;
 }
 
-export type TimelineRequest = "phase" | "milestone";
+export type TimelineRequest = "phase" | "milestone" | "fit" | "zoomIn" | "zoomOut";
 
 type Offer = {
   /** Switch the project page to its Timeline tab. */
@@ -67,7 +67,7 @@ export const timelineOffer = {
   register(show: () => void, open: boolean) {
     offerStore.set((prev) => ({ show, open, request: prev?.request ?? null }));
   },
-  /** Ask the timeline to add something; opens the tab first when needed. */
+  /** Ask the timeline to do something; opens the tab first when needed. */
   ask(kind: TimelineRequest) {
     const offer = offerStore.get();
     if (!offer) return;

@@ -29,6 +29,8 @@
     "timelineSelect": "Timeline: select a phase or milestone",
     "timelineMove": "Timeline: move it by a day (Shift: a week)",
     "timelineResize": "Timeline: change the end of a phase (Alt)",
-    "timelineEdit": "Timeline: edit the selected phase or milestone"
+    "timelineEdit": "Timeline: edit the selected phase or milestone",
+    "timelineReorder": "Timeline: move a phase to another row",
+    "timelineZoom": "Timeline: zoom in, out, show the whole plan"
   }
 }

@@ -16,9 +16,10 @@ import {
   addDays,
   applyChange,
   checkDependency,
+  dayNumber,
   defaultPhaseRange,
+  DETAILS,
   diffDays,
-  fitRange,
   invertChange,
   makeScale,
   moveRange,
@@ -28,8 +29,11 @@ import {
   planDependency,
   planPhaseChange,
   resizeRange,
+  movePhaseTo,
+  scaleFor,
   sortPhases,
   stepId,
+  stepZoom,
   xOf,
   type DayRange,
   type ISODate,
@@ -50,6 +54,7 @@ import {
   restorePhase,
   restoreTimeline,
   setPhaseDates,
+  setPhaseOrder,
   updateMilestone,
   updatePhase,
   type PhaseSnapshot,
@@ -59,14 +64,21 @@ import {
 import { TimelineChart, type Selection } from "./timeline-chart";
 import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
 
+/** Rows slide this long after a phase changed its place (a little more than the CSS transition). */
+const SHUFFLE_MS = 300;
+
 /** Arrow keys on a focused tab switch tabs; once the chart takes over the keys, the tab lets go of focus. */
 function releaseTabFocus() {
   const el = document.activeElement;
   if (el instanceof HTMLElement && el.getAttribute("role") === "tab") el.blur();
 }
 
+function labelWidth(scroller: HTMLElement) {
+  return scroller.querySelector<HTMLElement>("[data-timeline-label-col]")?.offsetWidth ?? 0;
+}
+
 function dialogOpen() {
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+  return document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
 }
 
 /**
@@ -96,6 +108,8 @@ export function ProjectTimeline({
   const [editing, setEditing] = useState<{ sel: NonNullable<Selection>; fresh: boolean } | null>(null);
   const [preview, setPreview] = useState<TimelineChange | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [shuffling, setShuffling] = useState(false);
+  const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Fresh data from the server replaces ours, unless a change of ours is still on its way.
   if (seen !== data && busy === 0 && preview === null) {
@@ -108,7 +122,40 @@ export function ProjectTimeline({
     modelRef.current = model;
   });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  /** Room for the chart: width without the label column, height of the scroller (0 until measured). */
+  const [view, setView] = useState({ width: 0, height: 0 });
+  const wheelZoom = useRef<(dir: 1 | -1, clientX: number) => void>(() => {});
+  const attachScroller = useCallback((el: HTMLDivElement | null) => {
+    scrollerRef.current = el;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth - labelWidth(el);
+      setView((v) => (v.width === width && v.height === el.clientHeight ? v : { width, height: el.clientHeight }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    // Ctrl + wheel (and pinching a trackpad) steps through the zoom levels around the pointer.
+    let turned = 0;
+    let last = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (e.timeStamp - last > 400) turned = 0;
+      turned += e.deltaY;
+      if (Math.abs(turned) < 50 || (e.timeStamp - last < 160 && Math.abs(e.deltaY) < 50)) return;
+      last = e.timeStamp;
+      wheelZoom.current(turned < 0 ? 1 : -1, e.clientX);
+      turned = 0;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("wheel", onWheel);
+      scrollerRef.current = null;
+    };
+  }, []);
   const [revealAsk, reveal] = useState<{ day: ISODate } | null>(null);
   const revealed = useRef<object | null>(null);
 
@@ -142,8 +189,8 @@ export function ProjectTimeline({
       ...model.phases.map((p) => ({ startDate: p.startDate, endDate: p.endDate })),
       ...model.milestones.map((m) => ({ startDate: m.date, endDate: m.date })),
     ];
-    return fitRange(items, today, zoom, weekStartsOn);
-  }, [model.phases, model.milestones, today, zoom, weekStartsOn]);
+    return scaleFor(items, today, zoom, weekStartsOn, view.width);
+  }, [model.phases, model.milestones, today, zoom, weekStartsOn, view.width]);
 
   const display = useMemo(() => (preview ? applyChange(model, preview) : model), [model, preview]);
   const scale = useMemo(() => {
@@ -153,33 +200,59 @@ export function ProjectTimeline({
       for (const p of preview.phases) if (addDays(p.endDate, 14) > end) end = addDays(p.endDate, 14);
       for (const m of preview.milestones) if (addDays(m.date, 14) > end) end = addDays(m.date, 14);
     }
-    return makeScale({ start: baseScale.start, end }, zoom);
-  }, [baseScale, preview, zoom]);
+    return end === baseScale.end ? baseScale : makeScale({ start: baseScale.start, end }, baseScale.zoom, baseScale.pxPerDay);
+  }, [baseScale, preview]);
 
-  // Keep what is on screen in place when the chart's start moves (a phase added or moved before it).
-  const lastStart = useRef<{ start: ISODate; zoom: Zoom } | null>(null);
+  // Keep what is on screen in place when the zoom changes or the chart's start moves (a phase added before it).
+  const lastScale = useRef<{ start: ISODate; px: number } | null>(null);
+  /** The point in time that stays where it is (`x` from the left of the chart) through a zoom. */
+  const anchor = useRef<{ at: number; x: number } | null>(null);
   useLayoutEffect(() => {
-    const prev = lastStart.current;
-    lastStart.current = { start: scale.start, zoom };
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (!scroller || view.width === 0) return;
+    const prev = lastScale.current;
+    lastScale.current = { start: scale.start, px: scale.pxPerDay };
     if (!prev) {
       // First paint: show the start of the plan, or today when the plan is already well under way.
-      const labelW = scroller.querySelector<HTMLElement>("[data-timeline-label-col]")?.offsetWidth ?? 0;
-      const visible = scroller.clientWidth - labelW;
       const starts = modelRef.current.phases.map((p) => p.startDate).sort();
       const planStart = starts[0] ? xOf(scale, starts[0]) - 2 * scale.pxPerDay : 0;
       const inRange = today >= scale.start && today <= scale.end;
       const todayX = inRange ? xOf(scale, today) : null;
-      const target = todayX !== null && todayX > planStart + visible * 0.8 ? todayX - visible * 0.3 : planStart;
+      const target = todayX !== null && todayX > planStart + view.width * 0.8 ? todayX - view.width * 0.3 : planStart;
       scroller.scrollLeft = Math.max(0, target);
-    } else if (prev.zoom !== zoom) {
-      const inRange = today >= scale.start && today <= scale.end;
-      scroller.scrollLeft = Math.max(0, inRange ? xOf(scale, today) - 7 * scale.pxPerDay : 0);
+    } else if (prev.px !== scale.pxPerDay) {
+      const keep = anchor.current ?? { at: dayNumber(today), x: view.width * 0.3 };
+      scroller.scrollLeft = Math.max(0, (keep.at - dayNumber(scale.start)) * scale.pxPerDay - keep.x);
+      anchor.current = null;
     } else if (prev.start !== scale.start) {
       scroller.scrollLeft += diffDays(scale.start, prev.start) * scale.pxPerDay;
     }
-  }, [scale, zoom, today]);
+  }, [scale, view.width, today]);
+
+  /** Changes the zoom around a point: the pointer, else the selected phase, today or the middle, whichever is in view. */
+  function zoomTo(next: Zoom, clientX?: number) {
+    const scroller = scrollerRef.current;
+    if (next === zoom) return;
+    if (scroller) {
+      const left = scroller.scrollLeft;
+      const inView = (day: ISODate | undefined) => {
+        if (!day) return null;
+        const x = xOf(scale, day) - left;
+        return x >= 0 && x <= view.width ? x : null;
+      };
+      const chosen = selected?.kind === "phase" ? model.phases.find((p) => p.id === selected.id)?.startDate : model.milestones.find((m) => m.id === selected?.id)?.date;
+      const x =
+        clientX !== undefined
+          ? Math.max(0, clientX - scroller.getBoundingClientRect().left - labelWidth(scroller))
+          : (inView(chosen) ?? inView(today) ?? view.width / 2);
+      anchor.current = { at: dayNumber(scale.start) + (left + x) / scale.pxPerDay, x };
+    }
+    setZoom(next);
+  }
+  const zoomBy = (dir: 1 | -1, clientX?: number) => zoomTo(stepZoom(zoom, dir, scale.pxPerDay), clientX);
+  useEffect(() => {
+    wheelZoom.current = zoomBy;
+  });
 
   // Scroll a day into view after something was added or moved with the keyboard.
   useEffect(() => {
@@ -187,9 +260,8 @@ export function ProjectTimeline({
     if (!revealAsk || !scroller || revealed.current === revealAsk) return;
     revealed.current = revealAsk;
     const x = xOf(scale, revealAsk.day);
-    const labelW = scroller.querySelector<HTMLElement>("[data-timeline-label-col]")?.offsetWidth ?? 0;
     const visibleStart = scroller.scrollLeft;
-    const visibleEnd = scroller.scrollLeft + scroller.clientWidth - labelW;
+    const visibleEnd = scroller.scrollLeft + scroller.clientWidth - labelWidth(scroller);
     if (x < visibleStart + 20 || x > visibleEnd - 120) scroller.scrollTo({ left: Math.max(0, x - 120), behavior: "smooth" });
   }, [revealAsk, scale]);
 
@@ -197,7 +269,7 @@ export function ProjectTimeline({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     if (today < scale.start || today > scale.end) return void toast(t("todayOutside"));
-    scroller.scrollTo({ left: Math.max(0, xOf(scale, today) - 7 * scale.pxPerDay), behavior: "smooth" });
+    scroller.scrollTo({ left: Math.max(0, xOf(scale, today) - Math.min(7 * scale.pxPerDay, view.width * 0.3)), behavior: "smooth" });
   }
 
   // ── Changes (all optimistic, with undo) ────────────────────────────────────
@@ -237,6 +309,56 @@ export function ProjectTimeline({
       });
     },
     [run, fail, t, applyUndo],
+  );
+
+  const shuffle = useCallback(() => {
+    setShuffling(true);
+    clearTimeout(shuffleTimer.current);
+    shuffleTimer.current = setTimeout(() => setShuffling(false), SHUFFLE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(shuffleTimer.current), []);
+
+  const applyOrder = useCallback((order: { id: string; position: number }[]) => {
+    shuffle();
+    const at = new Map(order.map((o) => [o.id, o.position]));
+    setModel((m) => ({ ...m, phases: m.phases.map((p) => (at.has(p.id) ? { ...p, position: at.get(p.id)! } : p)) }));
+  }, [shuffle]);
+
+  /** Puts a phase into row `index` (dragged, or one step with the keyboard). */
+  const reorderPhase = useCallback(
+    async (id: string, index: number) => {
+      const before = modelRef.current;
+      const phase = before.phases.find((p) => p.id === id);
+      const order = movePhaseTo(before.phases, id, index);
+      if (!phase || !order) return;
+      const previous = before.phases.map((p) => ({ id: p.id, position: p.position }));
+      const up = index < sortPhases(before.phases).findIndex((p) => p.id === id);
+      applyOrder(order);
+      const res = await run(() => setPhaseOrder(projectId, order));
+      if (!res.ok) {
+        applyOrder(previous);
+        return fail(res);
+      }
+      toast(t(up ? "toast.movedUp" : "toast.movedDown", { name: phase.name }), {
+        id: "timeline-change",
+        action: {
+          label: t("toast.undo"),
+          onClick: () => {
+            applyOrder(previous);
+            void run(() => setPhaseOrder(projectId, previous)).then((r) => !r.ok && fail(r));
+          },
+        },
+      });
+    },
+    [projectId, run, fail, t, applyOrder],
+  );
+
+  const movePhase = useCallback(
+    (id: string, dir: -1 | 1) => {
+      const at = sortPhases(modelRef.current.phases).findIndex((p) => p.id === id);
+      if (at !== -1) void reorderPhase(id, at + dir);
+    },
+    [reorderPhase],
   );
 
   const commitMilestoneDate = useCallback(
@@ -522,15 +644,18 @@ export function ProjectTimeline({
     [run, fail, t],
   );
 
+  const empty = model.phases.length === 0 && model.milestones.length === 0;
+
   // ── Palette requests ───────────────────────────────────────────────────────
 
-  const handleRequest = useCallback(
-    (kind: TimelineRequest) => {
-      if (kind === "phase") void addPhaseNow();
-      else void addMilestoneNow();
-    },
-    [addPhaseNow, addMilestoneNow],
-  );
+  const handleRequest = (kind: TimelineRequest) => {
+    if (kind === "phase") void addPhaseNow();
+    else if (kind === "milestone") void addMilestoneNow();
+    else if (empty) return;
+    else if (kind === "fit") zoomTo("fit");
+    else if (kind === "zoomIn") zoomBy(1);
+    else zoomBy(-1);
+  };
   const handleRef = useRef(handleRequest);
   useEffect(() => {
     handleRef.current = handleRequest;
@@ -585,6 +710,16 @@ export function ProjectTimeline({
   }
 
   useEffect(trackKeys, []);
+  // Esc closes what is on top first. By the time the hotkey runs, a popover has already closed itself,
+  // so whether the key is ours is decided before anyone else sees it.
+  const escIsOurs = useRef(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") escIsOurs.current = !dialogOpen();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const active = () => !editing && !dialogOpen();
   const guard = (list: Hotkey[]): Hotkey[] =>
     list.map((hk) => ({ ...hk, handler: (e) => !followsGoKey(e) && active() && hk.handler(e) }));
@@ -596,8 +731,18 @@ export function ProjectTimeline({
       { keys: "k", handler: () => step(-1) },
       { keys: "arrowdown", handler: () => step(1) },
       { keys: "arrowup", handler: () => step(-1) },
+      ...(empty
+        ? []
+        : [
+            { keys: "+", handler: () => zoomBy(1) },
+            { keys: "=", handler: () => zoomBy(1) },
+            { keys: "-", handler: () => zoomBy(-1) },
+            { keys: "0", handler: () => zoomTo("fit") },
+          ]),
       ...(selected
         ? ([
+            { keys: "alt+arrowup", handler: () => selected.kind === "phase" && movePhase(selected.id, -1) },
+            { keys: "alt+arrowdown", handler: () => selected.kind === "phase" && movePhase(selected.id, 1) },
             { keys: "alt+arrowright", handler: (e) => nudge(e, 1) },
             { keys: "alt+arrowleft", handler: (e) => nudge(e, -1) },
             { keys: "shift+arrowright", handler: (e) => nudge(e, 1) },
@@ -615,15 +760,24 @@ export function ProjectTimeline({
             { keys: "e", handler: () => setEditing({ sel: selected, fresh: false }) },
             { keys: "delete", handler: () => void (selected.kind === "phase" ? removePhase(selected.id) : removeMilestone(selected.id)) },
             { keys: "backspace", handler: () => void (selected.kind === "phase" ? removePhase(selected.id) : removeMilestone(selected.id)) },
-            { keys: "escape", handler: () => setSelected(null) },
           ] satisfies Hotkey[])
+        : []),
+      ...(selected
+        ? [
+            {
+              keys: "escape",
+              handler: () => {
+                if (!escIsOurs.current) return;
+                setSelected(null);
+              },
+            },
+          ]
         : []),
     ]),
   );
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  const empty = model.phases.length === 0 && model.milestones.length === 0;
 
   if (empty) {
     return (
@@ -657,19 +811,24 @@ export function ProjectTimeline({
           <Diamond />
           {t("addMilestone")}
         </Button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:w-full">
           <Button size="sm" variant="ghost" onClick={scrollToToday}>
             {t("today")}
           </Button>
-          <div role="group" aria-label={t("zoom.label")} className="inline-flex shrink-0 rounded-lg bg-muted p-0.5">
-            {(["weeks", "months"] as const).map((z) => (
+          <div
+            role="group"
+            aria-label={t("zoom.label")}
+            title={t("zoom.hint")}
+            className="inline-flex shrink-0 rounded-lg bg-muted p-0.5 max-sm:order-last max-sm:w-full"
+          >
+            {(["fit", ...[...DETAILS].reverse()] as const).map((z) => (
               <button
                 key={z}
                 type="button"
                 aria-pressed={zoom === z}
-                onClick={() => setZoom(z)}
+                onClick={() => zoomTo(z)}
                 className={cn(
-                  "inline-flex h-7 items-center rounded-md px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30",
+                  "inline-flex h-7 items-center justify-center rounded-md px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 max-sm:flex-1 max-sm:px-1 max-sm:text-xs",
                   zoom === z && "bg-background text-foreground shadow-xs",
                 )}
               >
@@ -680,7 +839,11 @@ export function ProjectTimeline({
         </div>
       </div>
 
-      <div ref={scrollerRef} className="overflow-x-auto overscroll-x-contain rounded-xl border bg-card" data-timeline-scroller>
+      <div
+        ref={attachScroller}
+        className="overflow-x-auto overscroll-x-contain rounded-xl border bg-card"
+        data-timeline-scroller
+      >
         <TimelineChart
           model={display}
           baseModel={model}
@@ -707,6 +870,10 @@ export function ProjectTimeline({
           onPreview={setPreview}
           onCommitPhase={(id, range) => void commitPhase(id, range)}
           onCommitMilestone={(id, date) => void commitMilestoneDate(id, date)}
+          onReorderPhase={(id, index) => void reorderPhase(id, index)}
+          shuffling={shuffling}
+          onShuffle={shuffle}
+          onReveal={(day) => reveal({ day })}
           editing={editing ? editing.sel : null}
           onCloseEditor={() => setEditing(null)}
           scrollerRef={scrollerRef}
@@ -720,6 +887,7 @@ export function ProjectTimeline({
                   dependsOn={model.dependencies.filter((d) => d.phaseId === phase.id).map((d) => d.dependsOnId)}
                   progress={phaseProgress(model.tasks.filter((x) => x.phaseId === phase.id))}
                   fresh={editing?.fresh ?? false}
+                  onMove={(dir) => movePhase(phase.id, dir)}
                   onRename={(name) => void renamePhase(phase.id, name)}
                   onColor={(color) => void recolorPhase(phase.id, color)}
                   onStart={(day) =>

@@ -41,6 +41,8 @@ export function ShortcutsDialog() {
     { id: "timelineMove", label: t("shortcuts.pages.timelineMove"), keys: ["←", "→", "shift+←", "shift+→"] },
     { id: "timelineResize", label: t("shortcuts.pages.timelineResize"), keys: ["alt+←", "alt+→"] },
     { id: "timelineEdit", label: t("shortcuts.pages.timelineEdit"), keys: ["enter"] },
+    { id: "timelineReorder", label: t("shortcuts.pages.timelineReorder"), keys: ["alt+↑", "alt+↓"] },
+    { id: "timelineZoom", label: t("shortcuts.pages.timelineZoom"), keys: ["+", "-", "0"] },
     { id: "lineToTask", label: t("shortcuts.pages.lineToTask"), keys: ["mod+enter"] },
     { id: "routineNext", label: t("shortcuts.pages.routineNext"), keys: ["enter"] },
     { id: "routineSkip", label: t("shortcuts.pages.routineSkip"), keys: ["s"] },
