@@ -7,14 +7,21 @@ import { toast } from "sonner";
 import { createMeeting } from "./actions";
 import { refreshRecentMeetings } from "./lib/stores";
 
+type Defaults = { projectId?: string; personId?: string };
+
 /** Returns `() => void` that creates a meeting dated today and opens it (title focused). */
-export function useCreateMeeting(defaults: { projectId?: string; personId?: string } = {}) {
+export function useCreateMeeting({ projectId, personId }: Defaults = {}) {
+  const create = useCreateMeetingFor();
+  return useCallback(() => create({ projectId, personId }), [create, projectId, personId]);
+}
+
+/** The same for lists: the project or person is given with each call. */
+export function useCreateMeetingFor() {
   const router = useRouter();
   const t = useTranslations("meetings");
   const busy = useRef(false);
-  const { projectId, personId } = defaults;
 
-  return useCallback(async () => {
+  return useCallback(async ({ projectId, personId }: Defaults) => {
     if (busy.current) return;
     busy.current = true;
     try {
@@ -29,5 +36,5 @@ export function useCreateMeeting(defaults: { projectId?: string; personId?: stri
     } finally {
       busy.current = false;
     }
-  }, [router, t, projectId, personId]);
+  }, [router, t]);
 }
