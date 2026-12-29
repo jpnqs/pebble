@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { taskErrorCode } from "@/lib/tasks/errors";
 import { db } from "@/db";
-import { decisions, meetingPeople, meetings, people, projects, tasks, type Meeting, type Task } from "@/db/schema";
+import { decisions, meetingPeople, meetings, people, projects, taskMeetings, tasks, type Meeting, type Task } from "@/db/schema";
 import type { AiResult } from "@/lib/ai/models";
 import { askClaude } from "@/server/ai/claude";
 import { getAiConfig } from "@/server/ai/config";
@@ -172,32 +172,52 @@ export async function updateMeeting(id: string, patch: UpdateMeetingInput): Prom
   }
 }
 
-export type DeletedMeeting = { meeting: Meeting; personIds: string[]; taskIds: string[] };
+export type DeletedMeeting = {
+  meeting: Meeting;
+  personIds: string[];
+  /** Tasks made from its notes. */
+  taskIds: string[];
+  /** Tasks attached to it. */
+  attachedTaskIds: string[];
+  /** Decisions recorded in its notes. */
+  decisionIds: string[];
+};
 
-/** Hard delete. Returns everything `restoreMeeting` needs for undo (attendees, linked tasks). */
+/** Hard delete. Returns everything `restoreMeeting` needs for undo: the meeting and all that pointed to it. */
 export async function deleteMeeting(id: string): Promise<ActionResult<DeletedMeeting>> {
   try {
     const ctx = await getUserContext();
     const meeting = await ownedMeeting(ctx.userId, id);
-    const [links, linked] = await Promise.all([
+    const [links, linked, attached, recorded] = await Promise.all([
       db.select({ id: meetingPeople.personId }).from(meetingPeople).where(eq(meetingPeople.meetingId, id)),
       db
         .select({ id: tasks.id })
         .from(tasks)
         .where(and(eq(tasks.userId, ctx.userId), eq(tasks.meetingId, id))),
+      db.select({ id: taskMeetings.taskId }).from(taskMeetings).where(eq(taskMeetings.meetingId, id)),
+      db
+        .select({ id: decisions.id })
+        .from(decisions)
+        .where(and(eq(decisions.userId, ctx.userId), eq(decisions.meetingId, id))),
     ]);
     await db.delete(meetings).where(eq(meetings.id, id));
-    return ok({ meeting, personIds: links.map((l) => l.id), taskIds: linked.map((t) => t.id) });
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+    return ok({
+      meeting,
+      personIds: ids(links),
+      taskIds: ids(linked),
+      attachedTaskIds: ids(attached),
+      decisionIds: ids(recorded),
+    });
   } catch (e) {
     return fail(e);
   }
 }
 
-/** Undo for `deleteMeeting`: re-inserts the meeting, its attendees and the task links. */
+/** Undo for `deleteMeeting`: the meeting with its summary, attendees, tasks (made from it or attached) and decisions. */
 export async function restoreMeeting(deleted: DeletedMeeting): Promise<ActionResult<{ id: string }>> {
   try {
     const ctx = await getUserContext();
-    const m = deleted.meeting;
     const data = z
       .object({
         id: z.uuid(),
@@ -206,31 +226,54 @@ export async function restoreMeeting(deleted: DeletedMeeting): Promise<ActionRes
         projectId: z.uuid().nullable(),
         notes,
         personIds: z.array(z.uuid()).max(200),
+        summary: z.string().max(20_000).nullable(),
+        summaryNotesHash: z.string().max(40).nullable(),
         taskIds: z.array(z.uuid()).max(2000),
+        attachedTaskIds: z.array(z.uuid()).max(2000),
+        decisionIds: z.array(z.uuid()).max(2000),
       })
-      .parse({ ...m, personIds: deleted.personIds, taskIds: deleted.taskIds });
+      .parse({ ...deleted.meeting, ...deleted });
     await assertProject(ctx.userId, data.projectId).catch(() => (data.projectId = null));
-    await db
-      .insert(meetings)
-      .values({ id: data.id, userId: ctx.userId, title: data.title, date: data.date, projectId: data.projectId, notes: data.notes })
-      .onConflictDoNothing();
-    await ownedMeeting(ctx.userId, data.id);
     const personIds = await resolveAttendees(
       ctx.userId,
       data.personIds.map((personId) => ({ personId })),
     );
-    if (personIds.length) {
-      await db
-        .insert(meetingPeople)
-        .values(personIds.map((personId) => ({ meetingId: data.id, personId })))
-        .onConflictDoNothing();
-    }
-    if (data.taskIds.length) {
-      await db
-        .update(tasks)
-        .set({ meetingId: data.id })
-        .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, data.taskIds)));
-    }
+    const { id, title: name, date, projectId, notes: text, summary, summaryNotesHash } = data;
+    await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(meetings)
+        .values({ id, userId: ctx.userId, title: name, date, projectId, notes: text, summary, summaryNotesHash })
+        .onConflictDoNothing()
+        .returning({ id: meetings.id });
+      if (!created) {
+        // Already restored (undo pressed twice): fine for one's own meeting, never for someone else's.
+        const [own] = await tx.select({ id: meetings.id }).from(meetings).where(and(eq(meetings.id, id), eq(meetings.userId, ctx.userId)));
+        if (!own) throw new Error("not_found");
+      }
+      if (personIds.length) {
+        await tx.insert(meetingPeople).values(personIds.map((personId) => ({ meetingId: id, personId }))).onConflictDoNothing();
+      }
+      if (data.taskIds.length) {
+        await tx
+          .update(tasks)
+          .set({ meetingId: id })
+          .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, data.taskIds)));
+      }
+      if (data.attachedTaskIds.length) {
+        // Only the user's own tasks, and only those that still exist.
+        const own = await tx
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(eq(tasks.userId, ctx.userId), inArray(tasks.id, data.attachedTaskIds)));
+        if (own.length) await tx.insert(taskMeetings).values(own.map((t) => ({ taskId: t.id, meetingId: id }))).onConflictDoNothing();
+      }
+      if (data.decisionIds.length) {
+        await tx
+          .update(decisions)
+          .set({ meetingId: id })
+          .where(and(eq(decisions.userId, ctx.userId), inArray(decisions.id, data.decisionIds)));
+      }
+    });
     return ok({ id: data.id });
   } catch (e) {
     return fail(e);
