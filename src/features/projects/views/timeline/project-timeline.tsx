@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Diamond, Plus } from "lucide-react";
+import { CalendarRange, Diamond, Maximize2, Minimize2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -63,6 +63,7 @@ import {
 } from "../../timeline-actions";
 import { TimelineChart, type Selection } from "./timeline-chart";
 import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
+import { useFullWindow } from "./use-full-window";
 
 /** Rows slide this long after a phase changed its place (a little more than the CSS transition). */
 const SHUFFLE_MS = 300;
@@ -88,11 +89,13 @@ function dialogOpen() {
  */
 export function ProjectTimeline({
   projectId,
+  projectName,
   data,
   today,
   weekStartsOn,
 }: {
   projectId: string;
+  projectName: string;
   data: TimelineData;
   today: ISODate;
   weekStartsOn: number;
@@ -108,6 +111,7 @@ export function ProjectTimeline({
   const [editing, setEditing] = useState<{ sel: NonNullable<Selection>; fresh: boolean } | null>(null);
   const [preview, setPreview] = useState<TimelineChange | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [full, setFull] = useState(false);
   const [shuffling, setShuffling] = useState(false);
   const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -123,6 +127,7 @@ export function ProjectTimeline({
   });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   /** Room for the chart: width without the label column, height of the scroller (0 until measured). */
   const [view, setView] = useState({ width: 0, height: 0 });
   const wheelZoom = useRef<(dir: 1 | -1, clientX: number) => void>(() => {});
@@ -253,6 +258,8 @@ export function ProjectTimeline({
   useEffect(() => {
     wheelZoom.current = zoomBy;
   });
+
+  useFullWindow(frameRef, full);
 
   // Scroll a day into view after something was added or moved with the keyboard.
   useEffect(() => {
@@ -645,6 +652,8 @@ export function ProjectTimeline({
   );
 
   const empty = model.phases.length === 0 && model.milestones.length === 0;
+  // Nothing left to show: the page comes back.
+  if (empty && full) setFull(false);
 
   // ── Palette requests ───────────────────────────────────────────────────────
 
@@ -654,7 +663,8 @@ export function ProjectTimeline({
     else if (empty) return;
     else if (kind === "fit") zoomTo("fit");
     else if (kind === "zoomIn") zoomBy(1);
-    else zoomBy(-1);
+    else if (kind === "zoomOut") zoomBy(-1);
+    else setFull(true);
   };
   const handleRef = useRef(handleRequest);
   useEffect(() => {
@@ -738,6 +748,7 @@ export function ProjectTimeline({
             { keys: "=", handler: () => zoomBy(1) },
             { keys: "-", handler: () => zoomBy(-1) },
             { keys: "0", handler: () => zoomTo("fit") },
+            { keys: "f", handler: () => setFull(!full) },
           ]),
       ...(selected
         ? ([
@@ -762,13 +773,14 @@ export function ProjectTimeline({
             { keys: "backspace", handler: () => void (selected.kind === "phase" ? removePhase(selected.id) : removeMilestone(selected.id)) },
           ] satisfies Hotkey[])
         : []),
-      ...(selected
+      ...(selected || full
         ? [
             {
               keys: "escape",
               handler: () => {
                 if (!escIsOurs.current) return;
-                setSelected(null);
+                if (selected) setSelected(null);
+                else setFull(false);
               },
             },
           ]
@@ -801,8 +813,19 @@ export function ProjectTimeline({
     editing?.sel.kind === "milestone" ? model.milestones.find((m) => m.id === editing.sel.id) : undefined;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div
+      ref={frameRef}
+      role={full ? "region" : undefined}
+      aria-label={full ? t("full.label", { name: projectName }) : undefined}
+      data-timeline-full={full || undefined}
+      className={cn(
+        full
+          ? "fixed inset-0 z-[45] flex animate-in flex-col gap-3 bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] duration-200 fade-in-0 sm:p-4"
+          : "space-y-3",
+      )}
+    >
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {full && <h2 className="mr-2 max-w-64 truncate text-base font-semibold max-sm:w-full max-sm:max-w-none">{projectName}</h2>}
         <Button size="sm" variant="outline" onClick={() => void addPhaseNow()}>
           <Plus />
           {t("addPhase")}
@@ -836,12 +859,22 @@ export function ProjectTimeline({
               </button>
             ))}
           </div>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="max-sm:ml-auto"
+            onClick={() => setFull(!full)}
+            aria-label={t(full ? "full.exit" : "full.enter")}
+            title={t(full ? "full.exitHint" : "full.enterHint")}
+          >
+            {full ? <Minimize2 /> : <Maximize2 />}
+          </Button>
         </div>
       </div>
 
       <div
         ref={attachScroller}
-        className="overflow-x-auto overscroll-x-contain rounded-xl border bg-card"
+        className={cn("overflow-x-auto overscroll-x-contain rounded-xl border bg-card", full && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}
         data-timeline-scroller
       >
         <TimelineChart
@@ -874,6 +907,7 @@ export function ProjectTimeline({
           shuffling={shuffling}
           onShuffle={shuffle}
           onReveal={(day) => reveal({ day })}
+          minHeight={full ? view.height : 0}
           editing={editing ? editing.sel : null}
           onCloseEditor={() => setEditing(null)}
           scrollerRef={scrollerRef}
@@ -918,7 +952,7 @@ export function ProjectTimeline({
           }}
         />
       </div>
-      <p className="hidden text-xs text-muted-foreground pointer-fine:block">{t("hint")}</p>
+      <p className={cn("hidden text-xs text-muted-foreground pointer-fine:block", full && "shrink-0 max-md:hidden!")}>{t("hint")}</p>
     </div>
   );
 }

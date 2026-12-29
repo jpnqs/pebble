@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, MoveHorizontal, Plus, Repeat, ZoomIn, ZoomOut } from "lucide-react";
+import { CalendarRange, Columns3, Diamond, FolderOpen, FolderPlus, List, Maximize2, MoveHorizontal, Plus, Repeat, ZoomIn, ZoomOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -96,6 +96,15 @@ export function useProjectsCommands(): PaletteCommand[] {
             icon: Diamond,
             keywords: ["timeline", "gantt", "milestone", "plan", "add"],
             run: () => timelineOffer.ask("milestone"),
+          } satisfies PaletteCommand,
+          {
+            id: "projects-timeline-full",
+            group: "actions",
+            label: t("timelineFull"),
+            icon: Maximize2,
+            keywords: ["timeline", "gantt", "fullscreen", "full window", "maximize", "big"],
+            shortcut: timeline.open ? "f" : undefined,
+            run: () => timelineOffer.ask("full"),
           } satisfies PaletteCommand,
           ...(timeline.open
             ? [

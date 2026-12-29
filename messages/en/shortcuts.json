@@ -31,6 +31,7 @@
     "timelineResize": "Timeline: change the end of a phase (Alt)",
     "timelineEdit": "Timeline: edit the selected phase or milestone",
     "timelineReorder": "Timeline: move a phase to another row",
-    "timelineZoom": "Timeline: zoom in, out, show the whole plan"
+    "timelineZoom": "Timeline: zoom in, out, show the whole plan",
+    "timelineFull": "Timeline: use the full window"
   }
 }
