@@ -496,6 +496,7 @@ function drawPage(model: Model, rows: Row[], unit: number, o: ExportOptions, env
       shapes.push({ t: "rect", x, y: mid - th / 2, w, h: th, r: th / 2, fill: color, name: r.task.title });
       if (theme.onBars) {
         const right = x + w + 8;
+        clear(right, Math.min(env.measure(r.task.title, 11, false), x1 - right), mid, 14, at);
         text(r.task.title, right, mid, 11, theme.muted, { max: x1 - right });
       } else text(r.task.title, MARGIN + 20, mid, 11, theme.muted, { max: labelW - 34 });
     } else {
