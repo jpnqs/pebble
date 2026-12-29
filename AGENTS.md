@@ -303,6 +303,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     `Shift+F10`, a bottom sheet for a long press (`useMenuGesture()`) and the "⋯" button on touch. What was hit comes from
     `data-timeline-menu="<kind>:<id>"`; anything else is the chart, with the day under the pointer. A new timeline action gets an
     entry in `use-menu-content.ts`, so both looks have it.
+  - **Drag to scroll** (`useDragScroll()`): empty space and the date header scroll the chart with the mouse. Anything new on the chart
+    with a press of its own must match its `TAKEN` selector.
   - **Full window** (`F`): the same component gets `fixed inset-0 z-[45]` (nothing remounts), `useFullWindow()` makes the page
     behind it inert. It is no `role="dialog"`, so the timeline keys keep working.
   - **Export** (`views/timeline/export/`, `Shift+E`): `drawTimeline()` returns pages of plain shapes; `render.ts` paints them on a

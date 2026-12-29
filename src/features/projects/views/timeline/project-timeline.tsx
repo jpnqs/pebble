@@ -72,6 +72,7 @@ import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
 import { TimelineMenu, type MenuState, type MenuTarget } from "./timeline-menu";
 import { useFullWindow } from "./use-full-window";
 import { useMenuContent } from "./use-menu-content";
+import { useDragScroll } from "./use-drag-scroll";
 import { useMenuGesture } from "./use-menu-gesture";
 
 type ChartTask = TimelineData["tasks"][number];
@@ -302,6 +303,7 @@ export function ProjectTimeline({
     setMenu((m) => ({ open: true, nonce: (m?.nonce ?? 0) + 1, x, y, touch, target }));
   }
 
+  const dragScroll = useDragScroll();
   const menuGesture = useMenuGesture(({ el, x, y, touch }) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
@@ -1066,7 +1068,8 @@ export function ProjectTimeline({
       <div
         ref={attachScroller}
         {...menuGesture}
-        className={cn("overflow-x-auto pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] overscroll-x-contain rounded-xl border bg-card", full && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}
+        {...dragScroll}
+        className={cn("overflow-x-auto data-[pan=on]:cursor-grabbing data-[pan=ready]:cursor-grab data-[pan=on]:[&_*]:cursor-grabbing! pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] overscroll-x-contain rounded-xl border bg-card", full && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}
         data-timeline-scroller
       >
         <TimelineChart

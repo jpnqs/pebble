@@ -234,7 +234,7 @@
     "moveDown": "Move {name} down",
     "undatedTasks": "{count, plural, one {# task without a date} other {# tasks without dates}}",
     "moreTasks": "{count} more not shown",
-    "hint": "Drag a bar to move it, its edges to resize, and a name up or down to reorder. Select with J / K, then ← → move by a day (Shift: a week, Alt: end), Alt ↑ ↓ to another row. Enter edits. Right-click for everything else. Ctrl + scroll zooms.",
+    "hint": "Drag a bar to move it, its edges to resize, and a name up or down to reorder. Drag empty space to scroll. Select with J / K, then ← → move by a day (Shift: a week, Alt: end), Alt ↑ ↓ to another row. Enter edits. Right-click for everything else. Ctrl + scroll zooms.",
     "zoom": {
       "label": "Zoom",
       "hint": "+ and − zoom, 0 shows the whole plan",
