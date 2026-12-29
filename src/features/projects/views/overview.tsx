@@ -18,27 +18,32 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { EmptyState } from "@/components/page-header";
 import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import { cn } from "@/lib/utils";
-import { createProject, reorderProject } from "../actions";
+import { createProject, deleteProject, reorderProject, restoreProject, updateProject } from "../actions";
 import { ColorDot } from "../components/color-dot";
 import { ColorSwatches } from "../components/color-swatches";
-import { nextColor, type ProjectColorName } from "../lib/colors";
+import { nextColor, type ProjectColorName, type ProjectStatus } from "../lib/colors";
 import { useNewProjectRequests } from "../lib/new-project";
 import { projectOptions } from "../lib/options-store";
 import type { ProjectSummary } from "../lib/types";
+import { useProjectMenu } from "../lib/use-project-menu";
 
 type Change =
   | { type: "add"; project: ProjectSummary }
-  | { type: "rank"; id: string; rank: string };
+  | { type: "patch"; id: string; patch: Partial<ProjectSummary> }
+  | { type: "remove"; id: string };
 
 function applyChange(list: ProjectSummary[], change: Change): ProjectSummary[] {
   if (change.type === "add") return [...list, change.project];
-  return list.map((p) => (p.id === change.id ? { ...p, rank: change.rank } : p));
+  if (change.type === "remove") return list.filter((p) => p.id !== change.id);
+  return list.map((p) => (p.id === change.id ? { ...p, ...change.patch } : p));
 }
 
 const byRank = (a: ProjectSummary, b: ProjectSummary) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0);
@@ -135,11 +140,55 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
       rank = project.rank;
     }
     startTransition(async () => {
-      apply({ type: "rank", id: project.id, rank });
+      apply({ type: "patch", id: project.id, patch: { rank } });
       const res = await reorderProject(project.id, before?.id ?? null, after?.id ?? null);
       if (!res.ok) toast.error(t("toast.error"));
     });
   }
+
+  function save(project: ProjectSummary, patch: { color?: ProjectColorName; status?: ProjectStatus }, saved?: () => void) {
+    startTransition(async () => {
+      apply({ type: "patch", id: project.id, patch });
+      const res = await updateProject(project.id, patch);
+      if (!res.ok) return void toast.error(t("toast.error"));
+      projectOptions.upsert(res.data);
+      saved?.();
+    });
+  }
+
+  const projectMenu = useProjectMenu({
+    color: (p, color) => p.color !== color && save(p, { color }),
+    status(p, status) {
+      const previous = p.status;
+      if (status === previous) return;
+      save(p, { status }, () =>
+        toast(t("toast.statusChanged", { status }), {
+          action: { label: t("toast.undo"), onClick: () => save({ ...p, status }, { status: previous }) },
+        }),
+      );
+    },
+    moveTo,
+    remove(p) {
+      startTransition(async () => {
+        apply({ type: "remove", id: p.id });
+        const res = await deleteProject(p.id);
+        if (!res.ok) return void toast.error(t("toast.error"));
+        projectOptions.remove(p.id);
+        const snapshot = res.data;
+        toast(t("toast.deleted"), {
+          duration: 10_000,
+          action: {
+            label: t("toast.undo"),
+            onClick: async () => {
+              const restored = await restoreProject(snapshot);
+              if (!restored.ok) return void toast.error(t("toast.error"));
+              projectOptions.upsert(restored.data);
+            },
+          },
+        });
+      });
+    },
+  });
 
   function reorder(dir: 1 | -1) {
     if (!selected) return;
@@ -200,6 +249,10 @@ export function ProjectsOverview({ projects }: { projects: ProjectSummary[] }) {
     project: p,
     selected: p.id === selectedId,
     onSelect: () => setSelectedId(p.id),
+    menu: () => {
+      const group = groupOf(p);
+      return projectMenu(p, { index: group.findIndex((x) => x.id === p.id), count: group.length });
+    },
   });
 
   return (
@@ -289,6 +342,7 @@ type RowProps = {
   project: ProjectSummary;
   selected: boolean;
   onSelect: () => void;
+  menu: () => MenuContent;
   muted?: boolean;
   handle?: React.ReactNode;
   style?: React.CSSProperties;
@@ -325,14 +379,16 @@ function SortableProjectRow(props: Omit<RowProps, "handle" | "style" | "dragging
   );
 }
 
-function ProjectRow({ project: p, selected, onSelect, muted, handle, style, dragging, ref }: RowProps) {
+function ProjectRow({ project: p, selected, onSelect, menu, muted, handle, style, dragging, ref }: RowProps) {
   const t = useTranslations("projects.overview");
   const total = p.openCount + p.doneCount;
   const pct = total === 0 ? 0 : Math.round((p.doneCount / total) * 100);
   const temp = p.id.startsWith("temp-");
+  const itemMenu = useItemMenu(temp ? undefined : menu, { selected, onOpen: onSelect });
   return (
     <li
       ref={ref}
+      {...itemMenu.props}
       style={style}
       data-project-row={p.id}
       data-selected={selected || undefined}

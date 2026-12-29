@@ -2,17 +2,12 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, MoreHorizontal, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { TITLE_MAX, type TaskListCtx, type TaskView } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import { COLUMN_NAME_MAX, DONE_VISIBLE, type BoardColumn } from "../../lib/board";
@@ -25,7 +20,9 @@ export type ColumnHandlers = {
   remove: (column: BoardColumn) => void;
   addTask: (column: BoardColumn, title: string) => void;
   open: (task: TaskView) => void;
-  move: (task: TaskView, column: BoardColumn) => void;
+  /** The card was picked without opening it: highlight it. */
+  highlight: (task: TaskView) => void;
+  menu: (task: TaskView, column: BoardColumn) => MenuContent;
 };
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,7 +34,6 @@ export function BoardColumnView({
   ctx,
   selectedId,
   handlers,
-  canDelete,
   showAdd,
   total,
 }: {
@@ -47,7 +43,6 @@ export function BoardColumnView({
   ctx: TaskListCtx;
   selectedId: string | null;
   handlers: ColumnHandlers;
-  canDelete: boolean;
   /** Done columns have no "Add task". */
   showAdd: boolean;
   /** Count to show when more tasks exist than were loaded (the done column). */
@@ -69,11 +64,30 @@ export function BoardColumnView({
   }, [renaming]);
   const [limit, setLimit] = useState(DONE_VISIBLE);
   const index = columns.findIndex((c) => c.id === column.id);
+  const menu = useItemMenu(
+    () => ({
+      title: column.name,
+      groups: [
+        [
+          { id: "rename", label: t("rename"), icon: Pencil, onSelect: () => setRenaming(true) },
+          ...(column.isDone ? [] : [{ id: "done", label: t("markDone"), icon: CircleCheck, onSelect: () => handlers.makeDone(column) }]),
+        ],
+        [
+          { id: "left", label: t("moveLeft"), icon: ArrowLeft, disabled: index <= 0, onSelect: () => handlers.step(column, -1) },
+          { id: "right", label: t("moveRight"), icon: ArrowRight, disabled: index >= columns.length - 1, onSelect: () => handlers.step(column, 1) },
+        ],
+        // Always offered: a column that has to stay says why.
+        [{ id: "delete", label: t("delete"), icon: Trash2, destructive: true, onSelect: () => handlers.remove(column) }],
+      ],
+    }),
+    { draggable: true },
+  );
   const shown = column.isDone ? tasks.slice(0, limit) : tasks;
 
   return (
     <section
       ref={setNodeRef}
+      {...menu.props}
       aria-label={column.name}
       data-board-column={column.id}
       style={{ transform: CSS.Translate.toString(transform), transition: reducedMotion() ? undefined : transition }}
@@ -129,27 +143,9 @@ export function BoardColumnView({
         <span className="min-w-5 rounded-full bg-background/80 px-1.5 text-center text-[11px] leading-5 text-muted-foreground tabular-nums dark:bg-background/40">
           {total ?? tasks.length}
         </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={t("columnMenu", { name: column.name })} className="size-7 text-muted-foreground">
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem onSelect={() => setRenaming(true)}>{t("rename")}</DropdownMenuItem>
-            {!column.isDone && <DropdownMenuItem onSelect={() => handlers.makeDone(column)}>{t("markDone")}</DropdownMenuItem>}
-            <DropdownMenuItem disabled={index <= 0} onSelect={() => handlers.step(column, -1)}>
-              {t("moveLeft")}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={index >= columns.length - 1} onSelect={() => handlers.step(column, 1)}>
-              {t("moveRight")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" className={cn(!canDelete && "opacity-50")} onSelect={() => handlers.remove(column)}>
-              {t("delete")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button variant="ghost" size="icon-sm" aria-label={t("columnMenu", { name: column.name })} {...menu.trigger} className="size-7 text-muted-foreground">
+          <MoreHorizontal />
+        </Button>
       </header>
 
       <div className="flex min-h-12 flex-col gap-2 overflow-y-auto overscroll-contain px-0.5 pb-0.5">
@@ -158,11 +154,10 @@ export function BoardColumnView({
             key={task.id}
             task={task}
             ctx={ctx}
-            columns={columns}
-            columnId={column.id}
             selected={task.id === selectedId}
             onOpen={() => handlers.open(task)}
-            onMove={(target) => handlers.move(task, target)}
+            menu={() => handlers.menu(task, column)}
+            onMenu={() => handlers.highlight(task)}
           />
         ))}
         {tasks.length === 0 && (

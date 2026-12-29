@@ -40,6 +40,13 @@
     "keysHint": "<move></move> move · <open></open> open · <create></create> new project · <reorder></reorder> reorder",
     "lastTouched": "Last touched {count} days ago"
   },
+  "menu": {
+    "addTask": "Add task…",
+    "newMeeting": "New meeting",
+    "move": "Move",
+    "top": "Move to the top",
+    "bottom": "Move to the bottom"
+  },
   "page": {
     "back": "Projects",
     "rename": "Project name",
@@ -92,6 +99,9 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "deleted": "Decision deleted",
+    "menuEdit": "Edit…",
+    "menuMeeting": "Open the meeting",
+    "statusChanged": "Marked as {status}",
     "undo": "Undo",
     "error": "That didn't work. Please try again.",
     "contextLabel": "Context",
@@ -185,7 +195,7 @@
     "moveLeft": "Move left",
     "moveRight": "Move right",
     "delete": "Delete column",
-    "cardMenu": "Move {title}",
+    "cardMenu": "Actions for {title}",
     "moveTo": "Move to…",
     "open": "Open",
     "toast": {

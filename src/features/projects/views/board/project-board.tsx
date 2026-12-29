@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
-import { Plus } from "lucide-react";
+import { Columns3, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -27,6 +27,7 @@ import {
   taskDetail,
   useResolvedTasks,
   useTaskActions,
+  useTaskMenu,
   type TaskListCtx,
   type TaskView,
 } from "@/features/tasks";
@@ -82,7 +83,7 @@ function enqueue<T>(taskId: string, run: () => Promise<T>): Promise<T> {
 /** A moved card re-mounts in its new column: bring keyboard focus along instead of dropping it on <body>. */
 function followFocus(boardId: string, taskId: string) {
   const root = document.querySelector(`[data-task-list="${CSS.escape(boardId)}"]`);
-  // Focus is on the card, or in its "Move to…" menu (which renders outside the board).
+  // Focus is on the card, or in its menu (which renders outside the board).
   const here = document.activeElement;
   if (!root?.contains(here) && !here?.closest('[role="menu"]')) return;
   window.setTimeout(() => {
@@ -129,6 +130,7 @@ export function ProjectBoard({
   const t = useTranslations("projects.board");
   const taskError = useTaskErrorMessage();
   const actions = useTaskActions(ctx);
+  const taskMenu = useTaskMenu(ctx);
   const mounted = useMounted();
   const router = useRouter();
   const dndId = useId();
@@ -371,8 +373,27 @@ export function ProjectBoard({
       select(boardId, task.id, flatIds.indexOf(task.id));
       taskDetail.open(task.id);
     },
-    move: (task, column) => void moveTo(task, column),
+    highlight: (task) => select(boardId, task.id, flatIds.indexOf(task.id)),
+    menu: (task, column) =>
+      taskMenu(task, {
+        toggle: () => toggleDone(task),
+        keys: ["enter", "x"],
+        extra: [
+          {
+            id: "column",
+            label: t("moveTo"),
+            icon: Columns3,
+            items: columns.map((c) => ({ id: c.id, label: c.name, checked: c.id === column.id, onSelect: () => void moveTo(task, c) })),
+          },
+        ],
+      }),
   };
+
+  /** Finished cards go back to the first open column, open ones to the done column. */
+  function toggleDone(task: TaskView) {
+    const target = columns.find((c) => (task.status === "done" ? !c.isDone : c.isDone));
+    if (target) void moveTo(task, target);
+  }
 
   async function addColumn(name: string | null, byKey: boolean) {
     refocusAdd.current = byKey;
@@ -481,11 +502,7 @@ export function ProjectBoard({
             {
               keys: "x",
               handler: () => {
-                if (!active()) return;
-                const target = columns.find((c) => (selectedTask.status === "done" ? !c.isDone : c.isDone));
-                const first = columns.find((c) => !c.isDone);
-                const dest = selectedTask.status === "done" ? first : target;
-                if (dest) void moveTo(selectedTask, dest);
+                if (active()) toggleDone(selectedTask);
               },
             },
             { keys: "e", handler: () => active() && taskDetail.open(selectedTask.id) },
@@ -520,7 +537,6 @@ export function ProjectBoard({
   }
 
   const columnIds = columns.map((c) => c.id);
-  const overlayColumn = dragging ? columns.find((c) => c.id === columnFor(dragging, columns)) : null;
 
   return (
     <div ref={rootRef} data-task-list={boardId} data-task-count={flat.length}>
@@ -545,7 +561,6 @@ export function ProjectBoard({
                 selectedId={selectedId}
                 handlers={handlers}
                 total={column.isDone ? (groups.get(column.id) ?? []).length + Math.max(0, doneTotal - done.length) : undefined}
-                canDelete={deleteVerdict(columns, column.id).ok}
                 showAdd={!column.isDone}
               />
             ))}
@@ -572,17 +587,13 @@ export function ProjectBoard({
         {mounted &&
           createPortal(
             <DragOverlay dropAnimation={null}>
-              {dragging && overlayColumn ? (
+              {dragging ? (
                 <div className="w-full rotate-1 cursor-grabbing">
                   <CardFace
                     task={dragging}
                     ctx={ctx}
-                    columns={columns}
-                    columnId={overlayColumn.id}
                     selected={false}
                     onOpen={() => {}}
-                    onMove={() => {}}
-                    menu={false}
                   />
                 </div>
               ) : null}

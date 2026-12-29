@@ -1,10 +1,13 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { NotebookPen, Plus, Scale, Trash2 } from "lucide-react";
+import { CircleDashed, NotebookPen, Pencil, Plus, Scale, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -43,6 +46,7 @@ type Editing = { mode: "new" } | { mode: "edit"; decision: DecisionView } | null
 /** ADR-lite decisions log: status badge, date, context and decision; superseded entries are muted. */
 export function DecisionsLog({ projectId, decisions, today }: { projectId: string; decisions: DecisionView[]; today: string }) {
   const t = useTranslations("projects.decisions");
+  const router = useRouter();
   const [list, setList] = useState(decisions);
   const [synced, setSynced] = useState(decisions);
   if (decisions !== synced) {
@@ -51,17 +55,48 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
   }
   const [editing, setEditing] = useState<Editing>(null);
 
+  async function change(decision: DecisionView, input: DecisionInput) {
+    const prev = list;
+    setList((l) => l.map((d) => (d.id === decision.id ? { ...d, ...input, title: input.title.trim() } : d)));
+    const res = await updateDecision(decision.id, input);
+    if (res.ok) return true;
+    setList(prev);
+    toast.error(t("error"));
+    return false;
+  }
+
+  /** From the menu: accepting fills in today like the form does; one undo takes back both. */
+  async function changeStatus(decision: DecisionView, status: DecisionStatus) {
+    if (status === decision.status) return;
+    const { title, context, decision: text, decidedAt } = decision;
+    const before: DecisionInput = { title, context, decision: text, status: decision.status, decidedAt };
+    const saved = await change(decision, { ...before, status, decidedAt: status === "accepted" ? (decidedAt ?? today) : decidedAt });
+    if (saved) toast(t("statusChanged", { status: t(`status.${status}`) }), { action: { label: t("undo"), onClick: () => void change(decision, before) } });
+  }
+
+  const menuFor = (d: DecisionView): MenuContent => ({
+    title: d.title,
+    about: t(`status.${d.status}`),
+    groups: [
+      [
+        { id: "edit", label: t("menuEdit"), icon: Pencil, onSelect: () => setEditing({ mode: "edit", decision: d }) },
+        {
+          id: "status",
+          label: t("fieldStatus"),
+          icon: CircleDashed,
+          items: DECISION_STATUSES.map((s) => ({ id: s, label: t(`status.${s}`), checked: s === d.status, onSelect: () => void changeStatus(d, s) })),
+        },
+        ...(d.meeting ? [{ id: "meeting", label: t("menuMeeting"), icon: NotebookPen, onSelect: () => router.push(`/meetings/${d.meeting!.id}`) }] : []),
+      ],
+      [{ id: "delete", label: t("delete"), icon: Trash2, destructive: true, onSelect: () => void remove(d) }],
+    ],
+  });
+
   async function submit(input: DecisionInput) {
     const target = editing;
     setEditing(null);
     if (target?.mode === "edit") {
-      const prev = list;
-      setList((l) => l.map((d) => (d.id === target.decision.id ? { ...d, ...input, title: input.title.trim() } : d)));
-      const res = await updateDecision(target.decision.id, input);
-      if (!res.ok) {
-        setList(prev);
-        toast.error(t("error"));
-      }
+      await change(target.decision, input);
       return;
     }
     const temp: DecisionView = {
@@ -120,7 +155,7 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
       ) : (
         <ul className="space-y-2">
           {sorted.map((d) => (
-            <li key={d.id}>
+            <DecisionItem key={d.id} menu={d.id.startsWith("temp-") ? undefined : () => menuFor(d)}>
               <button
                 type="button"
                 disabled={d.id.startsWith("temp-")}
@@ -151,7 +186,7 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
                   </div>
                 )}
               </button>
-            </li>
+            </DecisionItem>
           ))}
         </ul>
       )}
@@ -172,6 +207,11 @@ export function DecisionsLog({ projectId, decisions, today }: { projectId: strin
       </Dialog>
     </div>
   );
+}
+
+function DecisionItem({ menu, children }: { menu?: () => MenuContent; children: React.ReactNode }) {
+  const itemMenu = useItemMenu(menu);
+  return <li {...itemMenu.props}>{children}</li>;
 }
 
 function DecisionForm({

@@ -1,43 +1,32 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { Check, Flag, MoreHorizontal } from "lucide-react";
+import { Flag, MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { PRIORITY_COLOR, TaskMeta, type TaskListCtx, type TaskView } from "@/features/tasks";
 import { cn } from "@/lib/utils";
-import type { BoardColumn } from "../../lib/board";
 
 type CardProps = {
   task: TaskView;
   ctx: TaskListCtx;
-  columns: BoardColumn[];
-  /** The column the card is shown in. */
-  columnId: string;
   selected: boolean;
   onOpen: () => void;
-  onMove: (column: BoardColumn) => void;
 };
 
 /** The look of a card (also used by the drag overlay). */
 export function CardFace({
   task,
   ctx,
-  columns,
-  columnId,
   selected,
   onOpen,
-  onMove,
-  menu = true,
-}: CardProps & { menu?: boolean }) {
+  trigger,
+}: CardProps & {
+  /** Makes the "⋯" button (none on the drag overlay). */
+  trigger?: ReturnType<typeof useItemMenu>["trigger"];
+}) {
   const t = useTranslations("projects.board");
   const tTasks = useTranslations("tasks");
   const done = task.status === "done";
@@ -77,46 +66,36 @@ export function CardFace({
         </span>
         {!done && <TaskMeta task={task} ctx={ctx} showProject={false} hidePriority className="mt-1" />}
       </button>
-      {menu && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("cardMenu", { title: task.title })}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="absolute top-1 right-1 size-7 text-muted-foreground opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 data-[state=open]:opacity-100"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem onSelect={onOpen}>{t("open")}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("moveTo")}</DropdownMenuLabel>
-            {columns.map((c) => (
-              <DropdownMenuItem key={c.id} disabled={c.id === columnId} onSelect={() => onMove(c)}>
-                {c.name}
-                {c.id === columnId && <Check className="ml-auto size-4" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {trigger && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("cardMenu", { title: task.title })}
+          {...trigger}
+          className="absolute top-1 right-1 size-7 text-muted-foreground opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+        >
+          <MoreHorizontal />
+        </Button>
       )}
     </div>
   );
 }
 
-/** A card that can be dragged to another column (mouse, or a long press on touch screens). */
-export function BoardCard(props: CardProps) {
+/**
+ * A card that can be dragged to another column (mouse, or a long press on touch screens). Right-click,
+ * "⋯", or a long press let go in place opens its menu.
+ */
+export function BoardCard({ menu, onMenu, ...props }: CardProps & { menu: () => MenuContent; onMenu: () => void }) {
   const t = useTranslations("projects.board");
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: props.task.id,
     data: { type: "card", task: props.task },
   });
+  const itemMenu = useItemMenu(menu, { selected: props.selected, onOpen: onMenu, draggable: true });
   return (
     <div
       ref={setNodeRef}
+      {...itemMenu.props}
       {...attributes}
       {...listeners}
       aria-roledescription={t("drag.cardRole")}
@@ -126,7 +105,7 @@ export function BoardCard(props: CardProps) {
       role="group"
       className={cn("touch-manipulation", isDragging && "opacity-40")}
     >
-      <CardFace {...props} />
+      <CardFace {...props} trigger={itemMenu.trigger} />
     </div>
   );
 }
