@@ -32,6 +32,7 @@
     "timelineEdit": "Timeline: edit the selected phase or milestone",
     "timelineReorder": "Timeline: move a phase to another row",
     "timelineZoom": "Timeline: zoom in, out, show the whole plan",
-    "timelineFull": "Timeline: use the full window"
+    "timelineFull": "Timeline: use the full window",
+    "timelineExport": "Timeline: export"
   }
 }

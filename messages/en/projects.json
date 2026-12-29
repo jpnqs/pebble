@@ -127,6 +127,7 @@
     "addPhase": "Add phase",
     "addMilestone": "Add milestone",
     "timelineFull": "Show timeline in the full window",
+    "timelineExport": "Export timeline (PDF, PowerPoint, image)",
     "timelineFit": "Timeline: show the whole plan",
     "timelineZoomIn": "Timeline: zoom in",
     "timelineZoomOut": "Timeline: zoom out"
@@ -256,6 +257,48 @@
       "enterHint": "Use the full window (F)",
       "exit": "Leave the full window",
       "exitHint": "Leave the full window (Esc)"
+    },
+    "export": {
+      "open": "Export",
+      "title": "Export timeline",
+      "preview": "Preview of the export",
+      "about": {
+        "pdf": "A4 landscape, sharp at any size.",
+        "pptx": "A 16:9 slide with real shapes and text you can still edit.",
+        "png": "One picture, as tall as the plan needs."
+      },
+      "format": "Format",
+      "formats": { "pdf": "PDF", "pptx": "PowerPoint", "png": "Image" },
+      "style": "Style",
+      "styles": { "soft": "Soft", "classic": "Classic", "bold": "Bold", "dark": "Dark", "mono": "Print" },
+      "heading": "Title",
+      "range": "Part of the timeline",
+      "ranges": { "all": "Whole plan", "visible": "On screen", "custom": "Custom" },
+      "from": "From",
+      "to": "To",
+      "auto": "Auto",
+      "tooFine": "Too fine for this many days",
+      "show": "Show",
+      "parts": {
+        "dates": "Dates",
+        "progress": "Progress",
+        "milestones": "Milestones",
+        "links": "Dependencies",
+        "today": "Today",
+        "tasks": "Tasks"
+      },
+      "phases": "Phases",
+      "showAll": "Show all",
+      "hideAll": "Hide all",
+      "outside": "not in these days",
+      "nothing": "Nothing to show here. Tick a phase or choose other days.",
+      "page": "Page {n} of {total}",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "cancel": "Cancel",
+      "save": "Export {format}",
+      "done": "Saved {name}",
+      "failed": "The export didn't work. Please try again."
     },
     "empty": {
       "title": "Plan the phases of this project",

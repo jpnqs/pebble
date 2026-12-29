@@ -43,7 +43,7 @@ export function useTimelineZoom() {
   return [zoom, setZoom] as const;
 }
 
-export type TimelineRequest = "phase" | "milestone" | "fit" | "zoomIn" | "zoomOut" | "full";
+export type TimelineRequest = "phase" | "milestone" | "fit" | "zoomIn" | "zoomOut" | "full" | "export";
 
 type Offer = {
   /** Switch the project page to its Timeline tab. */

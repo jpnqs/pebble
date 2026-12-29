@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarRange, Diamond, Maximize2, Minimize2, Plus } from "lucide-react";
+import { CalendarRange, Diamond, Download, Maximize2, Minimize2, Plus } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import {
   addDays,
   applyChange,
   checkDependency,
+  dayAt,
   dayNumber,
   defaultPhaseRange,
   DETAILS,
@@ -65,6 +67,9 @@ import { TimelineChart, type Selection } from "./timeline-chart";
 import { MilestoneEditor, PhaseEditor } from "./timeline-editor";
 import { useFullWindow } from "./use-full-window";
 
+/** Loaded on first use: the export brings its own drawing code. */
+const TimelineExportDialog = dynamic(() => import("./export/export-dialog").then((m) => m.TimelineExportDialog), { ssr: false });
+
 /** Rows slide this long after a phase changed its place (a little more than the CSS transition). */
 const SHUFFLE_MS = 300;
 
@@ -112,6 +117,8 @@ export function ProjectTimeline({
   const [preview, setPreview] = useState<TimelineChange | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [full, setFull] = useState(false);
+  /** The days on screen when the export was opened, or null while it is closed. */
+  const [exporting, setExporting] = useState<{ start: ISODate; end: ISODate } | null>(null);
   const [shuffling, setShuffling] = useState(false);
   const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -258,6 +265,13 @@ export function ProjectTimeline({
   useEffect(() => {
     wheelZoom.current = zoomBy;
   });
+
+  function openExport() {
+    const scroller = scrollerRef.current;
+    const left = scroller?.scrollLeft ?? 0;
+    const last = dayAt(scale, left + Math.max(view.width, scale.pxPerDay) - 1);
+    setExporting({ start: dayAt(scale, left), end: last > scale.end ? scale.end : last });
+  }
 
   useFullWindow(frameRef, full);
 
@@ -664,7 +678,8 @@ export function ProjectTimeline({
     else if (kind === "fit") zoomTo("fit");
     else if (kind === "zoomIn") zoomBy(1);
     else if (kind === "zoomOut") zoomBy(-1);
-    else setFull(true);
+    else if (kind === "full") setFull(true);
+    else openExport();
   };
   const handleRef = useRef(handleRequest);
   useEffect(() => {
@@ -749,6 +764,7 @@ export function ProjectTimeline({
             { keys: "-", handler: () => zoomBy(-1) },
             { keys: "0", handler: () => zoomTo("fit") },
             { keys: "f", handler: () => setFull(!full) },
+            { keys: "shift+e", handler: openExport },
           ]),
       ...(selected
         ? ([
@@ -859,6 +875,10 @@ export function ProjectTimeline({
               </button>
             ))}
           </div>
+          <Button size="sm" variant="ghost" onClick={openExport}>
+            <Download />
+            {t("export.open")}
+          </Button>
           <Button
             size="icon-sm"
             variant="ghost"
@@ -953,6 +973,17 @@ export function ProjectTimeline({
         />
       </div>
       <p className={cn("hidden text-xs text-muted-foreground pointer-fine:block", full && "shrink-0 max-md:hidden!")}>{t("hint")}</p>
+      {exporting && (
+        <TimelineExportDialog
+          title={projectName}
+          model={model}
+          visible={exporting}
+          zoom={scale.zoom}
+          today={today}
+          weekStartsOn={weekStartsOn}
+          onClose={() => setExporting(null)}
+        />
+      )}
     </div>
   );
 }
