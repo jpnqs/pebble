@@ -82,6 +82,18 @@ describe("drawTimeline", () => {
       }
     }
   });
+  it("puts a phase and its tasks on one lane", () => {
+    const o = options({ style: "lanes", parts: new Set<ExportPart>(["tasks"]) });
+    const lanes = drawTimeline(model, o, env)[0]!.shapes.filter((s) => s.t === "rect" && s.x === 48 && s.fill === mix("#5b9b7d", "#ffffff", 0.13));
+    expect(lanes).toHaveLength(2);
+    expect(lanes[0]!.t === "rect" && lanes[1]!.t === "rect" && lanes[0]!.h > lanes[1]!.h).toBe(true);
+  });
+  it("measures in the font it is drawn in", () => {
+    const fonts = new Set<string>();
+    const [page] = drawTimeline(model, options({ style: "paper" }), { ...env, measure: (t, size, _b, font) => (fonts.add(font), t.length * size * 0.5) });
+    expect(page!.font).toBe("serif");
+    expect([...fonts]).toEqual(["serif"]);
+  });
   it("continues on further pages, or grows into one tall image", () => {
     const many = { ...model, dependencies: [], phases: Array.from({ length: 45 }, (_, i) => phase(`p${i}`, "2026-01-01", "2026-02-01", i)) };
     const pages = drawTimeline(many, options(), env);

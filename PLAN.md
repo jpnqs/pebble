@@ -276,7 +276,7 @@ Tables:
    done/all task progress, ✅ milestones as diamonds, ✅ finish-to-start dependencies as arrows (no loops; moving a phase
    later pushes the phases after it, one undo), ✅ today line, ✅ zoom levels (days to years, or "Fit" for the whole plan; per device, `+`/`-`/`0`, Ctrl + scroll),
    ✅ reorder phases by drag and drop (`Alt+↑/↓`), ✅ full-window view (`F`), ✅ export as PDF, PowerPoint or image with a live
-   preview (`Shift+E`: five styles, days, zoom, phases on/off), ✅ drag to move/resize,
+   preview (`Shift+E`: twelve styles, days, zoom, phases on/off), ✅ drag to move/resize,
    `J`/`K` + `←/→` (`Shift` a week, `Alt` the end) + `Enter`, ✅ palette "Add phase / Add milestone / Show project
    timeline", ✅ "Phase" field in the task detail, ✅ context menu (right-click, `Shift+F10`, long press),
    ⏳ baselines, ⏳ phase templates

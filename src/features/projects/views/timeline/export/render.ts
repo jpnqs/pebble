@@ -2,12 +2,17 @@
 
 /**
  * Turns the pages of `lib/timeline-export.ts` into pixels, a PDF or a PowerPoint file, all in the
- * browser. Everything uses Arial / Helvetica (same widths), so the preview matches every format.
+ * browser. Fonts are the ones PDF has built in and
+ * their Office twins (Arial / Helvetica, Times, Courier: same widths), so the preview matches every format.
  * The PDF and PowerPoint libraries are loaded only when a file is made.
  */
-import type { ExportPage, Shape } from "../../../lib/timeline-export";
+import type { ExportFont, ExportPage, Shape } from "../../../lib/timeline-export";
 
-const FONT = 'Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif';
+const FONT: Record<ExportFont, { css: string; office: string }> = {
+  sans: { css: 'Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif', office: "Arial" },
+  serif: { css: '"Times New Roman", Times, "Liberation Serif", serif', office: "Times New Roman" },
+  mono: { css: '"Courier New", Courier, "Liberation Mono", monospace', office: "Courier New" },
+};
 
 let probe: CanvasRenderingContext2D | null = null;
 function context(): CanvasRenderingContext2D {
@@ -15,11 +20,11 @@ function context(): CanvasRenderingContext2D {
   return probe;
 }
 
-const font = (size: number, bold: boolean) => `${bold ? "bold " : ""}${size}px ${FONT}`;
+const font = (size: number, bold: boolean, face: ExportFont) => `${bold ? "bold " : ""}${size}px ${FONT[face].css}`;
 
-export function measureText(text: string, size: number, bold: boolean): number {
+export function measureText(text: string, size: number, bold: boolean, face: ExportFont): number {
   const ctx = context();
-  ctx.font = font(size, bold);
+  ctx.font = font(size, bold, face);
   return ctx.measureText(text).width;
 }
 
@@ -72,7 +77,7 @@ export function paint(canvas: HTMLCanvasElement, page: ExportPage, scale: number
         ctx.stroke();
         break;
       case "text":
-        ctx.font = font(s.size, s.bold);
+        ctx.font = font(s.size, s.bold, page.font);
         ctx.fillStyle = s.color;
         ctx.textAlign = s.align;
         ctx.fillText(s.text, s.x, s.y + s.size * BASELINE);
@@ -124,8 +129,14 @@ export async function toPdf(pages: ExportPage[], title: string): Promise<Blob> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   doc.setTitle(title);
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // All pages share a style, and so a font.
+  const [plainFace, boldFace] = {
+    sans: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
+    serif: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold],
+    mono: [StandardFonts.Courier, StandardFonts.CourierBold],
+  }[pages[0]?.font ?? "sans"] as [string, string];
+  const regular = await doc.embedFont(plainFace);
+  const bold = await doc.embedFont(boldFace);
   const ink = (hex: string) => {
     const n = parseInt(hex.slice(1), 16);
     return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
@@ -236,7 +247,7 @@ export async function toPptx(pages: ExportPage[], title: string): Promise<Blob> 
             y: inch(s.y - s.size * 0.8),
             w: inch(w),
             h: inch(s.size * 1.6),
-            fontFace: "Arial",
+            fontFace: FONT[page.font].office,
             fontSize: Math.round(s.size * 0.75 * 10) / 10,
             bold: s.bold,
             color: hex(s.color),

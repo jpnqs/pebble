@@ -309,7 +309,8 @@ Code for a feature lives in `src/features/<feature>/` (+ its routes under `src/a
     behind it inert. It is no `role="dialog"`, so the timeline keys keep working.
   - **Export** (`views/timeline/export/`, `Shift+E`): `drawTimeline()` returns pages of plain shapes; `render.ts` paints them on a
     canvas (preview, PNG) or writes PDF (`pdf-lib`) and editable PowerPoint shapes (`pptxgenjs`), both loaded on demand, all in
-    the browser. A new style is a theme in `THEMES` plus a string; a new kind of shape needs a branch in all three writers. A project with phases widens the page on every tab (`ProjectPageWidth`)
+    the browser. A new style is a theme in `THEMES` plus a string (fonts: only
+    the three in `ExportFont`, which PDF and Office both have); a new kind of shape needs a branch in all three writers. A project with phases widens the page on every tab (`ProjectPageWidth`)
   so switching tabs never moves the header.
 - **Meeting notes:** `Ctrl Enter` turns a line into a task, or records a decision when it starts with `!decision`
   (`lineToDecision`, marked `[!]`, `decisions.meetingId`); undo restores lines exactly (`restoreLines()`).
