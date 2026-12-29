@@ -9,6 +9,7 @@ import { Brand } from "@/components/brand";
 import { Shortcut } from "@/components/shortcut";
 import { cn } from "@/lib/utils";
 import { isActive, navItem, type NavItem } from "./nav";
+import { NavCountBadge, useNavCount } from "./nav-counts";
 import { sidebarGroups } from "./nav-layout";
 import { useNavLayout } from "./nav-layout-context";
 import { useQuickAdd } from "./quick-add";
@@ -67,6 +68,11 @@ export function Sidebar() {
   );
 }
 
+function SidebarCount({ navKey }: { navKey: NavItem["key"] }) {
+  const value = useNavCount(navKey);
+  return <NavCountBadge value={value} className="relative" />;
+}
+
 function NavGroup({ items }: { items: NavItem[] }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
@@ -93,7 +99,8 @@ function NavGroup({ items }: { items: NavItem[] }) {
                 />
               )}
               <Icon className={cn("relative size-4", active && "text-primary")} />
-              <span className="relative">{t(item.key)}</span>
+              <span className="relative flex-1">{t(item.key)}</span>
+              <SidebarCount navKey={item.key} />
             </Link>
           </li>
         );

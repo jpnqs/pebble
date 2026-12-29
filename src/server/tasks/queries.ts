@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { people, projects, taskPeople, tasks, type Task } from "@/db/schema";
 import { dayBoundsIn, type ISODate } from "@/lib/dates";
@@ -88,6 +88,15 @@ export async function attachRelations(list: (Task & { project: TaskView["project
 
 export function getInboxTasks(ctx: UserContext) {
   return listTasks(ctx, eq(tasks.list, "inbox"));
+}
+
+/** How many things wait in the Inbox: open top-level tasks (the nav badge adds requests from connections). */
+export async function countInboxTasks(userId: string) {
+  const [row] = await db
+    .select({ n: count() })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.list, "inbox"), eq(tasks.status, "open"), isNull(tasks.parentId)));
+  return row?.n ?? 0;
 }
 
 export function getSomedayTasks(ctx: UserContext) {
