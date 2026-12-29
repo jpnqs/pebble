@@ -107,8 +107,12 @@ export function resolveTasks({
  * and a rank for the optimistic update. Returns null at the edges.
  */
 export function rankForStep(items: TaskView[], index: number, dir: -1 | 1) {
-  const target = index + dir;
-  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return null;
+  return rankForIndex(items, index, index + dir);
+}
+
+/** Like `rankForStep`, for any new index in the list. Returns null when that is no move. */
+export function rankForIndex(items: TaskView[], index: number, target: number) {
+  if (index === target || index < 0 || index >= items.length || target < 0 || target >= items.length) return null;
   const rest = items.filter((_, i) => i !== index);
   // In `rest`, the moved task goes to position `target`.
   const before = rest[target - 1] ?? null;

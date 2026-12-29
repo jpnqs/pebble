@@ -27,6 +27,7 @@ export { InboxTriage } from "./components/inbox-triage";
 export type { TaskRowProps } from "./components/task-row";
 export { TaskCheckbox } from "./components/task-checkbox";
 export { PRIORITY_COLOR, TaskMeta, useDayLabel, useDuration, useRecurrenceLabel } from "./components/task-meta";
+export { useTaskMenu } from "./components/use-task-menu";
 export { AddTaskRow } from "./components/add-task-row";
 export { PlacementPicker, QUICK_PLACEMENTS } from "./components/placement-picker";
 export { ListSection } from "./components/list-section";

@@ -154,7 +154,7 @@ export function TodayView({ today, leftovers, done, ctx, capacityMin, timeZone, 
       )}
 
       <div className="empty:hidden focus-mode:hidden">
-        <TodayTimeline tasks={open} timeZone={timeZone} />
+        <TodayTimeline tasks={open} ctx={ctx} timeZone={timeZone} />
       </div>
 
       {left.length > 0 && !focusMode && (

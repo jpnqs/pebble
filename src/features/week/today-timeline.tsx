@@ -3,7 +3,9 @@
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { ListSection, projectColor, useTaskDetail } from "@/features/tasks";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
+import { ListSection, projectColor, useTaskDetail, useTaskMenu, type TaskListCtx } from "@/features/tasks";
 import { cn } from "@/lib/utils";
 import type { TaskView } from "@/server/tasks/queries";
 import { layoutTimeline, minutesToTime, visibleRange } from "./lib/timeline";
@@ -37,9 +39,10 @@ function useNowMinutes(timeZone?: string) {
  * Slim timeline of today's tasks that have a start time. Owned by the week feature;
  * rendered by the Today view (receives the same tasks the list shows).
  */
-export function TodayTimeline({ tasks, timeZone }: { tasks: TaskView[]; timeZone?: string }) {
+export function TodayTimeline({ tasks, ctx, timeZone }: { tasks: TaskView[]; ctx: TaskListCtx; timeZone?: string }) {
   const t = useTranslations("week.timeline");
   const detail = useTaskDetail();
+  const taskMenu = useTaskMenu(ctx);
   const now = useNowMinutes(timeZone);
   // `tasks` are already resolved by the Today view (optimistic edits included). Don't register
   // them in the page pool again: that array changes with every optimistic update.
@@ -76,9 +79,9 @@ export function TodayTimeline({ tasks, timeZone }: { tasks: TaskView[]; timeZone
             const h = Math.max(y(b.end) - top, 22);
             const color = task.project ? projectColor(task.project.color) : "var(--primary)";
             return (
-              <button
+              <Block
                 key={b.id}
-                type="button"
+                menu={() => taskMenu(task)}
                 role="listitem"
                 onClick={() => detail.open(task.id)}
                 className={cn(
@@ -98,7 +101,7 @@ export function TodayTimeline({ tasks, timeZone }: { tasks: TaskView[]; timeZone
                   {b.guessed ? minutesToTime(b.start) : t("untilTime", { start: minutesToTime(b.start), end: minutesToTime(b.end) })}
                 </span>
                 <span className="min-w-0 truncate font-medium">{task.title}</span>
-              </button>
+              </Block>
             );
           })}
         </div>
@@ -112,4 +115,10 @@ export function TodayTimeline({ tasks, timeZone }: { tasks: TaskView[]; timeZone
       </div>
     </ListSection>
   );
+}
+
+/** One task on the timeline: opens its details, with the task's menu on right-click or hold. */
+function Block({ menu, ...props }: React.ComponentProps<"button"> & { menu: () => MenuContent }) {
+  const itemMenu = useItemMenu(menu);
+  return <button type="button" {...props} {...itemMenu.props} />;
 }

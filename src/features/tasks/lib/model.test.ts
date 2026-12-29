@@ -3,6 +3,7 @@ import {
   draftTask,
   nextSelection,
   placementOf,
+  rankForIndex,
   rankForStep,
   resolveTasks,
   samePlace,
@@ -104,6 +105,25 @@ describe("rankForStep", () => {
   it("returns null at the edges", () => {
     expect(rankForStep(list, 0, -1)).toBeNull();
     expect(rankForStep(list, 2, 1)).toBeNull();
+  });
+});
+
+describe("rankForIndex", () => {
+  const list = [task("a", "a0"), task("b", "a1"), task("c", "a2"), task("d", "a3")];
+
+  it("moves to the top and to the bottom", () => {
+    const top = rankForIndex(list, 2, 0)!;
+    expect([top.beforeId, top.afterId]).toEqual([null, "a"]);
+    expect(top.rank < "a0").toBe(true);
+    const bottom = rankForIndex(list, 1, 3)!;
+    expect([bottom.beforeId, bottom.afterId]).toEqual(["d", null]);
+    expect(bottom.rank > "a3").toBe(true);
+  });
+
+  it("is no move for the same or an unknown place", () => {
+    expect(rankForIndex(list, 1, 1)).toBeNull();
+    expect(rankForIndex(list, 1, 4)).toBeNull();
+    expect(rankForIndex(list, -1, 0)).toBeNull();
   });
 });
 

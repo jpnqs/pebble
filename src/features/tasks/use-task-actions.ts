@@ -14,6 +14,7 @@ import {
   reorderTask,
   restoreTask,
   setFocus,
+  setTaskPhase,
   setTaskStatus,
   touchTask,
   updateTask,
@@ -274,6 +275,22 @@ export function useTaskActions(ctx: TaskListCtx) {
         }
         settle();
         return true;
+      },
+
+      /** Put the task in another project, or in none (with undo toast, which also restores its phase). */
+      async setProject(task: TaskView, project: TaskView["project"]) {
+        const prev = { projectId: task.projectId, project: task.project, phaseId: task.phaseId };
+        const settle = optimistic.patch(task.id, { projectId: project?.id ?? null, project, phaseId: null });
+        const id = await optimistic.resolveId(task.id);
+        const res = id ? await updateTask(id, { projectId: project?.id ?? null }) : MISSING;
+        if (failed(res)) return settle(prev);
+        settle();
+        offerUndo(project ? t("toast.movedProject", { name: project.name }) : t("toast.removedProject"), async () => {
+          const back = optimistic.patch(task.id, prev);
+          const undone = await updateTask(id!, { projectId: prev.projectId });
+          if (!failed(undone) && prev.phaseId) failed(await setTaskPhase(id!, prev.phaseId));
+          back();
+        });
       },
 
       /** Reorder between neighbours; undo goes on the Ctrl/⌘ Z stack only (no toast). */

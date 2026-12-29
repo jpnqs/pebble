@@ -2,12 +2,13 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { MenuEntry } from "@/components/item-menu/menu";
 import { useHotkeys, type Hotkey } from "@/lib/keyboard/use-hotkeys";
 import { weekdayDate, type Placement } from "@/lib/tasks/placement";
 import { cn } from "@/lib/utils";
 import type { CreateTaskInput } from "@/server/tasks/actions";
 import { followsGoKey, followsKey, trackKeys } from "../lib/go-keys";
-import { rankForStep, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
+import { rankForIndex, resolveTasks, selectionAfterChange, type TaskListCtx, type TaskView } from "../lib/model";
 import { optimistic, pruneSettled, useOptimisticState } from "../lib/optimistic-store";
 import { useRememberCtx } from "../lib/page-ctx";
 import {
@@ -23,6 +24,7 @@ import { useTaskActions } from "../use-task-actions";
 import { taskDetail } from "../use-task-detail";
 import { AddTaskRow } from "./add-task-row";
 import { TaskRow } from "./task-row";
+import { useTaskMenu } from "./use-task-menu";
 
 /** How long a checked row stays visible (check animation) before it leaves the list. */
 export const COMPLETE_DELAY_MS = 600;
@@ -109,6 +111,10 @@ export type TaskListProps = {
   highlight?: readonly string[];
   /** An extra line under each row's meta line (see `TaskRow`'s `detail`). */
   renderDetail?: (task: TaskView) => React.ReactNode;
+  /** Extra entries for a task's context menu (see `useTaskMenu`). */
+  menuExtra?: (task: TaskView) => MenuEntry[];
+  /** Rows are picked up with a hold on touch screens (the week). */
+  holdDrags?: boolean;
   className?: string;
   "aria-label"?: string;
 };
@@ -139,6 +145,8 @@ export function TaskList({
   renderBadge,
   highlight,
   renderDetail,
+  menuExtra,
+  holdDrags,
   className,
   "aria-label": ariaLabel,
 }: TaskListProps) {
@@ -146,6 +154,7 @@ export function TaskList({
   const id = idProp ?? autoId;
   const items = useResolvedTasks(tasks, { listId: id, match, sort });
   const actions = useTaskActions(ctx);
+  const taskMenu = useTaskMenu(ctx);
   useRememberCtx(ctx);
   const selection = useSelection();
   const [completing, setCompleting] = useState<ReadonlySet<string>>(new Set());
@@ -241,10 +250,14 @@ export function TaskList({
 
   function reorder(dir: 1 | -1) {
     if (!sortable || !active() || !selected) return;
-    const to = rankForStep(items, selectedIndex, dir);
+    moveRow(selectedIndex, selectedIndex + dir);
+  }
+
+  function moveRow(index: number, target: number) {
+    const to = rankForIndex(items, index, target);
     if (!to) return;
-    const from = { beforeId: items[selectedIndex - 1]?.id ?? null, afterId: items[selectedIndex + 1]?.id ?? null };
-    void actions.reorder(selected, to, from);
+    const from = { beforeId: items[index - 1]?.id ?? null, afterId: items[index + 1]?.id ?? null };
+    void actions.reorder(items[index]!, to, from);
   }
 
   const place = (placement: Placement) => onSelected((task) => void actions.move(task, placement));
@@ -363,6 +376,16 @@ export function TaskList({
                 badge={renderBadge?.(task)}
                 highlight={highlight}
                 detail={renderDetail?.(task)}
+                holdDrags={holdDrags}
+                menu={({ pickDate }) =>
+                  taskMenu(task, {
+                    toggle: () => toggle(task),
+                    pickDate,
+                    order: sortable ? { index, count: items.length, moveTo: (to) => moveRow(index, to) } : undefined,
+                    extra: menuExtra?.(task),
+                    keys: "list",
+                  })
+                }
               />
             </motion.div>
           ))}

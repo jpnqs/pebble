@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { taskDetail, TaskRow, useDuration } from "@/features/tasks";
+import { taskDetail, TaskRow, useDuration, useTaskMenu } from "@/features/tasks";
 import { MAX_FOCUS } from "@/lib/tasks/placement";
 import { capacityCheck } from "../../lib/capacity";
 import { isLeftover, isOnDay, isWaiting, isWeekTray } from "../../lib/pool";
@@ -125,6 +125,7 @@ export function FromWeekStep() {
 export function TodayStep() {
   const t = useTranslations("routines.steps.today");
   const { tasks, ctx, actions } = useRunner();
+  const taskMenu = useTaskMenu(ctx);
   const today = tasks.filter(isOnDay(ctx.today));
   const followUps = tasks.filter(isWaiting(ctx.today));
   return (
@@ -141,6 +142,7 @@ export function TodayStep() {
               onToggle={() => void actions.complete(task)}
               onOpen={() => taskDetail.open(task.id)}
               onToggleFocus={() => void actions.toggleFocus(task)}
+              menu={() => taskMenu(task)}
               actions={
                 <button
                   type="button"

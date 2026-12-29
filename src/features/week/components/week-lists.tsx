@@ -158,6 +158,7 @@ export function DayList({
       addPlacement={day.isPast ? undefined : { kind: "date", date: day.date }}
       addLabel={layout === "columns" ? t("day.add") : t("day.addTo", { day: format(date, "EEEE") })}
       renderActions={renderActions}
+          holdDrags
       aria-label={fullLabel}
       className={layout === "columns" ? (day.isPast ? COMPACT_PAST_LIST : COMPACT_LIST) : undefined}
     />
@@ -281,6 +282,7 @@ export function TrayList({
         focusToggle={false}
         addPlacement={{ kind: "week", weekStart }}
         renderActions={renderActions}
+          holdDrags
         aria-label={title}
         emptyState={<p className="px-3 py-1.5 text-sm text-muted-foreground/80">{t("empty")}</p>}
         className={cn(
@@ -329,6 +331,7 @@ export function UnplannedList({ tasks, ctx }: { tasks: TaskView[]; ctx: TaskList
           focusToggle={false}
           addPlacement={{ kind: "inbox" }}
           renderActions={renderActions}
+          holdDrags
           aria-label={t("title")}
           emptyState={<p className="px-3 py-1.5 text-sm text-muted-foreground/80">{t("empty")}</p>}
           className={COMPACT_LIST}

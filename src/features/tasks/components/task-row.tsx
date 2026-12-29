@@ -12,6 +12,8 @@ import {
 } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Placement } from "@/lib/tasks/placement";
@@ -65,6 +67,10 @@ export type TaskRowProps = {
    * Default true.
    */
   swipeable?: boolean;
+  /** Context menu (right-click, hold, Shift F10); `pickDate` shows this row's date picker. See `useTaskMenu()`. */
+  menu?: (row: { pickDate?: () => void }) => MenuContent | null;
+  /** A hold picks the row up here (the week): the menu opens when it is let go in place. */
+  holdDrags?: boolean;
 };
 
 /** One task: round checkbox, title, quiet meta line, hover actions; swipe actions on touch devices. */
@@ -88,6 +94,8 @@ export function TaskRow({
   highlight,
   detail,
   swipeable = true,
+  menu,
+  holdDrags,
 }: TaskRowProps) {
   const t = useTranslations("tasks");
   const done = task.status === "done" || completing;
@@ -117,6 +125,13 @@ export function TaskRow({
     // A tiny tick when crossing the threshold (ignored where unsupported).
     if (next) navigator.vibrate?.(10);
   });
+
+  const itemMenu = useItemMenu(
+    menu && !completing
+      ? () => menu({ pickDate: onPlace && (() => (touch && swipeable ? setRescheduleOpen(true) : onDatePickerOpenChange?.(true))) })
+      : undefined,
+    { selected, onOpen: onSelect, draggable: holdDrags },
+  );
 
   function onDragStart() {
     widthRef.current = rowRef.current?.offsetWidth ?? 0;
@@ -181,6 +196,7 @@ export function TaskRow({
           <motion.div
             ref={rowRef}
             data-task-row={task.id}
+            {...itemMenu.props}
             aria-selected={selected}
             role="option"
             drag={swipe ? "x" : false}
