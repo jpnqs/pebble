@@ -1,23 +1,39 @@
 "use client";
 
-import { BellRing, Hourglass, ListTodo, NotebookPen, Plus, Search, Users } from "lucide-react";
+import { BellRing, Hourglass, ListPlus, ListTodo, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { MenuContent } from "@/components/item-menu/menu";
+import { useItemMenu } from "@/components/item-menu/use-item-menu";
+import { useLinkItems } from "@/components/item-menu/use-link-items";
 import { EmptyState } from "@/components/page-header";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useCreateMeetingFor } from "@/features/meetings/use-create-meeting";
+import { openQuickAdd } from "@/features/quick-add/store";
 import type { ISODate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { createPerson } from "../actions";
+import { createPerson, deletePerson, restorePerson, updatePerson } from "../actions";
 import { searchPeople } from "../lib/people";
 import type { PersonWithCounts } from "../queries";
 import { refreshPeople, useNewPersonRequest } from "../store";
 import { PersonAvatar } from "./person-avatar";
 
 type Filter = "all" | "people" | "teams";
+
+type Change =
+  | { type: "add"; person: PersonWithCounts }
+  | { type: "team"; id: string; isTeam: boolean }
+  | { type: "remove"; id: string };
+
+function applyChange(state: PersonWithCounts[], change: Change): PersonWithCounts[] {
+  if (change.type === "add") return [...state, change.person];
+  if (change.type === "remove") return state.filter((p) => p.id !== change.id);
+  return state.map((p) => (p.id === change.id ? { ...p, isTeam: change.isTeam } : p));
+}
 
 /** Request nonce already handled (module-level so it survives remounts). */
 let consumedRequest = 0;
@@ -26,10 +42,53 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
   const t = useTranslations("people.directory");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [list, addOptimistic] = useOptimistic(people, (state: PersonWithCounts[], draft: PersonWithCounts) => [
-    ...state,
-    draft,
-  ]);
+  const [list, apply] = useOptimistic(people, applyChange);
+  const tp = useTranslations("people");
+  const link = useLinkItems();
+  const createMeeting = useCreateMeetingFor();
+
+  function setTeam(person: PersonWithCounts, isTeam: boolean) {
+    startTransition(async () => {
+      apply({ type: "team", id: person.id, isTeam });
+      const res = await updatePerson(person.id, { isTeam });
+      if (!res.ok) return void toast.error(tp("waiting.error"));
+      void refreshPeople();
+    });
+  }
+
+  function remove(person: PersonWithCounts) {
+    startTransition(async () => {
+      apply({ type: "remove", id: person.id });
+      const res = await deletePerson(person.id);
+      if (!res.ok) return void toast.error(tp("waiting.error"));
+      void refreshPeople();
+      const deleted = res.data;
+      toast(tp("person.deleted", { name: person.name }), {
+        action: {
+          label: tp("waiting.undo"),
+          onClick: async () => {
+            const back = await restorePerson(deleted);
+            if (!back.ok) return void toast.error(tp("waiting.error"));
+            void refreshPeople();
+          },
+        },
+      });
+    });
+  }
+
+  const menuFor = (p: PersonWithCounts): MenuContent => ({
+    title: p.name,
+    about: p.team ?? undefined,
+    groups: [
+      link(`/people/${p.id}`),
+      [
+        { id: "task", label: tp("menu.addTask"), icon: ListPlus, onSelect: () => openQuickAdd("", { people: [p.name] }) },
+        { id: "meeting", label: tp("menu.newMeeting"), icon: NotebookPen, onSelect: () => void createMeeting({ personId: p.id }) },
+        { id: "team", label: tp("person.isTeam"), icon: Users, checked: p.isTeam, onSelect: () => setTeam(p, !p.isTeam) },
+      ],
+      [{ id: "delete", label: tp("person.delete"), icon: Trash2, destructive: true, onSelect: () => remove(p) }],
+    ],
+  });
 
   const memberCount = useMemo(() => {
     const counts = new Map<string, number>();
@@ -91,12 +150,13 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
             key={person.id}
             person={person}
             today={today}
+            menu={() => menuFor(person)}
             members={person.isTeam ? (memberCount.get(person.name.toLowerCase()) ?? 0) : 0}
           />
         ))}
         <CreatePersonRow
           defaultTeam={filter === "teams"}
-          onCreate={(draft) => addOptimistic(draft)}
+          onCreate={(person) => apply({ type: "add", person })}
           initialName={visible.length === 0 ? query : ""}
         />
       </div>
@@ -108,17 +168,29 @@ export function PeopleDirectory({ people, today }: { people: PersonWithCounts[];
   );
 }
 
-function PersonRow({ person, today, members }: { person: PersonWithCounts; today: ISODate; members: number }) {
+function PersonRow({
+  person,
+  today,
+  members,
+  menu,
+}: {
+  person: PersonWithCounts;
+  today: ISODate;
+  members: number;
+  menu: () => MenuContent;
+}) {
   const t = useTranslations("people.directory");
   const due = person.nextFollowUp !== null && person.nextFollowUp <= today;
   const draft = person.id.startsWith("draft-");
   const nothing = person.related === 0 && person.waiting === 0 && person.meetings === 0;
+  const itemMenu = useItemMenu(draft ? undefined : menu);
 
   return (
     <Link
       href={draft ? "#" : `/people/${person.id}`}
       role="listitem"
       data-person-row=""
+      {...itemMenu.props}
       onKeyDown={(e) => {
         const rows = [...document.querySelectorAll<HTMLElement>("[data-person-row]")];
         const i = rows.indexOf(e.currentTarget);

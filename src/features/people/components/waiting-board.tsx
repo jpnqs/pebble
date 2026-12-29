@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { startTransition, useEffect, useMemo, useOptimistic, useState } from "react";
 import { toast } from "sonner";
+import type { MenuEntry } from "@/components/item-menu/menu";
 import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ import {
   applyLinkPatches,
   buildWaitingBoard,
   bumpFollowUp,
+  FOLLOW_UP_CHOICES,
   daysWaiting,
   isFollowUpDue,
   waitingLinks,
@@ -324,6 +326,28 @@ function WaitingTaskList({
     };
   }
 
+  const t = useTranslations("people.waiting");
+  const menuExtra = (task: TaskView): MenuEntry[] => {
+    const personIds = personIdsFor(task);
+    return [
+      {
+        id: "follow-up",
+        label: t("followedUp"),
+        icon: BellRing,
+        items: [
+          ...FOLLOW_UP_CHOICES.map((days) => ({
+            id: String(days),
+            label: t("inDays", { days }),
+            shortcut: bumpFollowUp(ctx.today, days) === bumpFollowUp(ctx.today) ? "u" : undefined,
+            onSelect: () => ops.followUp(task, personIds, bumpFollowUp(ctx.today, days)),
+          })),
+          { id: "clear", label: t("clear"), onSelect: () => ops.followUp(task, personIds, null) },
+        ],
+      },
+      { id: "resolve", label: t("gotItRemove"), icon: UserMinus, shortcut: "r", onSelect: () => ops.resolve(task, personIds) },
+    ];
+  };
+
   useEffect(trackKeys, []);
   useHotkeys([
     { keys: "u", handler: onSelected((task) => ops.followUp(task, personIdsFor(task), bumpFollowUp(ctx.today))) },
@@ -342,6 +366,7 @@ function WaitingTaskList({
       hidePeople={hidePeople}
       showProject={showProject}
       emptyState={emptyState}
+      menuExtra={menuExtra}
       renderActions={(task) => (
         <WaitingActions task={task} personIds={personIdsFor(task)} since={since[task.id]} ctx={ctx} ops={ops} />
       )}

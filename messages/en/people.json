@@ -47,6 +47,10 @@
     "backToPeople": "Back to people",
     "more": "More"
   },
+  "menu": {
+    "addTask": "Add task…",
+    "newMeeting": "New meeting"
+  },
   "waiting": {
     "title": "Waiting on",
     "subtitle": "What others owe you, and when to nudge them",
